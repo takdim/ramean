@@ -10,8 +10,9 @@ const modules = import.meta.glob<DiscoveredGameExport>('./*/index.ts', {
   eager: true,
 });
 
-const registeredGames: GameModule<HTMLElement>[] = Object.values(modules)
-  .map((mod) => mod.default)
+const registeredGames: GameModule<HTMLElement>[] = Object.entries(modules)
+  .filter(([path]) => !path.startsWith('./_'))
+  .map(([, mod]) => mod.default)
   .filter((game): game is GameModule<HTMLElement> => Boolean(game && game.meta?.id))
   .sort((a, b) => a.meta.name.localeCompare(b.meta.name));
 

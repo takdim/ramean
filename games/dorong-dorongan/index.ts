@@ -7,6 +7,15 @@ import type {
   PlayerPublic,
 } from '@ramean/shared';
 import {
+  drawBlobCharacter,
+  drawBurstParticles,
+  drawRoundRectPath,
+  escapeHtml,
+  spawnBurstParticles,
+  stepBurstParticles,
+  type BurstParticle,
+} from '../_shared/canvas';
+import {
   ARENA_MIN_RADIUS,
   ARENA_START_RADIUS,
   BLOB_RADIUS,
@@ -53,26 +62,6 @@ interface ReplayFrame {
   shockwaves: ShockwaveFx[];
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  age: number;
-  life: number;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 export class DorongDoronganGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'dorong-dorongan',
@@ -106,7 +95,7 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
   private hitstopTimer = 0;
   private shakeIntensity = 0;
 
-  private particles: Particle[] = [];
+  private particles: BurstParticle[] = [];
   private replayBuffer: ReplayFrame[] = [];
   private replayCursor = 0;
   private replayElapsed = 0;
@@ -419,19 +408,7 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
 
     // 7. Impact particles (only in live play)
     if (!isReplay) {
-      for (const p of this.particles) {
-        const alpha = Math.max(0, 1 - p.age / p.life);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = p.color;
-        ctx.strokeStyle = '#111111';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
+      drawBurstParticles(ctx, this.particles);
     }
 
     ctx.restore();
@@ -451,14 +428,14 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
 
       // Hard shadow
       ctx.fillStyle = '#111111';
-      this.roundRect(ctx, pillX + 4, pillY + 4, pillW, pillH, 23);
+      drawRoundRectPath(ctx, pillX + 4, pillY + 4, pillW, pillH, 23);
       ctx.fill();
 
       // Yellow pill
       ctx.fillStyle = '#FFD23F';
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = 3.5;
-      this.roundRect(ctx, pillX, pillY, pillW, pillH, 23);
+      drawRoundRectPath(ctx, pillX, pillY, pillW, pillH, 23);
       ctx.fill();
       ctx.stroke();
 
@@ -616,156 +593,29 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
   }
 
   private drawBlob(ctx: CanvasRenderingContext2D, blob: ReplayBlobFrame): void {
-    const scale = blob.alive
-      ? blob.pushing
-        ? 1.14
-        : 1
-      : Math.max(0.15, 1 - blob.fallProgress * 0.85);
-    const radius = BLOB_RADIUS * scale;
-
-    ctx.save();
-    ctx.translate(blob.x, blob.y);
-    if (!blob.alive) {
-      ctx.globalAlpha = Math.max(0, 1 - blob.fallProgress);
-    }
-
-    // Offset hard shadow on island surface
-    if (blob.alive) {
-      ctx.beginPath();
-      ctx.arc(4, 6, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#111111';
-      ctx.fill();
-    }
-
-    // Directional nose indicator (shows push direction clearly)
-    if (blob.alive) {
-      const tipX = blob.fx * (radius + 9);
-      const tipY = blob.fy * (radius + 9);
-      const perpX = -blob.fy * 8;
-      const perpY = blob.fx * 8;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(blob.fx * (radius - 2) + perpX, blob.fy * (radius - 2) + perpY);
-      ctx.lineTo(blob.fx * (radius - 2) - perpX, blob.fy * (radius - 2) - perpY);
-      ctx.closePath();
-      ctx.fillStyle = blob.pushing ? '#FFD23F' : '#111111';
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2.5;
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Main colored blob circle
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fillStyle = blob.hitFlash ? '#FFFFFF' : blob.color;
-    ctx.fill();
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-
-    // Expressive eyes shifted toward facing direction
-    const eyeShiftX = blob.fx * 5 * scale;
-    const eyeShiftY = blob.fy * 5 * scale;
-    const eyeSep = 7.5 * scale;
-
-    ctx.fillStyle = '#111111';
-    if (blob.hitFlash || !blob.alive) {
-      // Surprised O mouth & wide eyes
-      ctx.beginPath();
-      ctx.arc(eyeShiftX - eyeSep, eyeShiftY - 3 * scale, 3.6 * scale, 0, Math.PI * 2);
-      ctx.arc(eyeShiftX + eyeSep, eyeShiftY - 3 * scale, 3.6 * scale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(eyeShiftX, eyeShiftY + 7 * scale, 4.5 * scale, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(eyeShiftX - eyeSep, eyeShiftY - 3 * scale, 3.2 * scale, 0, Math.PI * 2);
-      ctx.arc(eyeShiftX + eyeSep, eyeShiftY - 3 * scale, 3.2 * scale, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Determined smile / smirk
-      ctx.beginPath();
-      ctx.arc(eyeShiftX, eyeShiftY + 4 * scale, 5.5 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2.8 * scale;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
-
-    // Crisp player name badge below blob
-    if (blob.alive) {
-      ctx.font = '900 14px Nunito, sans-serif';
-      const textW = ctx.measureText(blob.name).width;
-      const badgeW = textW + 14;
-      const badgeH = 22;
-      const badgeY = radius + 8;
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2.2;
-      this.roundRect(ctx, -badgeW / 2, badgeY, badgeW, badgeH, 11);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#111111';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(blob.name, 0, badgeY + badgeH / 2 + 0.5);
-    }
-
-    ctx.restore();
-  }
-
-  private roundRect(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
-  ): void {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+    drawBlobCharacter(ctx, {
+      name: blob.name,
+      color: blob.color,
+      x: blob.x,
+      y: blob.y,
+      radius: BLOB_RADIUS,
+      fx: blob.fx,
+      fy: blob.fy,
+      alive: blob.alive,
+      fallProgress: blob.fallProgress,
+      pushing: blob.pushing,
+      hitFlash: blob.hitFlash,
+      showDirectionArrow: true,
+    });
   }
 
   private spawnParticles(x: number, y: number, color: string, count: number): void {
     if (this.hooks?.isReduceMotion()) return;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-      const speed = 90 + Math.random() * 220;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 4 + Math.random() * 4,
-        color: i % 2 === 0 ? color : '#FFD23F',
-        age: 0,
-        life: 0.35 + Math.random() * 0.25,
-      });
-    }
+    spawnBurstParticles(this.particles, x, y, color, count);
   }
 
   private stepParticles(dt: number): void {
-    for (let i = this.particles.length - 1; i >= 0; i -= 1) {
-      const p = this.particles[i]!;
-      p.age += dt;
-      if (p.age >= p.life) {
-        this.particles.splice(i, 1);
-        continue;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.92;
-      p.vy *= 0.92;
-    }
+    stepBurstParticles(this.particles, dt);
   }
 
   private broadcastArenaState(): void {

@@ -1,4 +1,5 @@
 import type { AvatarId, GameResult, PlayerPublic } from '@ramean/shared';
+import { normalizeStickInput } from '../_shared/input';
 
 export const MATCH_DURATION_SEC = 90;
 export const SHRINK_GRACE_SEC = 5;
@@ -144,20 +145,13 @@ export function setPlayerStick(
   const blob = state.blobs.find((b) => b.id === playerId);
   if (!blob || !blob.alive) return;
 
-  const mag = Math.hypot(rawX, rawY);
-  if (mag < STICK_DEADZONE) {
-    blob.inputX = 0;
-    blob.inputY = 0;
-    return;
+  const stick = normalizeStickInput(rawX, rawY, STICK_DEADZONE);
+  blob.inputX = stick.inputX;
+  blob.inputY = stick.inputY;
+  if (stick.active) {
+    blob.fx = stick.facingX;
+    blob.fy = stick.facingY;
   }
-
-  const clampedMag = Math.min(1, mag);
-  const nx = rawX / mag;
-  const ny = rawY / mag;
-  blob.inputX = nx * clampedMag;
-  blob.inputY = ny * clampedMag;
-  blob.fx = nx;
-  blob.fy = ny;
 }
 
 export function triggerPlayerPush(
