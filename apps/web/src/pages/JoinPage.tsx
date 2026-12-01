@@ -36,6 +36,7 @@ import {
   reduceArenaHud,
   type ArenaHudState,
 } from '../controllers/JoystickController';
+import { DualButtonController } from '../controllers/DualButtonController';
 import {
   INITIAL_RACE_HUD,
   RacingController,
@@ -637,6 +638,7 @@ export function JoinPage() {
   // PLAYING STATE — switch controller by game controllerType
   if (room.state === 'playing') {
     const usesRacing = room.controllerType === 'racing';
+    const usesDualButton = room.controllerType === 'joystick+2buttons';
     const usesJoystick =
       room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
 
@@ -645,6 +647,14 @@ export function JoinPage() {
         roomCode={room.code}
         player={currentPlayer}
         hud={raceHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : usesDualButton ? (
+      <DualButtonController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={arenaHud}
         pingMs={pingMs}
         onInput={handleSendInput}
       />
@@ -726,13 +736,14 @@ export function JoinPage() {
   if (room.state === 'results') {
     const myResult = results.find((r) => r.playerId === currentPlayer.id);
     const total = results.length || room.players.length;
+    const isCoopKitchen = room.currentGameId === 'dapur-rusuh';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
         <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-5">
           <div className="brutal-card p-6 text-center space-y-4 animate-podium-rise">
             <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-sm">
-              🏆 PERMAINAN SELESAI
+              {isCoopKitchen ? '🍳 DAPUR SELESAI!' : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div
@@ -746,13 +757,26 @@ export function JoinPage() {
               <h1 className="font-display text-4xl text-ink">{currentPlayer.name}</h1>
               {myResult ? (
                 <>
-                  <div className="font-display text-5xl text-coral mt-2">
-                    Juara #{myResult.rank}{' '}
-                    <span className="text-xl text-muted">dari {total}</span>
-                  </div>
-                  <div className="font-display text-3xl text-ink mt-1">
-                    ⭐ {myResult.score.toLocaleString('id-ID')} poin
-                  </div>
+                  {isCoopKitchen ? (
+                    <>
+                      <div className="font-display text-4xl text-coral mt-2">
+                        Skor Tim: {myResult.score.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-sm font-extrabold text-muted mt-1">
+                        Lihat bintang, pesanan, & MVP dapur di layar TV!
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-display text-5xl text-coral mt-2">
+                        Juara #{myResult.rank}{' '}
+                        <span className="text-xl text-muted">dari {total}</span>
+                      </div>
+                      <div className="font-display text-3xl text-ink mt-1">
+                        ⭐ {myResult.score.toLocaleString('id-ID')} poin
+                      </div>
+                    </>
+                  )}
                   {typeof myResult.correctCount === 'number' &&
                     typeof myResult.totalQuestions === 'number' && (
                       <div className="text-sm font-extrabold text-muted mt-1">

@@ -1,5 +1,6 @@
 import type { GameResult } from '@ramean/shared';
 import { formatRaceTimeMs } from '@games/balap-liar/simulation';
+import { getLastDapurSummary } from '@games/dapur-rusuh/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
 import { BlobAvatar } from './BlobAvatar';
 
@@ -48,10 +49,11 @@ export function ResultsPodium({
   const topThree = sorted.slice(0, 3);
   const rest = sorted.slice(3);
   const petakSummary = gameName === 'Rebut Petak' ? getLastPetakSummary() : null;
+  const dapurSummary = gameName === 'Dapur Rusuh' ? getLastDapurSummary() : null;
 
-  // Visual podium order: 2nd, 1st, 3rd (when >= 2 players)
+  // Visual podium order: 2nd, 1st, 3rd (when >= 2 players, except co-op Dapur Rusuh shows team grid)
   const podiumOrder =
-    topThree.length >= 2
+    !dapurSummary && topThree.length >= 2
       ? ([topThree[1], topThree[0], topThree[2]].filter(Boolean) as GameResult[])
       : topThree;
 
@@ -71,19 +73,96 @@ export function ResultsPodium({
       {/* Banner */}
       <div className="text-center space-y-2 animate-brutal-pop">
         <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-sm rotate-[-1deg]">
-          🏆 HASIL AKHIR · {gameName.toUpperCase()}
+          {dapurSummary
+            ? `🍳 LAPORAN DAPUR · ${dapurSummary.levelName.toUpperCase()}`
+            : `🏆 HASIL AKHIR · ${gameName.toUpperCase()}`}
         </span>
         <h1 className="font-display text-4xl sm:text-6xl text-ink">
-          {petakSummary?.sharedWin
-            ? '🤝 Seri! Juara Bersama!'
-            : sorted[0]
-              ? `${sorted[0].name} Juaranya!`
-              : 'Permainan Selesai!'}
+          {dapurSummary
+            ? dapurSummary.stars >= 3
+              ? '🌟 Bintang 3! Warung Bintang Lima!'
+              : dapurSummary.stars === 2
+                ? '⭐⭐ Mantap! Dapur Laris Manis!'
+                : dapurSummary.stars === 1
+                  ? '⭐ Lumayan! Warung Tetap Jalan!'
+                  : '🔥 Dapur Rusuh Banget! Coba Lagi!'
+            : petakSummary?.sharedWin
+              ? '🤝 Seri! Juara Bersama!'
+              : sorted[0]
+                ? `${sorted[0].name} Juaranya!`
+                : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
-          Mantap semuanya! Mau tanding ulang atau ganti game lain?
+          {dapurSummary
+            ? 'Kerja sama tim yang seru! Siap buka warung ronde berikutnya?'
+            : 'Mantap semuanya! Mau tanding ulang atau ganti game lain?'}
         </p>
       </div>
+
+      {/* Dapur Rusuh Cooperative Team Score, Stars, Orders, Best Tip & MVP Card */}
+      {dapurSummary && (
+        <div className="brutal-card p-6 bg-[#FFF8EB] space-y-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-center sm:text-left">
+              <div className="text-xs font-black uppercase tracking-wider text-muted">
+                Skor Tim Kerja Sama
+              </div>
+              <div className="font-display text-5xl sm:text-6xl text-ink leading-none mt-1">
+                {dapurSummary.teamScore.toLocaleString('id-ID')}{' '}
+                <span className="text-xl font-body font-extrabold text-muted">poin</span>
+              </div>
+              <div className="text-xs font-extrabold text-muted mt-1">
+                Target Bintang: ⭐ {dapurSummary.starThresholds[0]} · ⭐⭐{' '}
+                {dapurSummary.starThresholds[1]} · ⭐⭐⭐ {dapurSummary.starThresholds[2]}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border-[3px] border-ink rounded-2xl px-5 py-3 shadow-brutal-sm">
+              {[1, 2, 3].map((n) => (
+                <span
+                  key={n}
+                  aria-label={n <= dapurSummary.stars ? `Bintang ${n} diraih` : `Bintang ${n} belum`}
+                  className={`text-4xl sm:text-5xl leading-none ${
+                    n <= dapurSummary.stars ? 'text-[#F5B700] drop-shadow-[2px_2px_0px_#1A1A1A]' : 'text-[#DDD4C2]'
+                  }`}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-muted">🍽️ Pesanan Sukses</div>
+              <div className="font-display text-3xl text-ink mt-0.5">
+                {dapurSummary.ordersServed}
+              </div>
+            </div>
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-muted">⏰ Pesanan Lewat</div>
+              <div className="font-display text-3xl text-coral mt-0.5">
+                {dapurSummary.ordersMissed}
+              </div>
+            </div>
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-muted">💸 Tip Terbaik</div>
+              <div className="font-display text-3xl text-ink mt-0.5">
+                +{dapurSummary.bestTip}
+              </div>
+            </div>
+            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-ink">🌟 MVP Dapur</div>
+              <div className="font-display text-2xl text-ink truncate mt-0.5">
+                {dapurSummary.mvpPlayerName ?? '-'}
+              </div>
+              <div className="text-[11px] font-extrabold text-ink/80">
+                {dapurSummary.mvpSteps} langkah selesai
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Rebut Petak Final Territory Mini-Map Card (Stitch design/rebut_petak_layar_hasil_tv_16_9) */}
       {petakSummary && (
@@ -121,23 +200,44 @@ export function ResultsPodium({
         </div>
       )}
 
-      {/* Staggered Animated Top 3 Podium */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-4">
-        {podiumOrder.map((player) => {
+      {/* Staggered Animated Top 3 Podium (or Team Chef Cards for Dapur Rusuh) */}
+      <div
+        className={`grid grid-cols-1 gap-4 items-end pt-4 ${
+          dapurSummary
+            ? sorted.length === 4
+              ? 'sm:grid-cols-4'
+              : sorted.length === 2
+                ? 'sm:grid-cols-2'
+                : 'sm:grid-cols-3'
+            : 'sm:grid-cols-3'
+        }`}
+      >
+        {(dapurSummary ? sorted : podiumOrder).map((player, idx) => {
           const medalIndex = Math.min(Math.max(player.rank - 1, 0), 2);
           const style = MEDAL_STYLES[medalIndex]!;
-          const isFirst = player.rank === 1;
+          const isDapurMvp = Boolean(dapurSummary && dapurSummary.mvpPlayerId === player.playerId);
+          const dapurSteps = dapurSummary?.stepsByPlayer[player.playerId] ?? 0;
+          const isFirst = !dapurSummary && player.rank === 1;
+          const cardBg = dapurSummary
+            ? isDapurMvp
+              ? 'bg-yellow text-ink'
+              : 'bg-white text-ink'
+            : style.bg;
 
           return (
             <div
               key={player.playerId}
-              style={{ animationDelay: `${style.delayMs}ms` }}
-              className={`animate-podium-rise border-[4px] border-ink rounded-[24px] p-5 shadow-brutal-xl flex flex-col items-center justify-between text-center ${style.bg} ${style.height} ${
-                isFirst ? 'sm:-translate-y-4 ring-4 ring-ink/15' : ''
-              }`}
+              style={{ animationDelay: `${dapurSummary ? idx * 90 : style.delayMs}ms` }}
+              className={`animate-podium-rise border-[4px] border-ink rounded-[24px] p-5 shadow-brutal-xl flex flex-col items-center justify-between text-center ${cardBg} ${
+                dapurSummary ? 'min-h-[210px]' : style.height
+              } ${isFirst || isDapurMvp ? 'sm:-translate-y-2 ring-4 ring-ink/15' : ''}`}
             >
               <span className="brutal-pill bg-white text-ink px-3 py-0.5 text-xs">
-                {style.label}
+                {dapurSummary
+                  ? isDapurMvp
+                    ? '🌟 MVP DAPUR'
+                    : '👨‍🍳 KOKI TIM'
+                  : style.label}
               </span>
 
               <div className="my-3 w-20 h-20 rounded-2xl bg-white border-[3px] border-ink shadow-brutal-sm flex items-center justify-center">
@@ -148,10 +248,17 @@ export function ResultsPodium({
                 <div className="font-display text-2xl sm:text-3xl leading-tight">
                   {player.name}
                 </div>
-                <div className="font-display text-3xl sm:text-4xl mt-1">
-                  {player.score.toLocaleString('id-ID')}{' '}
-                  <span className="text-base font-body font-extrabold">poin</span>
-                </div>
+                {dapurSummary ? (
+                  <div className="font-display text-2xl sm:text-3xl mt-1">
+                    🍳 {dapurSteps}{' '}
+                    <span className="text-sm font-body font-extrabold">langkah</span>
+                  </div>
+                ) : (
+                  <div className="font-display text-3xl sm:text-4xl mt-1">
+                    {player.score.toLocaleString('id-ID')}{' '}
+                    <span className="text-base font-body font-extrabold">poin</span>
+                  </div>
+                )}
                 {typeof player.correctCount === 'number' &&
                   typeof player.totalQuestions === 'number' && (
                     <div className="text-sm font-extrabold mt-1">
@@ -188,7 +295,7 @@ export function ResultsPodium({
       </div>
 
       {/* Remaining players (4th - 8th) */}
-      {rest.length > 0 && (
+      {!dapurSummary && rest.length > 0 && (
         <div
           className="brutal-card p-5 space-y-2.5 animate-stage-enter"
           style={{ animationDelay: '520ms' }}

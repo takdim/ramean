@@ -21,7 +21,9 @@ function controllerLabel(type: ControllerType): string {
     case 'choice':
       return 'Tombol A/B/C/D';
     case 'joystick+button':
-      return 'Joystick + Tombol Dorong';
+      return 'Joystick + Tombol Aksi';
+    case 'joystick+2buttons':
+      return 'Joystick + 2 Tombol (Ambil & Aksi)';
     case 'joystick':
       return 'Joystick Saja';
     case 'racing':
@@ -44,7 +46,8 @@ export function GamesPage() {
       if (filter === 'joystick')
         return (
           game.meta.controllerType === 'joystick' ||
-          game.meta.controllerType === 'joystick+button'
+          game.meta.controllerType === 'joystick+button' ||
+          game.meta.controllerType === 'joystick+2buttons'
         );
       if (filter === 'quiz') return game.meta.id === 'kuis-cepat';
       if (filter === 'arena') return game.meta.id !== 'kuis-cepat';
