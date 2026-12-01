@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { getRegisteredGames } from '@games/registry';
 import { TopBar } from '../components/TopBar';
 import { BlobAvatar } from '../components/BlobAvatar';
 import { getSocket } from '../lib/socket';
@@ -9,6 +10,7 @@ const HOST_TOKEN_PREFIX = 'ramean:hostToken:';
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const games = useMemo(() => getRegisteredGames(), []);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -212,6 +214,65 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* Registered Games Preview */}
+        {games.length > 0 && (
+          <section className="max-w-6xl mx-auto px-4 py-10 md:py-14">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
+                  ⭐ SIAP DIMAINKAN
+                </span>
+                <h2 className="font-display text-4xl sm:text-5xl text-ink">
+                  Coba yang ini dulu!
+                </h2>
+                <p className="font-bold text-muted mt-1">
+                  Bikin room sekarang dan langsung pilih game dari lobby.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {games.map((game) => (
+                <div
+                  key={game.meta.id}
+                  className="brutal-card p-6 flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span
+                        className="brutal-pill px-3 py-1 text-xs text-ink"
+                        style={{ backgroundColor: game.meta.accentColor }}
+                      >
+                        {game.meta.badge}
+                      </span>
+                      <span className="text-xs font-extrabold text-muted">
+                        ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} menit
+                      </span>
+                    </div>
+                    <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
+                    <p className="font-bold text-muted mt-1.5 leading-relaxed">
+                      {game.meta.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-muted">
+                      👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCreateRoom}
+                      className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 text-base cursor-pointer"
+                    >
+                      Main Sekarang
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Cara Main (3 Steps) */}
         <section className="max-w-6xl mx-auto px-4 py-10 md:py-14">

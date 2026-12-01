@@ -4,6 +4,10 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@games/*": ["../../games/*"]
+    },
     "noEmit": true
   },
   "include": ["src", "../../games"]
