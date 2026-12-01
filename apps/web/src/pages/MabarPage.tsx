@@ -81,9 +81,13 @@ export function MabarPage() {
   );
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState<AvatarId>(DEFAULT_AVATAR_ID);
-  const [selectedGameId, setSelectedGameId] = useState<string>(
-    mabarGames[0]?.id ?? 'tebak-angka',
-  );
+  const queryGameId = searchParams.get('game');
+  const [selectedGameId, setSelectedGameId] = useState<string>(() => {
+    if (queryGameId && mabarGames.some((g) => g.id === queryGameId)) {
+      return queryGameId;
+    }
+    return mabarGames[0]?.id ?? 'kartu-warna';
+  });
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -504,6 +508,65 @@ export function MabarPage() {
           )}
 
           <form onSubmit={handleCreateOrJoin} className="space-y-5">
+            {tab === 'create' && mabarGames.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-sm font-extrabold uppercase text-ink">
+                    Pilih Game Mabar HP
+                  </span>
+                  <span className="text-xs font-extrabold text-muted">
+                    {mabarGames.length} Game
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {mabarGames.map((meta) => {
+                    const selected = meta.id === selectedGameId;
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          unlockAudio();
+                          playCue('ui_click');
+                          setSelectedGameId(meta.id);
+                        }}
+                        className={`w-full text-left rounded-2xl p-3.5 border-[3px] border-ink transition-transform cursor-pointer ${
+                          selected
+                            ? 'bg-yellow shadow-brutal-sm ring-4 ring-coral/80'
+                            : 'bg-white shadow-brutal-xs hover:bg-cream-dim'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="brutal-pill px-2.5 py-0.5 text-[11px] text-ink"
+                            style={{ backgroundColor: meta.accentColor }}
+                          >
+                            {meta.badge}
+                          </span>
+                          <span className="text-[11px] font-extrabold text-muted">
+                            👥 {meta.minPlayers}–{meta.maxPlayers} Pemain
+                            {meta.supportsBots ? ' · 🤖 Bot' : ''}
+                          </span>
+                        </div>
+                        <div className="font-display text-2xl text-ink mt-1.5 flex items-center justify-between gap-2">
+                          <span>{meta.title}</span>
+                          {selected && (
+                            <span className="w-6 h-6 rounded-full bg-coral text-white border-[2px] border-ink text-xs font-black flex items-center justify-center shrink-0">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-ink/80 mt-0.5 leading-snug">
+                          {meta.tagline}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {tab === 'join' && (
               <div>
                 <div className="flex items-center justify-between mb-1.5 px-1">

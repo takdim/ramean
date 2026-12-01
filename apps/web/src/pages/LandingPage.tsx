@@ -156,12 +156,17 @@ export function LandingPage() {
                   {mabarGames.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {mabarGames.map((g) => (
-                        <span
+                        <Link
                           key={g.id}
-                          className="brutal-pill bg-white text-ink px-3 py-1 text-xs"
+                          to={`/mabar?game=${g.id}`}
+                          onClick={() => {
+                            unlockAudio();
+                            playCue('ui_click');
+                          }}
+                          className="brutal-pill bg-white hover:bg-yellow text-ink px-3 py-1 text-xs transition-colors"
                         >
-                          {g.badge} · {g.title}
-                        </span>
+                          {g.badge} · {g.title} →
+                        </Link>
                       ))}
                     </div>
                   )}
@@ -268,70 +273,156 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Registered Games Preview */}
-        {games.length > 0 && (
-          <section className="max-w-6xl mx-auto px-4 py-10 md:py-14">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
-                  ⭐ SIAP DIMAINKAN
-                </span>
-                <h2 className="font-display text-4xl sm:text-5xl text-ink">
-                  Coba yang ini dulu!
-                </h2>
-                <p className="font-bold text-muted mt-1">
-                  Bikin room sekarang dan langsung pilih game dari lobby.
-                </p>
-              </div>
-              <Link
-                to="/games"
-                className="brutal-btn bg-white hover:bg-cream-dim text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
-              >
-                Lihat semua game →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {games.map((game) => (
-                <div
-                  key={game.meta.id}
-                  className="brutal-card p-6 flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span
-                        className="brutal-pill px-3 py-1 text-xs text-ink"
-                        style={{ backgroundColor: game.meta.accentColor }}
-                      >
-                        {game.meta.badge}
-                      </span>
-                      <span className="text-xs font-extrabold text-muted">
-                        ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} menit
-                      </span>
-                    </div>
-                    <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
-                    <p className="font-bold text-muted mt-1.5 leading-relaxed">
-                      {game.meta.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
-                    <span className="text-sm font-extrabold text-muted">
-                      👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => createRoom(game.meta.id)}
-                      className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 min-h-[48px] text-base cursor-pointer"
-                    >
-                      Main Sekarang
-                    </button>
-                  </div>
+        {/* Registered Games Preview (shows selected playMode first, both modes always discoverable) */}
+        {(() => {
+          const sharedSection = games.length > 0 && (
+            <section key="shared" className="max-w-6xl mx-auto px-4 py-10 md:py-14">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
+                    📺 LAYAR BERSAMA · LAPTOP / TV + HP
+                  </span>
+                  <h2 className="font-display text-4xl sm:text-5xl text-ink">
+                    Coba yang ini dulu!
+                  </h2>
+                  <p className="font-bold text-muted mt-1">
+                    Bikin room di laptop/TV dan langsung pilih game dari lobby.
+                  </p>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
+                <Link
+                  to="/games"
+                  className="brutal-btn bg-white hover:bg-cream-dim text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
+                >
+                  Lihat semua game →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {games.map((game) => (
+                  <div
+                    key={game.meta.id}
+                    className="brutal-card p-6 flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className="brutal-pill px-3 py-1 text-xs text-ink"
+                          style={{ backgroundColor: game.meta.accentColor }}
+                        >
+                          {game.meta.badge}
+                        </span>
+                        <span className="text-xs font-extrabold text-muted">
+                          ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} menit
+                        </span>
+                      </div>
+                      <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
+                      <p className="font-bold text-muted mt-1.5 leading-relaxed">
+                        {game.meta.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-muted">
+                        👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => createRoom(game.meta.id)}
+                        className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 min-h-[48px] text-base cursor-pointer"
+                      >
+                        Main Sekarang
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+
+          const mabarSection = mabarGames.length > 0 && (
+            <section key="mabar" className="max-w-6xl mx-auto px-4 py-10 md:py-14">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <span className="brutal-pill bg-sky text-ink px-3.5 py-1 text-xs mb-2">
+                    📱 MABAR HP · TANPA LAYAR TV
+                  </span>
+                  <h2 className="font-display text-4xl sm:text-5xl text-ink">
+                    Main langsung dari HP!
+                  </h2>
+                  <p className="font-bold text-muted mt-1">
+                    Nggak butuh TV atau laptop — cocok buat mabar satu ruangan atau jarak jauh, bisa tambah bot!
+                  </p>
+                </div>
+                <Link
+                  to="/mabar"
+                  onClick={() => {
+                    unlockAudio();
+                    playCue('ui_click');
+                  }}
+                  className="brutal-btn bg-sky hover:bg-sky/85 text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
+                >
+                  Buka Mabar HP →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {mabarGames.map((game) => (
+                  <div
+                    key={game.id}
+                    className="brutal-card p-6 flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className="brutal-pill px-3 py-1 text-xs text-ink"
+                          style={{ backgroundColor: game.accentColor }}
+                        >
+                          {game.badge}
+                        </span>
+                        <span className="text-xs font-extrabold text-muted">
+                          ⏱ ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
+                        </span>
+                      </div>
+                      <h3 className="font-display text-3xl text-ink">{game.title}</h3>
+                      <p className="font-bold text-muted mt-1.5 leading-relaxed">
+                        {game.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-muted">
+                        👥 {game.minPlayers}–{game.maxPlayers}
+                        {game.supportsBots ? ' · 🤖 Bot' : ''}
+                      </span>
+                      <Link
+                        to={`/mabar?game=${game.id}`}
+                        onClick={() => {
+                          unlockAudio();
+                          playCue('ui_click');
+                        }}
+                        className="brutal-btn bg-sky hover:bg-sky/85 text-ink rounded-xl px-4 py-2 min-h-[48px] text-base"
+                      >
+                        Main di HP
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+
+          return playMode === 'mabar' ? (
+            <>
+              {mabarSection}
+              {sharedSection}
+            </>
+          ) : (
+            <>
+              {sharedSection}
+              {mabarSection}
+            </>
+          );
+        })()}
 
         {/* Cara Main (3 Steps) */}
         <section className="max-w-6xl mx-auto px-4 py-10 md:py-14">

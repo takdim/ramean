@@ -1,17 +1,20 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getRegisteredGames } from '@games/registry';
+import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
 import type { ControllerType } from '@ramean/shared';
 import { TopBar } from '../components/TopBar';
 import { SiteFooter } from '../components/SiteFooter';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 import { playCue, unlockAudio } from '../lib/audio';
 
-type FilterId = 'all' | 'choice' | 'joystick' | 'arena' | 'quiz';
+type FilterId = 'all' | 'mabar' | 'choice' | 'joystick' | 'arena' | 'quiz';
 
 const FILTERS: Array<{ id: FilterId; label: string }> = [
   { id: 'all', label: '🎯 Semua Game' },
+  { id: 'mabar', label: '📱 Mabar HP' },
   { id: 'quiz', label: '🧠 Adu Otak' },
-  { id: 'arena', label: '💥 Arena' },
+  { id: 'arena', label: '💥 Arena TV' },
   { id: 'choice', label: '🔘 Tombol A/B/C/D' },
   { id: 'joystick', label: '🕹️ Joystick HP' },
 ];
@@ -36,10 +39,15 @@ function controllerLabel(type: ControllerType): string {
 export function GamesPage() {
   useDocumentTitle('Katalog Games — Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
+  const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
   const [filter, setFilter] = useState<FilterId>('all');
 
+  const showMabar = filter === 'all' || filter === 'mabar';
+  const showShared = filter !== 'mabar';
+
   const filtered = useMemo(() => {
+    if (!showShared) return [];
     return games.filter((game) => {
       if (filter === 'all') return true;
       if (filter === 'choice') return game.meta.controllerType === 'choice';
@@ -53,7 +61,7 @@ export function GamesPage() {
       if (filter === 'arena') return game.meta.id !== 'kuis-cepat';
       return true;
     });
-  }, [games, filter]);
+  }, [games, filter, showShared]);
 
   return (
     <div className="min-h-screen bg-cream flex flex-col">
@@ -112,54 +120,144 @@ export function GamesPage() {
           </div>
         )}
 
-        {/* Games Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((game) => (
-            <article
-              key={game.meta.id}
-              className="brutal-card p-6 flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="brutal-pill px-3 py-1 text-xs text-ink"
-                    style={{ backgroundColor: game.meta.accentColor }}
-                  >
-                    {game.meta.badge}
-                  </span>
-                  <span className="text-xs font-extrabold text-muted">
-                    ⏱ {game.meta.estimatedSeconds < 60
-                      ? `${game.meta.estimatedSeconds} detik`
-                      : `~${Math.round(game.meta.estimatedSeconds / 60)} menit`}
-                  </span>
-                </div>
-
-                <h2 className="font-display text-3xl text-ink">{game.meta.name}</h2>
-                <p className="font-bold text-muted leading-relaxed">
-                  {game.meta.description}
-                </p>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
-                    👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
-                  </span>
-                  <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
-                    📱 {controllerLabel(game.meta.controllerType)}
-                  </span>
-                </div>
+        {/* Shared-Screen Games Grid */}
+        {showShared && filtered.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="brutal-pill bg-yellow text-ink px-3 py-1 text-xs">
+                  📺 LAYAR BERSAMA
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                  Laptop / TV + HP Controller
+                </h2>
               </div>
+              <span className="text-xs font-extrabold text-muted">
+                {filtered.length} game
+              </span>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => createRoom(game.meta.id)}
-                disabled={creating}
-                className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full cursor-pointer"
-              >
-                🚀 Main {game.meta.name}
-              </button>
-            </article>
-          ))}
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filtered.map((game) => (
+                <article
+                  key={game.meta.id}
+                  className="brutal-card p-6 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="brutal-pill px-3 py-1 text-xs text-ink"
+                        style={{ backgroundColor: game.meta.accentColor }}
+                      >
+                        {game.meta.badge}
+                      </span>
+                      <span className="text-xs font-extrabold text-muted">
+                        ⏱ {game.meta.estimatedSeconds < 60
+                          ? `${game.meta.estimatedSeconds} detik`
+                          : `~${Math.round(game.meta.estimatedSeconds / 60)} menit`}
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
+                    <p className="font-bold text-muted leading-relaxed">
+                      {game.meta.description}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
+                        👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                      </span>
+                      <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
+                        📱 {controllerLabel(game.meta.controllerType)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => createRoom(game.meta.id)}
+                    disabled={creating}
+                    className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full cursor-pointer"
+                  >
+                    🚀 Main {game.meta.name}
+                  </button>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Mabar HP Games Grid (Phone-Only, No TV Needed) */}
+        {showMabar && mabarGames.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="brutal-pill bg-sky text-ink px-3 py-1 text-xs">
+                  📱 MABAR HP · TANPA TV
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                  Main Langsung di HP Masing-masing
+                </h2>
+              </div>
+              <span className="text-xs font-extrabold text-muted">
+                {mabarGames.length} game · bisa jarak jauh &amp; pakai bot
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {mabarGames.map((game) => (
+                <article
+                  key={game.id}
+                  className="brutal-card p-6 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="brutal-pill px-3 py-1 text-xs text-ink"
+                        style={{ backgroundColor: game.accentColor }}
+                      >
+                        {game.badge}
+                      </span>
+                      <span className="text-xs font-extrabold text-muted">
+                        ⏱ ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-3xl text-ink">{game.title}</h3>
+                    <p className="font-bold text-muted leading-relaxed">
+                      {game.description}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
+                        👥 {game.minPlayers}–{game.maxPlayers} Pemain
+                      </span>
+                      <span className="brutal-pill bg-sky/50 text-ink px-3 py-0.5 text-xs">
+                        📱 Langsung di HP
+                      </span>
+                      {game.supportsBots && (
+                        <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
+                          🤖 Support Bot
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/mabar?game=${game.id}`}
+                    onClick={() => {
+                      unlockAudio();
+                      playCue('ui_click');
+                    }}
+                    className="brutal-btn bg-sky hover:bg-sky/85 text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full text-center"
+                  >
+                    📱 Main {game.title}
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       <SiteFooter />
