@@ -27,52 +27,63 @@ export function getSocket(): RameanSocket {
 
 /**
  * Throttles outgoing controller input to at most 30 msgs/sec (INPUT_THROTTLE_MS).
- * Discrete choice/button/buzz inputs are prioritized immediately if outside throttle window.
+ * Discrete inputs (button/choice/buzz/text) use an independent channel from
+ * continuous joystick updates so a DORONG press is never overwritten or dropped
+ * while the player is steering.
  */
 export function createInputSender(socket: RameanSocket, code: string) {
-  let lastSentAt = 0;
-  let pendingTimer: number | null = null;
-  let pendingData: PlayerInputData | null = null;
+  let lastContinuousAt = 0;
+  let continuousTimer: number | null = null;
+  let pendingContinuous: PlayerInputData | null = null;
 
-  const flush = (data: PlayerInputData) => {
-    lastSentAt = performance.now();
+  let lastDiscreteAt = 0;
+
+  const flushContinuous = (data: PlayerInputData) => {
+    lastContinuousAt = performance.now();
     socket.emit('player:input', { code, data });
   };
 
   const send = (data: PlayerInputData) => {
     const now = performance.now();
-    const elapsed = now - lastSentAt;
 
-    if (elapsed >= INPUT_THROTTLE_MS) {
-      if (pendingTimer !== null) {
-        window.clearTimeout(pendingTimer);
-        pendingTimer = null;
-      }
-      pendingData = null;
-      flush(data);
+    if (data.type !== 'joystick') {
+      if (now - lastDiscreteAt < INPUT_THROTTLE_MS) return;
+      lastDiscreteAt = now;
+      socket.emit('player:input', { code, data });
       return;
     }
 
-    // Coalesce rapid updates (e.g., joystick move) so latest state goes out on next tick
-    pendingData = data;
-    if (pendingTimer === null) {
-      pendingTimer = window.setTimeout(() => {
-        pendingTimer = null;
-        if (pendingData) {
-          const next = pendingData;
-          pendingData = null;
-          flush(next);
+    const elapsed = now - lastContinuousAt;
+    if (elapsed >= INPUT_THROTTLE_MS) {
+      if (continuousTimer !== null) {
+        window.clearTimeout(continuousTimer);
+        continuousTimer = null;
+      }
+      pendingContinuous = null;
+      flushContinuous(data);
+      return;
+    }
+
+    // Coalesce rapid joystick updates so the latest vector/release always goes out
+    pendingContinuous = data;
+    if (continuousTimer === null) {
+      continuousTimer = window.setTimeout(() => {
+        continuousTimer = null;
+        if (pendingContinuous) {
+          const next = pendingContinuous;
+          pendingContinuous = null;
+          flushContinuous(next);
         }
       }, INPUT_THROTTLE_MS - elapsed);
     }
   };
 
   const dispose = () => {
-    if (pendingTimer !== null) {
-      window.clearTimeout(pendingTimer);
-      pendingTimer = null;
+    if (continuousTimer !== null) {
+      window.clearTimeout(continuousTimer);
+      continuousTimer = null;
     }
-    pendingData = null;
+    pendingContinuous = null;
   };
 
   return { send, dispose };

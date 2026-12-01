@@ -53,7 +53,8 @@ export function createRameanServer() {
 
   const createLimiter = new SlidingWindowRateLimiter(12, 60_000);
   const joinLimiter = new SlidingWindowRateLimiter(30, 60_000);
-  const inputThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
+  const continuousThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
+  const discreteThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
 
   const roomManager = new RoomManager(undefined, {
     onRoomChanged: (room) => {
@@ -212,7 +213,10 @@ export function createRameanServer() {
       const normalized = normalizeRoomCode(code);
       if (!ctx || ctx.code !== normalized) return;
 
-      if (!inputThrottle.allow(socket.id)) return;
+      // Keep joystick and discrete button/choice throttles independent so a push tap
+      // is never dropped just because the player moved the stick 10ms earlier.
+      const guard = data.type === 'joystick' ? continuousThrottle : discreteThrottle;
+      if (!guard.allow(socket.id)) return;
 
       const room = roomManager.getRoom(normalized);
       if (!room || !room.hostSocketId) return;
@@ -249,7 +253,8 @@ export function createRameanServer() {
     });
 
     socket.on('disconnect', () => {
-      inputThrottle.clear(socket.id);
+      continuousThrottle.clear(socket.id);
+      discreteThrottle.clear(socket.id);
       roomManager.handleDisconnect(socket.id);
     });
   });

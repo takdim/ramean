@@ -1,6 +1,11 @@
 export type RoomState = 'lobby' | 'playing' | 'results';
 
-export type ControllerType = 'choice' | 'joystick' | 'button' | 'text';
+export type ControllerType =
+  | 'choice'
+  | 'joystick'
+  | 'joystick+button'
+  | 'button'
+  | 'text';
 
 export type AvatarId =
   | 'ceria'
@@ -124,6 +129,25 @@ export type HostFeedbackPayload =
       score: number;
       correctCount: number;
       totalQuestions: number;
+    }
+  | {
+      type: 'arena:countdown';
+      secondsLeft: number;
+      gameName: string;
+      instructions: string;
+    }
+  | {
+      type: 'arena:state';
+      phase: 'playing' | 'replay';
+      alive: boolean;
+      aliveCount: number;
+      totalPlayers: number;
+      timeLeftSec: number;
+      arenaScalePct: number;
+      pushCooldownMs: number;
+      pushCooldownTotalMs: number;
+      knockouts: number;
+      lastEvent?: string;
     }
   | {
       type: 'haptic';
