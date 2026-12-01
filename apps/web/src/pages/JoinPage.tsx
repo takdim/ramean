@@ -24,7 +24,12 @@ import {
   reduceQuizHud,
   type QuizHudState,
 } from '../controllers/ChoiceController';
-import { JoystickController } from '../controllers/JoystickController';
+import {
+  INITIAL_ARENA_HUD,
+  JoystickController,
+  reduceArenaHud,
+  type ArenaHudState,
+} from '../controllers/JoystickController';
 
 interface SavedSession {
   code: string;
@@ -93,6 +98,7 @@ export function JoinPage() {
   const [showAvatarModal, setShowAvatarModal] = useState(false);
 
   const [quizHud, setQuizHud] = useState<QuizHudState>(INITIAL_QUIZ_HUD);
+  const [arenaHud, setArenaHud] = useState<ArenaHudState>(INITIAL_ARENA_HUD);
   const [results, setResults] = useState<GameResult[]>([]);
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -190,6 +196,7 @@ export function JoinPage() {
     const onGameStart = () => {
       setResults([]);
       setQuizHud(INITIAL_QUIZ_HUD);
+      setArenaHud(INITIAL_ARENA_HUD);
       triggerHaptic([40, 30, 60]);
       playSfx('go');
     };
@@ -203,6 +210,7 @@ export function JoinPage() {
     const onReturnLobby = () => {
       setResults([]);
       setQuizHud(INITIAL_QUIZ_HUD);
+      setArenaHud(INITIAL_ARENA_HUD);
     };
 
     const onHostFeedback = (payload: HostFeedbackPayload) => {
@@ -220,6 +228,7 @@ export function JoinPage() {
         }
       }
       setQuizHud((prev) => reduceQuizHud(prev, payload));
+      setArenaHud((prev) => reduceArenaHud(prev, payload));
     };
 
     const onRoomClosed = ({ message }: { message: string }) => {
@@ -553,29 +562,33 @@ export function JoinPage() {
 
   // PLAYING STATE — switch controller by game controllerType
   if (room.state === 'playing') {
-    const controller =
-      room.controllerType === 'joystick' ? (
-        <JoystickController
-          roomCode={room.code}
-          player={currentPlayer}
-          onInput={handleSendInput}
-        />
-      ) : (
-        <ChoiceController
-          roomCode={room.code}
-          player={currentPlayer}
-          hud={quizHud}
-          pingMs={pingMs}
-          onSelectChoice={(choiceIndex) => {
-            setQuizHud((prev) => ({ ...prev, lockedChoice: choiceIndex }));
-            handleSendInput({
-              type: 'choice',
-              choiceIndex,
-              clientTimestamp: Date.now(),
-            });
-          }}
-        />
-      );
+    const usesJoystick =
+      room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
+
+    const controller = usesJoystick ? (
+      <JoystickController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={arenaHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : (
+      <ChoiceController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={quizHud}
+        pingMs={pingMs}
+        onSelectChoice={(choiceIndex) => {
+          setQuizHud((prev) => ({ ...prev, lockedChoice: choiceIndex }));
+          handleSendInput({
+            type: 'choice',
+            choiceIndex,
+            clientTimestamp: Date.now(),
+          });
+        }}
+      />
+    );
 
     return (
       <>
