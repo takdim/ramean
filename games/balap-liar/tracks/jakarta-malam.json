@@ -34,6 +34,13 @@
     { "lateralOffset": -36, "backOffset": 268 },
     { "lateralOffset": 36, "backOffset": 302 }
   ],
+  "pickups": [
+    { "id": "jm-boost-1", "kind": "boost", "sampleRatio": 0.11, "lateralOffset": 0 },
+    { "id": "jm-shield-1", "kind": "shield", "sampleRatio": 0.34, "lateralOffset": -32 },
+    { "id": "jm-oil-1", "kind": "oil", "sampleRatio": 0.56, "lateralOffset": 22 },
+    { "id": "jm-boost-2", "kind": "boost", "sampleRatio": 0.72, "lateralOffset": 0 },
+    { "id": "jm-oil-2", "kind": "oil", "sampleRatio": 0.87, "lateralOffset": -26 }
+  ],
   "buildings": [
     { "x": 40, "y": 40, "w": 190, "h": 140, "windowColors": ["#FFD23F", "#4CC9F0", "#FFF9EC", "#FF6B4A"] },
     { "x": 1860, "y": 50, "w": 200, "h": 150, "windowColors": ["#4CC9F0", "#FFD23F", "#FF6B4A"] },

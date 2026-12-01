@@ -4,11 +4,13 @@ import { BALAP_LIAR_CONFIG } from './config';
 import {
   computeBalapResults,
   createBalapState,
+  replayBalapToTick,
   setCarInput,
   stepBalapSimulation,
+  type LoggedCarInput,
 } from './simulation';
-import { compileTrack, sampleTrackAtArcLength } from './track';
-import { getTrackDefinition } from './tracks';
+import { compileTrack, projectPointOntoTrack, sampleTrackAtArcLength } from './track';
+import { ALL_TRACKS, getTrackDefinition, resolveTrackForSeed, setSelectedTrackId } from './tracks';
 
 function makePlayers(count: number): PlayerPublic[] {
   const names = ['Udin', 'Bimo', 'Sasa', 'Kiki', 'Deni', 'Ayu', 'Fajar', 'Gita'];
@@ -226,5 +228,102 @@ describe('Balap Liar deterministic racing simulation', () => {
     noRb.cars[0]!.completedLaps = 1;
     stepBalapSimulation(noRb, BALAP_LIAR_CONFIG.fixedDt);
     expect(noRb.cars[1]!.rubberBandMult).toBe(1);
+  });
+
+  it('loads all 4 JSON tracks (incl. figure-8, beach, kampung), supports deterministic random selection, and disambiguates figure-8 crossing', () => {
+    expect(ALL_TRACKS.length).toBeGreaterThanOrEqual(4);
+    const ids = ALL_TRACKS.map((t) => t.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'jakarta-malam',
+        'simpang-delapan',
+        'pantai-selatan',
+        'gang-kampung',
+      ]),
+    );
+
+    // Every JSON track compiles cleanly with valid checkpoints, startGrid, and pickups
+    for (const def of ALL_TRACKS) {
+      const compiled = compileTrack(def);
+      expect(compiled.checkpoints.length).toBeGreaterThanOrEqual(4);
+      expect(compiled.startGrid.length).toBe(8);
+      expect(compiled.pickups.length).toBeGreaterThanOrEqual(3);
+    }
+
+    // Random selection resolves deterministically from seed
+    setSelectedTrackId('random');
+    expect(resolveTrackForSeed(12345).id).toBe(resolveTrackForSeed(12345).id);
+    setSelectedTrackId('jakarta-malam');
+
+    // Figure-8 crossing disambiguation: hinting branch A stays on branch A, hinting branch B stays on branch B
+    const fig8 = compileTrack(getTrackDefinition('simpang-delapan'));
+    const crossing = fig8.def.crossing!;
+    const projA = projectPointOntoTrack(fig8, crossing.x, crossing.y, fig8.totalLength * 0.13);
+    const projB = projectPointOntoTrack(fig8, crossing.x, crossing.y, fig8.totalLength * 0.63);
+    expect(Math.abs(projA.progress - projB.progress)).toBeGreaterThan(0.3);
+  });
+
+  it('triggers boost pad, oil slick spin, and shield blocking oil, and replays identically via replayBalapToTick', () => {
+    const players = makePlayers(2);
+    const state = createBalapState(players, track, 777, { countdownSec: 0 });
+    const car = state.cars[0]!;
+
+    // 1. Trigger boost pad
+    const boost = state.pickups.find((p) => p.kind === 'boost')!;
+    car.x = boost.x;
+    car.y = boost.y;
+    const boostEvs = stepBalapSimulation(state, BALAP_LIAR_CONFIG.fixedDt);
+    expect(
+      boostEvs.some((e) => e.type === 'pickup_triggered' && e.kind === 'boost' && e.playerId === 'p1'),
+    ).toBe(true);
+    expect(car.boostPadTimerSec).toBeGreaterThan(0);
+
+    // 2. Trigger oil slick without shield -> spins!
+    const oil = state.pickups.find((p) => p.kind === 'oil')!;
+    car.x = oil.x;
+    car.y = oil.y;
+    const oilEvs = stepBalapSimulation(state, BALAP_LIAR_CONFIG.fixedDt);
+    expect(
+      oilEvs.some((e) => e.type === 'pickup_triggered' && e.kind === 'oil' && !e.blocked),
+    ).toBe(true);
+    expect(car.oilSpinTimerSec).toBeGreaterThan(0);
+
+    // 3. Pick up shield then hit oil -> blocked!
+    const shield = state.pickups.find((p) => p.kind === 'shield')!;
+    car.oilSpinTimerSec = 0;
+    car.x = shield.x;
+    car.y = shield.y;
+    stepBalapSimulation(state, BALAP_LIAR_CONFIG.fixedDt);
+    expect(car.shieldTimerSec).toBeGreaterThan(0);
+
+    oil.cooldownSec = 0;
+    car.x = oil.x;
+    car.y = oil.y;
+    const blockedEvs = stepBalapSimulation(state, BALAP_LIAR_CONFIG.fixedDt);
+    expect(
+      blockedEvs.some((e) => e.type === 'pickup_triggered' && e.kind === 'oil' && e.blocked),
+    ).toBe(true);
+    expect(car.oilSpinTimerSec).toBe(0);
+
+    // 4. Deterministic input-log replay (used by slow-motion instant replay)
+    const log: LoggedCarInput[] = [
+      { tick: 5, playerId: 'p1', input: { steer: 0.4, nitro: true } },
+      { tick: 40, playerId: 'p1', input: { steer: -0.3, nitro: false } },
+      { tick: 60, playerId: 'p2', input: { steer: -0.5, brake: true } },
+    ];
+    const live = createBalapState(players, track, 888, { countdownSec: 0 });
+    let idx = 0;
+    while (live.tick < 120) {
+      while (idx < log.length && log[idx]!.tick <= live.tick) {
+        setCarInput(live, log[idx]!.playerId, log[idx]!.input);
+        idx += 1;
+      }
+      stepBalapSimulation(live, BALAP_LIAR_CONFIG.fixedDt);
+    }
+
+    const replayed = replayBalapToTick(players, track, 888, { countdownSec: 0 }, log, 120);
+    expect(replayed.state.cars.map((c) => ({ x: c.x, y: c.y, h: c.heading }))).toEqual(
+      live.cars.map((c) => ({ x: c.x, y: c.y, h: c.heading })),
+    );
   });
 });

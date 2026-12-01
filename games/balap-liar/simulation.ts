@@ -4,6 +4,7 @@ import {
   crossedCheckpointForward,
   projectPointOntoTrack,
   type CompiledTrack,
+  type PickupKind,
 } from './track';
 
 export type RacePhase = 'countdown' | 'racing' | 'grace' | 'finished';
@@ -13,6 +14,22 @@ export interface CarControlInput {
   steer: number;
   brake: boolean;
   nitro: boolean;
+}
+
+export interface LoggedCarInput {
+  tick: number;
+  playerId: string;
+  input: Partial<CarControlInput>;
+}
+
+export interface PickupEntity {
+  id: string;
+  kind: PickupKind;
+  x: number;
+  y: number;
+  heading: number;
+  radius: number;
+  cooldownSec: number;
 }
 
 export interface CarEntity {
@@ -28,26 +45,30 @@ export interface CarEntity {
   vy: number;
   heading: number;
   speed: number;
+  trackS: number; // last projected arc-length (disambiguates figure-8 crossings)
 
   // Input state (raw + host-smoothed steering)
   rawInput: CarControlInput;
   smoothedSteer: number;
 
-  // Surface, nitro, respawn
+  // Surface, nitro, pickups, respawn
   offRoad: boolean;
   lateralDist: number;
   nitro: number; // [0, 1]
   nitroActive: boolean;
   nitroCooldownSec: number;
-  respawnTimerSec: number; // > 0 while respawning
+  boostPadTimerSec: number;
+  oilSpinTimerSec: number;
+  shieldTimerSec: number;
+  respawnTimerSec: number;
 
   // Race progress & lap timing
   completedLaps: number;
   checkpointsPassedInLap: number;
   lastCheckpointIndex: number;
   nextCheckpointIndex: number;
-  raceProgress: number; // continuous laps for ranking & rubber-banding
-  position: number; // 1..N
+  raceProgress: number;
+  position: number;
   lapStartTimeSec: number;
   bestLapMs: number | null;
   finished: boolean;
@@ -55,7 +76,7 @@ export interface CarEntity {
   finishTimeMs: number | null;
   finishOrder: number | null;
 
-  // Debug telemetry
+  // Telemetry
   rubberBandMult: number;
   drifting: boolean;
 }
@@ -63,13 +84,14 @@ export interface CarEntity {
 export type BalapSimEvent =
   | { type: 'countdown_tick'; secondsLeft: number }
   | { type: 'race_go' }
-  | { type: 'collision'; playerA: string; playerB: string; intensity: number }
+  | { type: 'collision'; playerA: string; playerB: string; intensity: number; x: number; y: number }
   | { type: 'nitro_start'; playerId: string }
+  | { type: 'pickup_triggered'; playerId: string; kind: PickupKind; x: number; y: number; blocked?: boolean }
   | { type: 'checkpoint'; playerId: string; checkpointIndex: number }
   | { type: 'lap_complete'; playerId: string; lap: number; lapTimeMs: number; isBest: boolean }
   | { type: 'respawn_start'; playerId: string }
   | { type: 'respawn_done'; playerId: string }
-  | { type: 'car_finished'; playerId: string; rank: number; finishTimeMs: number }
+  | { type: 'car_finished'; playerId: string; rank: number; finishTimeMs: number; tick: number }
   | { type: 'race_finished' };
 
 export interface BalapState {
@@ -83,6 +105,9 @@ export interface BalapState {
   raceTimeSec: number;
   graceRemainingSec: number;
   finishCounter: number;
+  winnerId: string | null;
+  winnerFinishTick: number | null;
+  pickups: PickupEntity[];
   cars: CarEntity[];
 }
 
@@ -118,6 +143,7 @@ export function createBalapState(
       vy: 0,
       heading: slot.heading,
       speed: 0,
+      trackS: proj.s,
       rawInput: { steer: 0, brake: false, nitro: false },
       smoothedSteer: 0,
       offRoad: false,
@@ -125,6 +151,9 @@ export function createBalapState(
       nitro: 1,
       nitroActive: false,
       nitroCooldownSec: 0,
+      boostPadTimerSec: 0,
+      oilSpinTimerSec: 0,
+      shieldTimerSec: 0,
       respawnTimerSec: 0,
       completedLaps: 0,
       checkpointsPassedInLap: 0,
@@ -143,6 +172,13 @@ export function createBalapState(
     };
   });
 
+  const pickups: PickupEntity[] = config.pickupsEnabled
+    ? track.pickups.map((p) => ({
+        ...p,
+        cooldownSec: 0,
+      }))
+    : [];
+
   const state: BalapState = {
     seed: seed >>> 0,
     tick: 0,
@@ -154,6 +190,9 @@ export function createBalapState(
     raceTimeSec: 0,
     graceRemainingSec: config.finishGraceSec,
     finishCounter: 0,
+    winnerId: null,
+    winnerFinishTick: null,
+    pickups,
     cars,
   };
 
@@ -183,7 +222,8 @@ function computeCarContinuousProgress(track: CompiledTrack, car: CarEntity): num
   const numCps = track.checkpoints.length;
   if (numCps === 0) return car.completedLaps;
 
-  const proj = projectPointOntoTrack(track, car.x, car.y);
+  const proj = projectPointOntoTrack(track, car.x, car.y, car.trackS);
+  car.trackS = proj.s;
   car.lateralDist = proj.distance;
   car.offRoad = proj.distance > track.halfRoadWidth;
 
@@ -198,7 +238,6 @@ function computeCarContinuousProgress(track: CompiledTrack, car: CarEntity): num
 
   let sectorFrac: number;
   if (rawOffset > track.totalLength * 0.7) {
-    // Car is slightly behind its last checkpoint (e.g., on the start grid behind start line)
     sectorFrac = clamp((rawOffset - track.totalLength) / sectorLen, -0.35, 0);
   } else {
     sectorFrac = clamp(rawOffset / sectorLen, 0, 0.999);
@@ -242,10 +281,13 @@ function respawnCarAtLastCheckpoint(track: CompiledTrack, car: CarEntity): void 
   car.vy = 0;
   car.speed = 0;
   car.heading = Math.atan2(cp.ty, cp.tx);
+  car.trackS = cp.s;
   car.smoothedSteer = 0;
   car.offRoad = false;
   car.lateralDist = 0;
   car.nitroActive = false;
+  car.boostPadTimerSec = 0;
+  car.oilSpinTimerSec = 0;
   car.drifting = false;
 }
 
@@ -278,6 +320,13 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
 
   state.raceTimeSec += dt;
 
+  // Tick pickup respawn timers
+  for (const pickup of state.pickups) {
+    if (pickup.cooldownSec > 0) {
+      pickup.cooldownSec = Math.max(0, pickup.cooldownSec - dt);
+    }
+  }
+
   // Compute leader progress for mild rubber-banding
   let leaderProgress = -Infinity;
   for (const car of state.cars) {
@@ -286,9 +335,8 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
     }
   }
 
-  // 2. Step each car's physics & checkpoint progression
+  // 2. Step each car's physics, pickups, & checkpoint progression
   for (const car of state.cars) {
-    // Finished cars gently coast to a stop
     if (car.finished) {
       const coast = Math.exp(-3.2 * dt);
       car.vx *= coast;
@@ -297,17 +345,20 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
       car.y += car.vy * dt;
       car.speed = Math.hypot(car.vx, car.vy);
       car.nitroActive = false;
+      car.boostPadTimerSec = 0;
+      car.oilSpinTimerSec = 0;
       car.drifting = false;
       continue;
     }
 
-    // Respawning countdown (1.5s)
     if (car.respawnTimerSec > 0) {
       car.respawnTimerSec = Math.max(0, car.respawnTimerSec - dt);
       car.vx = 0;
       car.vy = 0;
       car.speed = 0;
       car.nitroActive = false;
+      car.boostPadTimerSec = 0;
+      car.oilSpinTimerSec = 0;
       car.drifting = false;
       if (car.respawnTimerSec <= 0) {
         respawnCarAtLastCheckpoint(state.track, car);
@@ -319,11 +370,22 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
     const prevX = car.x;
     const prevY = car.y;
 
-    // Input smoothing to mask network jitter
+    // Tick active pickup status timers
+    if (car.boostPadTimerSec > 0) {
+      car.boostPadTimerSec = Math.max(0, car.boostPadTimerSec - dt);
+    }
+    if (car.oilSpinTimerSec > 0) {
+      car.oilSpinTimerSec = Math.max(0, car.oilSpinTimerSec - dt);
+    }
+    if (car.shieldTimerSec > 0) {
+      car.shieldTimerSec = Math.max(0, car.shieldTimerSec - dt);
+    }
+
+    // Input smoothing
     const smoothAlpha = clamp(cfg.steerSmoothingRate * dt, 0, 1);
     car.smoothedSteer += (car.rawInput.steer - car.smoothedSteer) * smoothAlpha;
 
-    // Rubber-banding mild speed bonus for cars behind leader
+    // Rubber-banding mild speed bonus
     const gapBehind = Math.max(0, leaderProgress - car.raceProgress);
     const rbBonus = cfg.rubberBandEnabled
       ? Math.min(cfg.rubberBandMaxBonus, cfg.rubberBandSlopePerLap * gapBehind)
@@ -332,7 +394,7 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
 
     // Nitro state machine
     const wasNitro = car.nitroActive;
-    if (car.rawInput.nitro && !car.rawInput.brake) {
+    if (car.rawInput.nitro && !car.rawInput.brake && car.oilSpinTimerSec <= 0) {
       if (car.nitroActive && car.nitro > 0) {
         car.nitro = Math.max(0, car.nitro - cfg.nitroDrainRate * dt);
         if (car.nitro <= 0) {
@@ -370,46 +432,70 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
 
     const surfaceSpeedMult = car.offRoad ? cfg.offRoadSpeedMult : 1;
     const surfaceAccelMult = car.offRoad ? cfg.offRoadAccelMult : 1;
-    const nitroSpeedMult = car.nitroActive ? 1 + cfg.nitroSpeedBonus : 1;
-    const nitroAccelMult = car.nitroActive ? 1 + cfg.nitroAccelBonus : 1;
+    const oilMult = car.oilSpinTimerSec > 0 ? cfg.oilSpeedMult : 1;
+    const boostMult =
+      1 +
+      (car.nitroActive ? cfg.nitroSpeedBonus : 0) +
+      (car.boostPadTimerSec > 0 ? cfg.boostPadSpeedBonus : 0);
+    const accelBoostMult =
+      1 +
+      (car.nitroActive ? cfg.nitroAccelBonus : 0) +
+      (car.boostPadTimerSec > 0 ? cfg.nitroAccelBonus : 0);
 
-    const maxSpeedEff = cfg.maxSpeed * surfaceSpeedMult * car.rubberBandMult * nitroSpeedMult;
+    const maxSpeedEff =
+      cfg.maxSpeed * surfaceSpeedMult * oilMult * car.rubberBandMult * boostMult;
 
-    // Longitudinal acceleration (throttle auto-on; brake button decelerates)
-    const accel = car.rawInput.brake
+    // Longitudinal acceleration (auto-throttle ON; brake keeps nimble crawl speed in tight hairpins)
+    const isBraking = car.rawInput.brake && vf > cfg.minBrakeCrawlSpeed;
+    const accel = isBraking
       ? -cfg.brakeDecel
-      : cfg.baseAccel * surfaceAccelMult * car.rubberBandMult * nitroAccelMult;
+      : cfg.baseAccel * surfaceAccelMult * oilMult * car.rubberBandMult * accelBoostMult;
     const drag = cfg.quadraticDrag * vf * Math.abs(vf);
 
     let nextVf = vf + (accel - drag) * dt;
+    if (isBraking && nextVf < cfg.minBrakeCrawlSpeed) {
+      nextVf = cfg.minBrakeCrawlSpeed;
+    }
     if (nextVf < 0) nextVf = 0;
     if (nextVf > maxSpeedEff) {
-      // Gently bleed down excess speed (e.g. after leaving nitro or hitting grass)
       nextVf = Math.max(maxSpeedEff, nextVf - cfg.brakeDecel * 0.75 * dt);
     }
 
-    // Speed-dependent turning
-    const turnSpeedScale = clamp(Math.abs(nextVf) / cfg.turnRefSpeed, 0, 1);
-    const hiSpeedDamp = 1 - cfg.highSpeedTurnDamp * clamp(Math.abs(nextVf) / cfg.maxSpeed, 0, 1);
-    const omega = car.smoothedSteer * cfg.maxTurnRate * turnSpeedScale * hiSpeedDamp;
+    // Speed-dependent turning (tuned for nimble Kampung hairpins + oil spin wobble)
+    const rawTurnScale = clamp(Math.abs(nextVf) / cfg.turnRefSpeed, 0, 1);
+    const turnSpeedScale =
+      Math.abs(nextVf) > 25 ? Math.max(cfg.minHairpinTurnScale, rawTurnScale) : rawTurnScale;
+    const hiSpeedDamp =
+      1 - cfg.highSpeedTurnDamp * clamp(Math.abs(nextVf) / cfg.maxSpeed, 0, 1);
+    const driftTurnMult = car.rawInput.brake ? cfg.driftTurnBonus : 1;
+
+    let omega = car.smoothedSteer * cfg.maxTurnRate * turnSpeedScale * hiSpeedDamp * driftTurnMult;
+    if (car.oilSpinTimerSec > 0) {
+      // Deterministic slippery spin wobble on oil slick
+      omega = omega * 0.35 + Math.sin(state.tick * 0.55 + car.position) * 5.2;
+    }
     car.heading += omega * dt;
 
-    // Lateral friction with light drift
+    // Lateral friction with controlled arcade drift
     const isDrifting =
       !car.offRoad &&
-      Math.abs(car.smoothedSteer) > 0.45 &&
-      nextVf > cfg.maxSpeed * 0.45 &&
-      (car.rawInput.brake || Math.abs(vr) > 55);
+      (car.oilSpinTimerSec > 0 ||
+        (Math.abs(car.smoothedSteer) > 0.4 &&
+          nextVf > cfg.maxSpeed * 0.36 &&
+          (car.rawInput.brake || Math.abs(vr) > 48)));
     car.drifting = isDrifting;
 
-    const latGrip = car.offRoad
-      ? cfg.lateralGripGrass
-      : car.rawInput.brake
-        ? cfg.lateralGripDrift
-        : cfg.lateralGripAsphalt;
+    const latGrip =
+      car.oilSpinTimerSec > 0
+        ? cfg.lateralGripOil
+        : car.offRoad
+          ? cfg.lateralGripGrass
+          : car.rawInput.brake
+            ? cfg.lateralGripDrift
+            : cfg.lateralGripAsphalt;
     const nextVr = vr * Math.exp(-latGrip * dt);
 
-    // Reconstruct world velocity & integrate position
+    // Reconstruct velocity & integrate
     const nfx = Math.cos(car.heading);
     const nfy = Math.sin(car.heading);
     const nrx = -nfy;
@@ -421,14 +507,74 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
     car.y += car.vy * dt;
     car.speed = Math.hypot(car.vx, car.vy);
 
-    // Ordered checkpoint crossing check (prevents shortcuts)
+    // Track pickup collisions (boost pad, oil slick, short shield)
+    for (const pickup of state.pickups) {
+      if (pickup.cooldownSec > 0) continue;
+      const hitDist = cfg.carRadius + pickup.radius;
+      const dx = car.x - pickup.x;
+      const dy = car.y - pickup.y;
+      if (dx * dx + dy * dy > hitDist * hitDist) continue;
+
+      if (pickup.kind === 'boost') {
+        car.boostPadTimerSec = cfg.boostPadDurationSec;
+        // Immediate forward surge
+        const surgeSpeed = Math.max(car.speed, cfg.maxSpeed * (1 + cfg.boostPadSpeedBonus * 0.85));
+        car.vx = nfx * surgeSpeed;
+        car.vy = nfy * surgeSpeed;
+        car.speed = surgeSpeed;
+        pickup.cooldownSec = cfg.boostPadCooldownSec;
+        events.push({
+          type: 'pickup_triggered',
+          playerId: car.playerId,
+          kind: 'boost',
+          x: pickup.x,
+          y: pickup.y,
+        });
+      } else if (pickup.kind === 'oil') {
+        pickup.cooldownSec = cfg.oilRespawnSec;
+        if (car.shieldTimerSec > 0) {
+          events.push({
+            type: 'pickup_triggered',
+            playerId: car.playerId,
+            kind: 'oil',
+            x: pickup.x,
+            y: pickup.y,
+            blocked: true,
+          });
+        } else {
+          car.oilSpinTimerSec = cfg.oilSpinDurationSec;
+          car.nitroActive = false;
+          events.push({
+            type: 'pickup_triggered',
+            playerId: car.playerId,
+            kind: 'oil',
+            x: pickup.x,
+            y: pickup.y,
+          });
+        }
+      } else if (pickup.kind === 'shield') {
+        car.shieldTimerSec = cfg.shieldDurationSec;
+        pickup.cooldownSec = cfg.shieldRespawnSec;
+        events.push({
+          type: 'pickup_triggered',
+          playerId: car.playerId,
+          kind: 'shield',
+          x: pickup.x,
+          y: pickup.y,
+        });
+      }
+    }
+
+    // Ordered checkpoint crossing check (prevents shortcuts on all tracks incl. figure-8)
     const numCps = state.track.checkpoints.length;
     if (numCps > 0) {
       const targetCp = state.track.checkpoints[car.nextCheckpointIndex]!;
       if (crossedCheckpointForward(prevX, prevY, car.x, car.y, targetCp)) {
         if (car.nextCheckpointIndex === 0) {
-          // Completed a full ordered lap!
-          const lapTimeMs = Math.max(1, Math.round((state.raceTimeSec - car.lapStartTimeSec) * 1000));
+          const lapTimeMs = Math.max(
+            1,
+            Math.round((state.raceTimeSec - car.lapStartTimeSec) * 1000),
+          );
           const isBest = car.bestLapMs === null || lapTimeMs < car.bestLapMs;
           if (isBest) car.bestLapMs = lapTimeMs;
 
@@ -451,11 +597,17 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
             state.finishCounter += 1;
             car.finishOrder = state.finishCounter;
 
+            if (state.winnerId === null) {
+              state.winnerId = car.playerId;
+              state.winnerFinishTick = state.tick;
+            }
+
             events.push({
               type: 'car_finished',
               playerId: car.playerId,
               rank: state.finishCounter,
               finishTimeMs: car.finishTimeMs,
+              tick: state.tick,
             });
 
             if (state.phase === 'racing') {
@@ -478,9 +630,10 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
       }
     }
 
-    // Off-road surface & max off-road respawn check
+    // Off-road surface & max off-road respawn check (uses hintS for figure-8 crossing safety!)
     if (!car.finished) {
-      const proj = projectPointOntoTrack(state.track, car.x, car.y);
+      const proj = projectPointOntoTrack(state.track, car.x, car.y, car.trackS);
+      car.trackS = proj.s;
       car.lateralDist = proj.distance;
       car.offRoad = proj.distance > state.track.halfRoadWidth;
 
@@ -490,13 +643,15 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
         car.vy = 0;
         car.speed = 0;
         car.nitroActive = false;
+        car.boostPadTimerSec = 0;
+        car.oilSpinTimerSec = 0;
         car.drifting = false;
         events.push({ type: 'respawn_start', playerId: car.playerId });
       }
     }
   }
 
-  // 3. Circle-vs-circle soft car collisions
+  // 3. Circle-vs-circle soft car collisions (shields absorb 75% knockback!)
   const minSep = cfg.carRadius * 2;
   const minSepSq = minSep * minSep;
 
@@ -518,24 +673,25 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
       const ny = dy / dist;
       const overlap = minSep - dist;
 
-      // Positional separation
       a.x -= nx * (overlap * 0.5);
       a.y -= ny * (overlap * 0.5);
       b.x += nx * (overlap * 0.5);
       b.y += ny * (overlap * 0.5);
 
-      // Relative velocity along collision normal
       const rvx = b.vx - a.vx;
       const rvy = b.vy - a.vy;
       const velAlongNormal = rvx * nx + rvy * ny;
 
       if (velAlongNormal < 0) {
         const impulse = (-(1 + cfg.carCollisionRestitution) * velAlongNormal) * 0.5;
-        const knock = impulse + cfg.carCollisionKnockback;
-        a.vx -= nx * knock;
-        a.vy -= ny * knock;
-        b.vx += nx * knock;
-        b.vy += ny * knock;
+        const baseKnock = impulse + cfg.carCollisionKnockback;
+        const aMult = a.shieldTimerSec > 0 ? 0.25 : 1;
+        const bMult = b.shieldTimerSec > 0 ? 0.25 : 1;
+
+        a.vx -= nx * baseKnock * aMult;
+        a.vy -= ny * baseKnock * aMult;
+        b.vx += nx * baseKnock * bMult;
+        b.vy += ny * baseKnock * bMult;
 
         const intensity = clamp(Math.abs(velAlongNormal) / cfg.maxSpeed, 0.2, 1);
         events.push({
@@ -543,6 +699,8 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
           playerA: a.playerId,
           playerB: b.playerId,
           intensity,
+          x: (a.x + b.x) * 0.5,
+          y: (a.y + b.y) * 0.5,
         });
       }
     }
@@ -574,6 +732,33 @@ export function stepBalapSimulation(state: BalapState, dt: number): BalapSimEven
   }
 
   return events;
+}
+
+/**
+ * Reconstructs the exact BalapState at `targetTick` by deterministically replaying
+ * `inputLog` from `(players, track, seed, config)`. Powers slow-motion instant replay!
+ */
+export function replayBalapToTick(
+  players: PlayerPublic[],
+  track: CompiledTrack,
+  seed: number,
+  config: Partial<BalapLiarConfig>,
+  inputLog: readonly LoggedCarInput[],
+  targetTick: number,
+): { state: BalapState; nextLogIndex: number } {
+  const state = createBalapState(players, track, seed, config);
+  let logIdx = 0;
+
+  while (state.tick < targetTick && state.phase !== 'finished') {
+    while (logIdx < inputLog.length && inputLog[logIdx]!.tick <= state.tick) {
+      const entry = inputLog[logIdx]!;
+      setCarInput(state, entry.playerId, entry.input);
+      logIdx += 1;
+    }
+    stepBalapSimulation(state, state.config.fixedDt);
+  }
+
+  return { state, nextLogIndex: logIdx };
 }
 
 const RANK_POINTS = [1000, 750, 550, 420, 320, 240, 180, 120] as const;

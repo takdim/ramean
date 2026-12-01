@@ -5,12 +5,23 @@ export interface Vec2 {
   y: number;
 }
 
+export type PickupKind = 'boost' | 'oil' | 'shield';
+
+export interface TrackPickupDef {
+  id: string;
+  kind: PickupKind;
+  /** Normalized arc-length ratio along the closed loop in [0, 1). */
+  sampleRatio: number;
+  /** Signed lateral offset from centerline (negative = left, positive = right). */
+  lateralOffset?: number;
+}
+
 export interface TrackCheckpointDef {
   index: number;
   /** Normalized arc-length ratio along the closed loop in [0, 1). */
   sampleRatio: number;
   isStartFinish?: boolean;
-  /** Optional custom half-width multiplier (defaults to 1.25 * roadWidth/2). */
+  /** Optional custom half-width multiplier (defaults to halfRoadWidth + 0.85 * maxOffRoadDist). */
   gateHalfWidth?: number;
 }
 
@@ -32,25 +43,24 @@ export interface TrackBuildingDef {
 export interface TrackDefinition {
   id: string;
   name: string;
-  theme: 'night-city' | string;
+  theme: 'night-city' | 'figure-eight' | 'beach' | 'kampung' | string;
   roadWidth: number;
   maxOffRoadDist: number;
+  crossing?: Vec2;
   centerline: Vec2[];
   checkpoints: TrackCheckpointDef[];
   startGrid: TrackStartGridDef[];
+  pickups?: TrackPickupDef[];
   buildings?: TrackBuildingDef[];
 }
 
 export interface TrackSample {
   x: number;
   y: number;
-  /** Unit forward tangent along the loop. */
   tx: number;
   ty: number;
-  /** Unit right-hand normal perpendicular to tangent. */
   nx: number;
   ny: number;
-  /** Cumulative arc length from sample 0. */
   s: number;
 }
 
@@ -65,11 +75,19 @@ export interface CompiledCheckpoint {
   nx: number;
   ny: number;
   halfWidth: number;
-  /** Gate segment endpoints (p1 -> p2). */
   ax: number;
   ay: number;
   bx: number;
   by: number;
+}
+
+export interface CompiledPickup {
+  id: string;
+  kind: PickupKind;
+  x: number;
+  y: number;
+  heading: number;
+  radius: number;
 }
 
 export interface StartGridPose {
@@ -94,20 +112,16 @@ export interface CompiledTrack {
   halfRoadWidth: number;
   respawnThreshold: number;
   checkpoints: CompiledCheckpoint[];
+  pickups: CompiledPickup[];
   startGrid: StartGridPose[];
   bounds: TrackBounds;
 }
 
 export interface TrackProjection {
-  /** Closest arc-length position along loop in [0, totalLength). */
   s: number;
-  /** Normalized progress in [0, 1). */
   progress: number;
-  /** Unsigned distance from car center to centerline. */
   distance: number;
-  /** Signed lateral offset along right normal. */
   signedLateral: number;
-  /** Closest point on centerline. */
   x: number;
   y: number;
   tx: number;
@@ -133,9 +147,14 @@ function catmullRom(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
   };
 }
 
+function circularArcDelta(a: number, b: number, totalLength: number): number {
+  const diff = Math.abs(a - b) % totalLength;
+  return Math.min(diff, totalLength - diff);
+}
+
 /**
  * Compiles a JSON TrackDefinition into evenly sampled centerline points,
- * arc-length lookup, checkpoint gates, start grid poses, and world bounds.
+ * arc-length lookup, checkpoint gates, pickups, start grid poses, and world bounds.
  */
 export function compileTrack(
   def: TrackDefinition,
@@ -222,6 +241,21 @@ export function compileTrack(
     };
   });
 
+  // Compile optional pickups placed along the road
+  const pickups: CompiledPickup[] = (def.pickups ?? []).map((p) => {
+    const wrappedRatio = ((p.sampleRatio % 1) + 1) % 1;
+    const sample = sampleTrackAtArcLength(samples, totalLength, wrappedRatio * totalLength);
+    const lat = p.lateralOffset ?? 0;
+    return {
+      id: p.id,
+      kind: p.kind,
+      x: sample.x + sample.nx * lat,
+      y: sample.y + sample.ny * lat,
+      heading: Math.atan2(sample.ty, sample.tx),
+      radius: p.kind === 'boost' ? 30 : 24,
+    };
+  });
+
   // Compile start grid poses positioned behind checkpoint 0 (start/finish)
   const startS = checkpoints[0]?.s ?? 0;
   const startGrid: StartGridPose[] = def.startGrid.map((slot) => {
@@ -234,7 +268,7 @@ export function compileTrack(
     };
   });
 
-  // Compute world bounds including grass margin and buildings
+  // Compute world bounds including off-road margin and buildings
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -261,6 +295,7 @@ export function compileTrack(
     halfRoadWidth,
     respawnThreshold,
     checkpoints,
+    pickups,
     startGrid,
     bounds: {
       minX,
@@ -281,7 +316,6 @@ export function sampleTrackAtArcLength(
   const s = ((rawS % totalLength) + totalLength) % totalLength;
   const count = samples.length;
 
-  // Binary search on monotonically increasing sample.s
   let lo = 0;
   let hi = count - 1;
   while (lo < hi) {
@@ -316,24 +350,25 @@ export function sampleTrackAtArcLength(
 }
 
 /**
- * Projects an arbitrary world point (px, py) onto the closest centerline segment.
+ * Projects a world point (px, py) onto the closest centerline segment.
+ * When `hintS` is supplied, segments near the car's current arc-length window
+ * are strongly preferred so figure-eight crossings never cause progress jumps.
  */
 export function projectPointOntoTrack(
   track: CompiledTrack,
   px: number,
   py: number,
+  hintS?: number,
 ): TrackProjection {
   const samples = track.samples;
   const count = samples.length;
+  const maxHintWindow = track.totalLength * 0.24;
 
-  let bestDistSq = Infinity;
-  let bestS = 0;
-  let bestX = samples[0]!.x;
-  let bestY = samples[0]!.y;
-  let bestTx = samples[0]!.tx;
-  let bestTy = samples[0]!.ty;
-  let bestNx = samples[0]!.nx;
-  let bestNy = samples[0]!.ny;
+  let bestLocalDistSq = Infinity;
+  let bestLocal: TrackProjection | null = null;
+
+  let bestGlobalDistSq = Infinity;
+  let bestGlobal: TrackProjection | null = null;
 
   for (let i = 0; i < count; i += 1) {
     const a = samples[i]!;
@@ -353,31 +388,57 @@ export function projectPointOntoTrack(
     const dy = py - cy;
     const distSq = dx * dx + dy * dy;
 
-    if (distSq < bestDistSq) {
-      bestDistSq = distSq;
+    const isBetterGlobal = distSq < bestGlobalDistSq;
+    const segS = (a.s + Math.sqrt(abLenSq) * t) % track.totalLength;
+    const inHintWindow =
+      hintS !== undefined && circularArcDelta(segS, hintS, track.totalLength) <= maxHintWindow;
+    const isBetterLocal = inHintWindow && distSq < bestLocalDistSq;
+
+    if (isBetterGlobal || isBetterLocal) {
       const segLen = Math.sqrt(abLenSq);
-      bestS = (a.s + segLen * t) % track.totalLength;
-      bestX = cx;
-      bestY = cy;
-      bestTx = abx / segLen;
-      bestTy = aby / segLen;
-      bestNx = -bestTy;
-      bestNy = bestTx;
+      const tx = abx / segLen;
+      const ty = aby / segLen;
+      const nx = -ty;
+      const ny = tx;
+      const proj: TrackProjection = {
+        s: segS,
+        progress: segS / track.totalLength,
+        distance: Math.sqrt(distSq),
+        signedLateral: dx * nx + dy * ny,
+        x: cx,
+        y: cy,
+        tx,
+        ty,
+      };
+      if (isBetterGlobal) {
+        bestGlobalDistSq = distSq;
+        bestGlobal = proj;
+      }
+      if (isBetterLocal) {
+        bestLocalDistSq = distSq;
+        bestLocal = proj;
+      }
     }
   }
 
-  const dx = px - bestX;
-  const dy = py - bestY;
-  return {
-    s: bestS,
-    progress: bestS / track.totalLength,
-    distance: Math.sqrt(bestDistSq),
-    signedLateral: dx * bestNx + dy * bestNy,
-    x: bestX,
-    y: bestY,
-    tx: bestTx,
-    ty: bestTy,
-  };
+  // At a figure-eight intersection, prefer the branch matching the car's current arc-length
+  // as long as the car is still on/near that branch's road/shoulder.
+  if (bestLocal && bestLocal.distance <= track.respawnThreshold * 1.15) {
+    return bestLocal;
+  }
+
+  return (
+    bestGlobal ?? {
+      s: 0,
+      progress: 0,
+      distance: 0,
+      signedLateral: 0,
+      x: samples[0]!.x,
+      y: samples[0]!.y,
+      tx: samples[0]!.tx,
+      ty: samples[0]!.ty,
+    }
+  );
 }
 
 /**
@@ -393,10 +454,8 @@ export function crossedCheckpointForward(
 ): boolean {
   const dx = x1 - x0;
   const dy = y1 - y0;
-  // Require forward dot product with checkpoint tangent
   if (dx * cp.tx + dy * cp.ty <= 0) return false;
 
-  // Segment intersection between movement (x0,y0)->(x1,y1) and gate (ax,ay)->(bx,by)
   const gx = cp.bx - cp.ax;
   const gy = cp.by - cp.ay;
   const denom = dx * gy - dy * gx;
@@ -410,16 +469,86 @@ export function crossedCheckpointForward(
   return t >= 0 && t <= 1 && u >= 0 && u <= 1;
 }
 
+interface ThemePalette {
+  baseBg: string;
+  gridColor: string;
+  shoulderColor: string;
+  shoulderInner: string;
+  curbPrimary: string;
+  curbSecondary: string;
+  asphalt: string;
+  asphaltInner: string;
+  centerLine: string;
+  buildingFill: string;
+}
+
+function getThemePalette(theme: string): ThemePalette {
+  switch (theme) {
+    case 'beach':
+      return {
+        baseBg: '#E6C280', // warm beach sand
+        gridColor: 'rgba(17, 17, 17, 0.05)',
+        shoulderColor: '#D6AE68',
+        shoulderInner: '#DFB974',
+        curbPrimary: '#4CC9F0',
+        curbSecondary: '#FFF9EC',
+        asphalt: '#2B323C',
+        asphaltInner: '#313944',
+        centerLine: 'rgba(255, 249, 236, 0.72)',
+        buildingFill: '#C76D45',
+      };
+    case 'kampung':
+      return {
+        baseBg: '#1E2D24', // lush tropical evening grass
+        gridColor: 'rgba(255, 210, 63, 0.06)',
+        shoulderColor: '#293E2F',
+        shoulderInner: '#24382A',
+        curbPrimary: '#FFD23F',
+        curbSecondary: '#FF6B4A',
+        asphalt: '#262A31',
+        asphaltInner: '#2B3038',
+        centerLine: 'rgba(255, 210, 63, 0.7)',
+        buildingFill: '#8F3E2A', // warm terracotta roofs
+      };
+    case 'figure-eight':
+      return {
+        baseBg: '#161A22',
+        gridColor: 'rgba(255, 107, 74, 0.07)',
+        shoulderColor: '#212A32',
+        shoulderInner: '#1E272F',
+        curbPrimary: '#FFD23F',
+        curbSecondary: '#111111',
+        asphalt: '#202630',
+        asphaltInner: '#252C38',
+        centerLine: 'rgba(76, 201, 240, 0.65)',
+        buildingFill: '#2A3140',
+      };
+    default:
+      return {
+        baseBg: '#151B1F',
+        gridColor: 'rgba(76, 201, 240, 0.06)',
+        shoulderColor: '#1C2E28',
+        shoulderInner: '#1B2D27',
+        curbPrimary: '#FF6B4A',
+        curbSecondary: '#FFFFFF',
+        asphalt: '#212730',
+        asphaltInner: '#232A34',
+        centerLine: 'rgba(255, 210, 63, 0.65)',
+        buildingFill: '#252D38',
+      };
+  }
+}
+
 /**
  * Procedurally renders the entire static track layer onto an offscreen canvas
- * (night city backdrop, lit buildings, dark grass shoulder, red/white & cyan/white curbs,
- * asphalt surface, dashed center line, and checkered start/finish strip).
+ * with per-track theming (night-city, figure-eight crossing, beach coast, kampung).
  */
 export function buildTrackBackdropCanvas(
   track: CompiledTrack,
   scale = 1,
 ): { canvas: HTMLCanvasElement; offsetX: number; offsetY: number; scale: number } {
   const { bounds, samples, def, checkpoints } = track;
+  const palette = getThemePalette(def.theme);
   const widthPx = Math.max(1, Math.ceil(bounds.width * scale));
   const heightPx = Math.max(1, Math.ceil(bounds.height * scale));
 
@@ -436,11 +565,23 @@ export function buildTrackBackdropCanvas(
   ctx.scale(scale, scale);
   ctx.translate(-bounds.minX, -bounds.minY);
 
-  // 1. Night city grass / park base with subtle geometric grid
-  ctx.fillStyle = '#151B1F';
+  // 1. Base terrain
+  ctx.fillStyle = palette.baseBg;
   ctx.fillRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
 
-  ctx.strokeStyle = 'rgba(76, 201, 240, 0.06)';
+  // Beach theme: vibrant ocean coastline along top straight
+  if (def.theme === 'beach') {
+    const shoreY = bounds.minY + 390;
+    ctx.fillStyle = '#0BA7CD';
+    ctx.fillRect(bounds.minX, bounds.minY, bounds.width, shoreY - bounds.minY);
+    ctx.fillStyle = '#4CC9F0';
+    ctx.fillRect(bounds.minX, shoreY - 46, bounds.width, 46);
+    ctx.fillStyle = 'rgba(255, 249, 236, 0.8)';
+    ctx.fillRect(bounds.minX, shoreY - 12, bounds.width, 14);
+  }
+
+  // Subtle background grid
+  ctx.strokeStyle = palette.gridColor;
   ctx.lineWidth = 2;
   const gridStep = 80;
   const startGridX = Math.floor(bounds.minX / gridStep) * gridStep;
@@ -466,76 +607,96 @@ export function buildTrackBackdropCanvas(
     ctx.closePath();
   };
 
-  // 2. Grass runoff shoulder band (visual guide before respawn limit)
+  // 2. Off-road runoff shoulder
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   traceLoop();
-  ctx.strokeStyle = '#1C2E28';
+  ctx.strokeStyle = palette.shoulderColor;
   ctx.lineWidth = def.roadWidth + def.maxOffRoadDist * 2;
   ctx.stroke();
 
-  // Subtle dashed respawn boundary hint
   traceLoop();
   ctx.save();
   ctx.setLineDash([16, 18]);
-  ctx.strokeStyle = 'rgba(255, 107, 74, 0.25)';
+  ctx.strokeStyle = 'rgba(255, 107, 74, 0.28)';
   ctx.lineWidth = def.roadWidth + def.maxOffRoadDist * 2;
   ctx.stroke();
   ctx.restore();
 
-  // Re-fill inner grass shoulder cleanly
   traceLoop();
-  ctx.strokeStyle = '#1B2D27';
+  ctx.strokeStyle = palette.shoulderInner;
   ctx.lineWidth = def.roadWidth + def.maxOffRoadDist * 1.94;
   ctx.stroke();
 
-  // 3. Neo-brutalism outer ink outline + alternating red/white curb segments
+  // 3. Outer ink border + striped curbs
   traceLoop();
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = def.roadWidth + 32;
   ctx.stroke();
 
   traceLoop();
-  ctx.strokeStyle = '#FFFFFF';
+  ctx.strokeStyle = palette.curbSecondary;
   ctx.lineWidth = def.roadWidth + 24;
   ctx.stroke();
 
   ctx.save();
   traceLoop();
   ctx.setLineDash([28, 28]);
-  ctx.strokeStyle = '#FF6B4A';
+  ctx.strokeStyle = palette.curbPrimary;
   ctx.lineWidth = def.roadWidth + 24;
   ctx.stroke();
   ctx.restore();
 
-  // 4. Asphalt surface
+  // 4. Asphalt road
   traceLoop();
-  ctx.strokeStyle = '#212730';
+  ctx.strokeStyle = palette.asphalt;
   ctx.lineWidth = def.roadWidth;
   ctx.stroke();
 
-  // Inner edge cyan/white accent line
-  ctx.save();
   traceLoop();
-  ctx.strokeStyle = 'rgba(76, 201, 240, 0.16)';
-  ctx.lineWidth = def.roadWidth - 16;
+  ctx.strokeStyle = palette.asphaltInner;
+  ctx.lineWidth = def.roadWidth - 20;
   ctx.stroke();
-  traceLoop();
-  ctx.strokeStyle = '#232A34';
-  ctx.lineWidth = def.roadWidth - 22;
-  ctx.stroke();
-  ctx.restore();
 
-  // 5. Yellow dashed center line
+  // 5. Center dashed lane line
   ctx.save();
   traceLoop();
   ctx.setLineDash([28, 28]);
-  ctx.strokeStyle = 'rgba(255, 210, 63, 0.65)';
+  ctx.strokeStyle = palette.centerLine;
   ctx.lineWidth = 5;
   ctx.stroke();
   ctx.restore();
 
-  // 6. Subtle checkpoint markers + Checkered Start/Finish Line
+  // Figure-eight crossing hazard diamond painted cleanly at intersection
+  if (def.crossing) {
+    const cx = def.crossing.x;
+    const cy = def.crossing.y;
+    const r = def.roadWidth * 0.56;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(255, 210, 63, 0.16)';
+    ctx.strokeStyle = '#FFD23F';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#FFD23F';
+    ctx.font = '900 18px Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚠️ X', 0, 0);
+    ctx.restore();
+  }
+
+  // 6. Checkpoints + checkered Start/Finish strip
   for (const cp of checkpoints) {
     ctx.save();
     ctx.translate(cp.x, cp.y);
@@ -560,7 +721,6 @@ export function buildTrackBackdropCanvas(
         }
       }
     } else {
-      // Subtle glowing road sector line
       ctx.strokeStyle = 'rgba(76, 201, 240, 0.25)';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -571,19 +731,27 @@ export function buildTrackBackdropCanvas(
     ctx.restore();
   }
 
-  // 7. Ambient Neo-Brutalist Night City Buildings
+  // 7. Ambient themed buildings / beach huts / kampung roofs
   for (const b of def.buildings ?? []) {
-    // Hard drop shadow
-    ctx.fillStyle = '#0B0E12';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.fillRect(b.x + 10, b.y + 10, b.w, b.h);
 
-    ctx.fillStyle = '#252D38';
+    ctx.fillStyle = palette.buildingFill;
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 4;
     ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.strokeRect(b.x, b.y, b.w, b.h);
 
-    // Lit neon windows
+    if (def.theme === 'kampung') {
+      // Ridge line for terracotta kampung roof
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(b.x + 14, b.y + b.h / 2);
+      ctx.lineTo(b.x + b.w - 14, b.y + b.h / 2);
+      ctx.stroke();
+    }
+
     const padX = 18;
     const padY = 18;
     const winW = 24;

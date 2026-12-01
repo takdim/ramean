@@ -1,0 +1,56 @@
+{
+  "id": "simpang-delapan",
+  "name": "Simpang Delapan",
+  "theme": "figure-eight",
+  "roadWidth": 168,
+  "maxOffRoadDist": 125,
+  "crossing": { "x": 1040, "y": 600 },
+  "centerline": [
+    { "x": 600, "y": 230 },
+    { "x": 850, "y": 380 },
+    { "x": 1040, "y": 600 },
+    { "x": 1230, "y": 820 },
+    { "x": 1500, "y": 970 },
+    { "x": 1810, "y": 860 },
+    { "x": 1860, "y": 600 },
+    { "x": 1810, "y": 340 },
+    { "x": 1500, "y": 230 },
+    { "x": 1230, "y": 380 },
+    { "x": 1040, "y": 600 },
+    { "x": 850, "y": 820 },
+    { "x": 600, "y": 970 },
+    { "x": 280, "y": 860 },
+    { "x": 230, "y": 600 },
+    { "x": 280, "y": 340 }
+  ],
+  "checkpoints": [
+    { "index": 0, "sampleRatio": 0.0, "isStartFinish": true },
+    { "index": 1, "sampleRatio": 0.25 },
+    { "index": 2, "sampleRatio": 0.44 },
+    { "index": 3, "sampleRatio": 0.72 },
+    { "index": 4, "sampleRatio": 0.89 }
+  ],
+  "startGrid": [
+    { "lateralOffset": -34, "backOffset": 50 },
+    { "lateralOffset": 34, "backOffset": 84 },
+    { "lateralOffset": -34, "backOffset": 120 },
+    { "lateralOffset": 34, "backOffset": 154 },
+    { "lateralOffset": -34, "backOffset": 190 },
+    { "lateralOffset": 34, "backOffset": 224 },
+    { "lateralOffset": -34, "backOffset": 260 },
+    { "lateralOffset": 34, "backOffset": 294 }
+  ],
+  "pickups": [
+    { "id": "sd-shield-1", "kind": "shield", "sampleRatio": 0.08, "lateralOffset": 0 },
+    { "id": "sd-boost-1", "kind": "boost", "sampleRatio": 0.31, "lateralOffset": -20 },
+    { "id": "sd-oil-1", "kind": "oil", "sampleRatio": 0.49, "lateralOffset": 24 },
+    { "id": "sd-shield-2", "kind": "shield", "sampleRatio": 0.62, "lateralOffset": 0 },
+    { "id": "sd-boost-2", "kind": "boost", "sampleRatio": 0.81, "lateralOffset": 20 }
+  ],
+  "buildings": [
+    { "x": 450, "y": 510, "w": 170, "h": 170, "windowColors": ["#FFD23F", "#4CC9F0", "#FFF9EC"] },
+    { "x": 1460, "y": 510, "w": 170, "h": 170, "windowColors": ["#FF6B4A", "#FFD23F", "#2EC4B6"] },
+    { "x": 960, "y": 60, "w": 160, "h": 120, "windowColors": ["#4CC9F0", "#FFD23F"] },
+    { "x": 960, "y": 1010, "w": 160, "h": 120, "windowColors": ["#FF6B4A", "#FFF9EC"] }
+  ]
+}
