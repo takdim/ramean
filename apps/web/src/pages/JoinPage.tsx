@@ -651,6 +651,7 @@ export function JoinPage() {
     ) : usesJoystick ? (
       <JoystickController
         roomCode={room.code}
+        gameId={room.currentGameId}
         player={currentPlayer}
         hud={arenaHud}
         pingMs={pingMs}

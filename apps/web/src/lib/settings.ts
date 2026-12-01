@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react';
 const SOUND_KEY = 'ramean:soundEnabled';
 const REDUCE_MOTION_KEY = 'ramean:reduceMotion';
 const LOW_QUALITY_KEY = 'ramean:lowQuality';
+const COLORBLIND_KEY = 'ramean:colorblindMode';
 
 export interface UserSettings {
   soundEnabled: boolean;
   reduceMotion: boolean;
   lowQuality: boolean;
+  colorblindMode: boolean;
 }
 
 const listeners = new Set<(settings: UserSettings) => void>();
@@ -22,17 +24,20 @@ export function loadSettings(): UserSettings {
     const savedSound = localStorage.getItem(SOUND_KEY);
     const savedMotion = localStorage.getItem(REDUCE_MOTION_KEY);
     const savedLowQuality = localStorage.getItem(LOW_QUALITY_KEY);
+    const savedColorblind = localStorage.getItem(COLORBLIND_KEY);
     return {
       soundEnabled: savedSound === null ? true : savedSound === 'true',
       reduceMotion:
         savedMotion === null ? getSystemReduceMotion() : savedMotion === 'true',
       lowQuality: savedLowQuality === 'true',
+      colorblindMode: savedColorblind === 'true',
     };
   } catch {
     return {
       soundEnabled: true,
       reduceMotion: getSystemReduceMotion(),
       lowQuality: false,
+      colorblindMode: false,
     };
   }
 }
@@ -50,6 +55,7 @@ export function applyDocumentPreferences(settings: UserSettings): void {
     root.classList.add('allow-motion');
   }
   root.dataset.lowQuality = settings.lowQuality ? 'true' : 'false';
+  root.dataset.colorblind = settings.colorblindMode ? 'true' : 'false';
 }
 
 export function applyReduceMotionClass(reduceMotion: boolean): void {
@@ -95,6 +101,9 @@ export function updateSettings(patch: Partial<UserSettings>): UserSettings {
     if (patch.lowQuality !== undefined) {
       localStorage.setItem(LOW_QUALITY_KEY, String(currentSettings.lowQuality));
     }
+    if (patch.colorblindMode !== undefined) {
+      localStorage.setItem(COLORBLIND_KEY, String(currentSettings.colorblindMode));
+    }
   } catch {
     // Ignore storage errors in private browsing
   }
@@ -112,6 +121,7 @@ export function useSettings(): [
     toggleReduceMotion: () => void;
     toggleLowQuality: () => void;
     setLowQuality: (enabled: boolean) => void;
+    toggleColorblindMode: () => void;
   },
 ] {
   const [settings, setSettings] = useState<UserSettings>(currentSettings);
@@ -133,6 +143,8 @@ export function useSettings(): [
       toggleLowQuality: () =>
         updateSettings({ lowQuality: !currentSettings.lowQuality }),
       setLowQuality: (enabled: boolean) => updateSettings({ lowQuality: enabled }),
+      toggleColorblindMode: () =>
+        updateSettings({ colorblindMode: !currentSettings.colorblindMode }),
     },
   ];
 }

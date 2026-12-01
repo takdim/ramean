@@ -16,7 +16,10 @@ export function SettingsToggles({
   compact?: boolean;
   showLowQuality?: boolean;
 }) {
-  const [settings, { toggleSound, toggleReduceMotion, toggleLowQuality }] = useSettings();
+  const [
+    settings,
+    { toggleSound, toggleReduceMotion, toggleLowQuality, toggleColorblindMode },
+  ] = useSettings();
 
   return (
     <div className="flex items-center gap-2">
@@ -65,31 +68,59 @@ export function SettingsToggles({
       </button>
 
       {showLowQuality && (
-        <button
-          type="button"
-          onClick={() => {
-            unlockAudio();
-            playCue('ui_click');
-            toggleLowQuality();
-          }}
-          aria-pressed={settings.lowQuality}
-          aria-label={
-            settings.lowQuality
-              ? 'Matikan mode ringan'
-              : 'Aktifkan mode ringan untuk TV lambat'
-          }
-          title="Mode ringan: hemat grafis untuk TV atau laptop pelan"
-          className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
-            settings.lowQuality ? 'bg-mint text-ink' : 'bg-white text-ink'
-          }`}
-        >
-          <span aria-hidden="true">⚡</span>
-          {!compact && (
-            <span className="hidden xl:inline">
-              {settings.lowQuality ? 'Mode Ringan ON' : 'Mode Ringan'}
-            </span>
-          )}
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              playCue('ui_click');
+              toggleColorblindMode();
+            }}
+            aria-pressed={settings.colorblindMode}
+            aria-label={
+              settings.colorblindMode
+                ? 'Matikan pola buta warna'
+                : 'Aktifkan pola bentuk untuk aksesibilitas buta warna'
+            }
+            title="Mode pola bentuk: tambah simbol unik di tiap warna petak"
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+              settings.colorblindMode ? 'bg-yellow text-ink' : 'bg-white text-ink'
+            }`}
+          >
+            <span aria-hidden="true">🔷</span>
+            {!compact && (
+              <span className="hidden xl:inline">
+                {settings.colorblindMode ? 'Pola Warna ON' : 'Pola Warna'}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              playCue('ui_click');
+              toggleLowQuality();
+            }}
+            aria-pressed={settings.lowQuality}
+            aria-label={
+              settings.lowQuality
+                ? 'Matikan mode ringan'
+                : 'Aktifkan mode ringan untuk TV lambat'
+            }
+            title="Mode ringan: hemat grafis untuk TV atau laptop pelan"
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+              settings.lowQuality ? 'bg-mint text-ink' : 'bg-white text-ink'
+            }`}
+          >
+            <span aria-hidden="true">⚡</span>
+            {!compact && (
+              <span className="hidden xl:inline">
+                {settings.lowQuality ? 'Mode Ringan ON' : 'Mode Ringan'}
+              </span>
+            )}
+          </button>
+        </>
       )}
     </div>
   );

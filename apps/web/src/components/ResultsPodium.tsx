@@ -1,5 +1,6 @@
 import type { GameResult } from '@ramean/shared';
 import { formatRaceTimeMs } from '@games/balap-liar/simulation';
+import { getLastPetakSummary } from '@games/rebut-petak/index';
 import { BlobAvatar } from './BlobAvatar';
 
 interface ResultsPodiumProps {
@@ -46,6 +47,7 @@ export function ResultsPodium({
   const sorted = [...results].sort((a, b) => a.rank - b.rank || b.score - a.score);
   const topThree = sorted.slice(0, 3);
   const rest = sorted.slice(3);
+  const petakSummary = gameName === 'Rebut Petak' ? getLastPetakSummary() : null;
 
   // Visual podium order: 2nd, 1st, 3rd (when >= 2 players)
   const podiumOrder =
@@ -72,12 +74,52 @@ export function ResultsPodium({
           🏆 HASIL AKHIR · {gameName.toUpperCase()}
         </span>
         <h1 className="font-display text-4xl sm:text-6xl text-ink">
-          {sorted[0] ? `${sorted[0].name} Juaranya!` : 'Permainan Selesai!'}
+          {petakSummary?.sharedWin
+            ? '🤝 Seri! Juara Bersama!'
+            : sorted[0]
+              ? `${sorted[0].name} Juaranya!`
+              : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
           Mantap semuanya! Mau tanding ulang atau ganti game lain?
         </p>
       </div>
+
+      {/* Rebut Petak Final Territory Mini-Map Card (Stitch design/rebut_petak_layar_hasil_tv_16_9) */}
+      {petakSummary && (
+        <div className="brutal-card p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="space-y-1 text-center sm:text-left">
+            <span className="brutal-pill bg-mint text-ink px-3 py-0.5 text-xs">
+              🗺️ ARENA AKHIR · {petakSummary.cols}×{petakSummary.rows} ({petakSummary.totalTiles}{' '}
+              Petak)
+            </span>
+            <h2 className="font-display text-2xl text-ink">Peta Wilayah Terakhir</h2>
+            <p className="text-xs font-extrabold text-muted">
+              {petakSummary.wasOvertime
+                ? '🔥 Ditentukan lewat Overtime 2×!'
+                : 'Distribusi petak yang terkunci di detik akhir.'}
+            </p>
+          </div>
+          <div
+            className="grid gap-0.5 p-1.5 bg-[#1B1030] border-[3px] border-ink rounded-xl shadow-brutal-sm shrink-0"
+            style={{
+              gridTemplateColumns: `repeat(${petakSummary.cols}, minmax(0, 1fr))`,
+              width: '260px',
+            }}
+          >
+            {petakSummary.tiles.map((tile, i) => (
+              <div
+                key={i}
+                className="aspect-square rounded-[2px]"
+                style={{
+                  backgroundColor: tile.color ?? '#2A2438',
+                  outline: tile.golden ? '1.5px solid #FFD23F' : undefined,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Staggered Animated Top 3 Podium */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-4">
@@ -128,6 +170,17 @@ export function ResultsPodium({
                     )}
                   </div>
                 )}
+                {petakSummary?.playerStats[player.playerId] && (
+                  <div className="text-xs font-extrabold mt-1.5 space-y-0.5">
+                    <div>
+                      🗺️ {petakSummary.playerStats[player.playerId]!.areaPct}% wilayah
+                    </div>
+                    <div>
+                      🎨 {petakSummary.playerStats[player.playerId]!.totalClaimed} klaim · 🔥{' '}
+                      {petakSummary.playerStats[player.playerId]!.bestStreak} streak
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -172,6 +225,13 @@ export function ResultsPodium({
                         {player.bestLapMs !== undefined
                           ? ` · ⚡ ${formatRaceTimeMs(player.bestLapMs)}`
                           : ''}
+                      </div>
+                    )}
+                    {petakSummary?.playerStats[player.playerId] && (
+                      <div className="text-xs font-extrabold text-muted">
+                        🗺️ {petakSummary.playerStats[player.playerId]!.areaPct}% · 🎨{' '}
+                        {petakSummary.playerStats[player.playerId]!.totalClaimed} klaim · 🔥{' '}
+                        {petakSummary.playerStats[player.playerId]!.bestStreak} streak
                       </div>
                     )}
                   </div>
