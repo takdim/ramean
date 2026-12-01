@@ -1,29 +1,38 @@
 export const KARTU_WARNA_CONFIG = {
+  // Official classic shedding rules
   initialHandSize: 7,
-  targetScore: 100,
+  maxHandSize: 25,
+  targetScore: 500,
   quickSingleRound: false,
   turnTimeoutSec: 20,
 
-  // Toggleable house rules
-  allowStackAmbil2: true,
+  // Official rules defaults (all toggleable in one place)
+  includeGaspol: false,
+  allowStackAmbil2: false,
   allowStackAmbil4: false,
+  allowWild4Challenge: true,
   allowJumpIn: false,
   allowPlayDrawnCard: true,
 
   tinggalSatuPenaltyDraw: 2,
+  wild4ChallengePenaltyDraw: 6,
   maxTurnsPerRound: 300,
 } as const;
 
 export type KartuWarnaConfig = {
   readonly initialHandSize: number;
+  readonly maxHandSize: number;
   readonly targetScore: number;
   readonly quickSingleRound: boolean;
   readonly turnTimeoutSec: number;
+  readonly includeGaspol: boolean;
   readonly allowStackAmbil2: boolean;
   readonly allowStackAmbil4: boolean;
+  readonly allowWild4Challenge: boolean;
   readonly allowJumpIn: boolean;
   readonly allowPlayDrawnCard: boolean;
   readonly tinggalSatuPenaltyDraw: number;
+  readonly wild4ChallengePenaltyDraw: number;
   readonly maxTurnsPerRound: number;
 };
 

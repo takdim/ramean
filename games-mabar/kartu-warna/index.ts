@@ -22,6 +22,17 @@ export interface TinggalSatuStatus {
   catchable: boolean;
 }
 
+/**
+ * Server-authoritative record of an active +4 challenge window.
+ * `wasBluff` is strictly secret and NEVER sent in `KartuWarnaView`.
+ */
+export interface PendingWild4Challenge {
+  playedById: string;
+  playedByName: string;
+  previousColor: KartuColor;
+  wasBluff: boolean;
+}
+
 export interface KartuRoundStats {
   wild4Played: number;
   skipsPlayed: number;
@@ -47,7 +58,8 @@ export type KartuPhase = 'playing' | 'round_over' | 'finished';
 
 /**
  * Full server-authoritative Kartu Warna state.
- * `hands` and `drawPile` are strictly secret and NEVER sent verbatim to clients.
+ * `hands`, `drawPile`, and `pendingWild4Challenge.wasBluff` are strictly secret
+ * and NEVER sent verbatim to clients.
  */
 export interface KartuWarnaState {
   seed: number;
@@ -61,11 +73,13 @@ export interface KartuWarnaState {
   turnCountInRound: number;
   direction: 1 | -1;
   activeColor: KartuColor;
+  starterWildAnyColor: boolean;
   drawPile: KartuCard[];
   discardPile: KartuCard[];
   hands: Record<string, KartuCard[]>;
   pendingDraw: number;
   pendingDrawSource: 'ambil2' | 'ambil4' | null;
+  pendingWild4Challenge: PendingWild4Challenge | null;
   drawnCardId: string | null;
   tinggalSatu: Record<string, TinggalSatuStatus>;
   scores: Record<string, number>;
@@ -79,14 +93,33 @@ export type KartuWarnaAction =
   | { type: 'play_card'; cardId: string; chosenColor?: KartuColor }
   | { type: 'draw_card' }
   | { type: 'pass_after_draw' }
+  | { type: 'challenge_wild4' }
   | { type: 'call_tinggal_satu' }
   | { type: 'catch_tinggal_satu'; targetPlayerId: string }
   | { type: 'next_round' };
 
 export type KartuWarnaEvent =
-  | { type: 'card_played'; playerId: string; card: KartuCard; chosenColor?: KartuColor; jumpIn?: boolean }
-  | { type: 'cards_drawn'; playerId: string; count: number; reason: 'draw' | 'penalty' | 'gaspol' | 'caught' }
+  | {
+      type: 'card_played';
+      playerId: string;
+      card: KartuCard;
+      chosenColor?: KartuColor;
+      jumpIn?: boolean;
+    }
+  | {
+      type: 'cards_drawn';
+      playerId: string;
+      count: number;
+      reason: 'draw' | 'penalty' | 'gaspol' | 'caught' | 'challenge';
+    }
   | { type: 'passed_after_draw'; playerId: string }
+  | {
+      type: 'wild4_challenged';
+      challengerId: string;
+      playedById: string;
+      wasBluff: boolean;
+      cardsDrawn: number;
+    }
   | { type: 'tinggal_satu_called'; playerId: string }
   | { type: 'tinggal_satu_caught'; catcherId: string; targetId: string }
   | { type: 'deck_reshuffled'; count: number }
@@ -100,14 +133,21 @@ export interface KartuWarnaView {
   phase: KartuPhase;
   round: number;
   targetScore: number;
+  maxHandSize: number;
   quickSingleRound: boolean;
   activeColor: KartuColor;
+  starterWildAnyColor: boolean;
   direction: 1 | -1;
   topCard: KartuCard;
   drawPileCount: number;
   discardPileCount: number;
   pendingDraw: number;
   pendingDrawSource: 'ambil2' | 'ambil4' | null;
+  canChallengeWild4: boolean;
+  wild4ChallengeInfo: {
+    playedByName: string;
+    previousColor: KartuColor;
+  } | null;
   currentTurnPlayerId: string | null;
   isYourTurn: boolean;
   myHand: Array<KartuCard & { playable: boolean; isJustDrawn: boolean }>;
@@ -170,7 +210,12 @@ export function isCardPlayableOnTable(
     return card.id === state.drawnCardId;
   }
 
-  // If facing an accumulated draw penalty, only stackable cards are legal
+  // During an official +4 challenge window, player must either accept (+4) or challenge
+  if (state.pendingWild4Challenge !== null) {
+    return false;
+  }
+
+  // If facing an accumulated draw penalty (when stacking is enabled), only stackable cards are legal
   if (state.pendingDraw > 0) {
     if (state.pendingDrawSource === 'ambil2') {
       return state.config.allowStackAmbil2 && card.kind === 'ambil2';
@@ -181,7 +226,12 @@ export function isCardPlayableOnTable(
     return false;
   }
 
-  // Wilds are always playable when no unstackable penalty is active
+  // Official rule: if starter card was Pilih Warna, first player may play any card
+  if (state.starterWildAnyColor) {
+    return true;
+  }
+
+  // Wilds are always playable (note: Pilih Warna +4 can be bluffed & challenged under official rules)
   if (card.color === 'liar') return true;
 
   // Match active color
@@ -208,8 +258,14 @@ function dealRoundState(
   roundHistory: KartuRoundSummary[],
   config: KartuWarnaConfig,
 ): KartuWarnaState {
-  const rng = createPureRng((seed ^ Math.imul(rngStep, 0x9e3779b1)) >>> 0);
-  const deck = shuffleCards(buildFullDeck(), rng);
+  let step = rngStep;
+  const makeRng = () => {
+    const r = createPureRng((seed ^ Math.imul(step, 0x9e3779b1)) >>> 0);
+    step += 1;
+    return r;
+  };
+
+  let deck = shuffleCards(buildFullDeck({ includeGaspol: config.includeGaspol }), makeRng());
 
   const hands: Record<string, KartuCard[]> = {};
   const tinggalSatu: Record<string, TinggalSatuStatus> = {};
@@ -219,37 +275,91 @@ function dealRoundState(
     tinggalSatu[p.id] = { declared: false, catchable: false };
   }
 
-  for (let c = 0; c < config.initialHandSize; c += 1) {
+  const initialDeal = Math.min(config.initialHandSize, config.maxHandSize);
+  for (let c = 0; c < initialDeal; c += 1) {
     for (const p of players) {
       const card = deck.pop();
       if (card) hands[p.id]!.push(card);
     }
   }
 
-  // Start the discard pile on a clean numbered card so turn 1 is always fair
-  let starterIndex = deck.findIndex((c) => c.kind === 'angka');
-  if (starterIndex === -1) starterIndex = deck.length - 1;
-  const [starterCard] = deck.splice(starterIndex, 1);
-  const top = starterCard!;
+  // Official first-card rule: +4 can never start the discard pile — return it & reshuffle
+  let top = deck.pop()!;
+  let safety = 0;
+  while (top.kind === 'pilih_warna_4' && safety < 20) {
+    deck.push(top);
+    deck = shuffleCards(deck, makeRng());
+    top = deck.pop()!;
+    safety += 1;
+  }
+
+  const playerCount = players.length;
+  const baseStartIdx = startingPlayerIndex % playerCount;
+  let turnIndex = baseStartIdx;
+  let direction: 1 | -1 = 1;
+  let starterWildAnyColor = false;
   const activeColor: KartuColor = top.color === 'liar' ? 'merah' : top.color;
+  let lastActionSummary = `Ronde ${round} dimulai! Kartu awal: ${formatCardLabel(top)}`;
+
+  // Apply official action-card effects if the opening flip is an action/wild card
+  if (top.kind === 'lewati') {
+    const skipped = players[baseStartIdx]!;
+    turnIndex = nextIndex(baseStartIdx, 1, playerCount, 1);
+    lastActionSummary = `Ronde ${round} dibuka dengan ${formatCardLabel(top)} — ${skipped.name} dilewati!`;
+  } else if (top.kind === 'balik') {
+    direction = -1;
+    turnIndex =
+      playerCount === 2
+        ? nextIndex(baseStartIdx, 1, playerCount, 1)
+        : nextIndex(baseStartIdx, -1, playerCount, 1);
+    lastActionSummary = `Ronde ${round} dibuka dengan ${formatCardLabel(top)} — arah langsung dibalik!`;
+  } else if (top.kind === 'ambil2') {
+    const firstPlayer = players[baseStartIdx]!;
+    const firstHand = hands[firstPlayer.id]!;
+    let added = 0;
+    for (let i = 0; i < 2; i += 1) {
+      if (firstHand.length >= config.maxHandSize) break;
+      const drawn = deck.pop();
+      if (!drawn) break;
+      firstHand.push(drawn);
+      added += 1;
+    }
+    turnIndex = nextIndex(baseStartIdx, 1, playerCount, 1);
+    lastActionSummary = `Ronde ${round} dibuka dengan ${formatCardLabel(top)} — ${firstPlayer.name} ambil ${added} & dilewati!`;
+  } else if (top.kind === 'gaspol') {
+    const firstPlayer = players[baseStartIdx]!;
+    const firstHand = hands[firstPlayer.id]!;
+    if (firstHand.length < config.maxHandSize) {
+      const drawn = deck.pop();
+      if (drawn) firstHand.push(drawn);
+    }
+    turnIndex = nextIndex(baseStartIdx, 1, playerCount, 1);
+    lastActionSummary = `Ronde ${round} dibuka dengan ${formatCardLabel(top)} — ${firstPlayer.name} ambil 1 & dilewati!`;
+  } else if (top.kind === 'pilih_warna') {
+    starterWildAnyColor = true;
+    const firstPlayer = players[baseStartIdx]!;
+    lastActionSummary = `Ronde ${round} dibuka Kartu Liar — ${firstPlayer.name} bebas pilih kartu warna apa saja!`;
+  }
 
   return {
     seed,
-    rngStep: rngStep + 1,
+    rngStep: step,
     config,
     players: players.map((p) => ({ ...p })),
     phase: 'playing',
     round,
     startingPlayerIndex,
-    turnIndex: startingPlayerIndex % players.length,
+    turnIndex,
     turnCountInRound: 0,
-    direction: 1,
+    direction,
     activeColor,
+    starterWildAnyColor,
     drawPile: deck,
     discardPile: [top],
     hands,
     pendingDraw: 0,
     pendingDrawSource: null,
+    pendingWild4Challenge: null,
     drawnCardId: null,
     tinggalSatu,
     scores: { ...scores },
@@ -260,7 +370,7 @@ function dealRoundState(
       caughtCount: 0,
     },
     roundHistory: [...roundHistory],
-    lastActionSummary: `Ronde ${round} dimulai! Kartu awal: ${formatCardLabel(top)}`,
+    lastActionSummary,
     finished: false,
   };
 }
@@ -273,8 +383,14 @@ function drawCardsFromDeck(
 ): KartuCard[] {
   const drawn: KartuCard[] = [];
   const hand = state.hands[targetId]!;
+  const maxHandSize = state.config.maxHandSize;
 
   for (let i = 0; i < count; i += 1) {
+    // Enforce max hand limit (25 cards)
+    if (hand.length >= maxHandSize) {
+      break;
+    }
+
     if (state.drawPile.length === 0) {
       if (state.discardPile.length <= 1) {
         // Every card is currently in players' hands; stop gracefully
@@ -382,6 +498,9 @@ function cloneState(state: KartuWarnaState): KartuWarnaState {
     drawPile: state.drawPile.map((c) => ({ ...c })),
     discardPile: state.discardPile.map((c) => ({ ...c })),
     hands,
+    pendingWild4Challenge: state.pendingWild4Challenge
+      ? { ...state.pendingWild4Challenge }
+      : null,
     tinggalSatu,
     scores: { ...state.scores },
     roundStats: { ...state.roundStats },
@@ -397,15 +516,15 @@ export function createKartuWarnaEngine(
   const meta: MabarGameMeta = {
     id: 'kartu-warna',
     title: 'Kartu Warna',
-    tagline: 'Cocokkan warna & angka, lempar Gaspol, jangan lupa teriak Tinggal Satu!',
+    tagline: 'Aturan klasik 108 kartu, 7 kartu awal, +4 bisa ditantang, maks 25 kartu!',
     description:
-      'Game kartu cepat 2–8 pemain langsung di HP masing-masing. Habiskan kartumu duluan untuk rebut poin dari sisa kartu lawan!',
+      'Game kartu cepat 2–8 pemain langsung di HP dengan aturan klasik: 7 kartu awal, maks 25 kartu di tangan, +2, +4 dengan opsi Tantang, dan teriak Tinggal Satu!',
     minPlayers: 2,
     maxPlayers: 8,
-    estimatedDurationSec: config.quickSingleRound ? 180 : 360,
+    estimatedDurationSec: config.quickSingleRound ? 180 : 420,
     turnTimeoutSec: config.turnTimeoutSec,
     supportsBots: true,
-    badge: '🃏 Kartu Party',
+    badge: '🃏 Kartu Klasik',
     accentColor: '#FFD23F',
   };
 
@@ -430,6 +549,7 @@ export function createKartuWarnaEngine(
           return true;
         case 'draw_card':
         case 'pass_after_draw':
+        case 'challenge_wild4':
         case 'call_tinggal_satu':
         case 'next_round':
           return true;
@@ -571,6 +691,70 @@ export function createKartuWarnaEngine(
 
       const isCurrentTurn = actorIndex === state.turnIndex;
 
+      // Official Wild +4 Challenge action
+      if (action.type === 'challenge_wild4') {
+        if (!isCurrentTurn || !state.pendingWild4Challenge) {
+          return {
+            ok: false,
+            errorCode: isCurrentTurn ? 'INVALID_ACTION' : 'NOT_YOUR_TURN',
+            message: isCurrentTurn
+              ? 'Tidak ada kartu +4 yang bisa ditantang saat ini.'
+              : 'Bukan giliranmu sekarang!',
+          };
+        }
+
+        clearAllCatchable(state);
+        const challenge = state.pendingWild4Challenge;
+        state.pendingWild4Challenge = null;
+        state.pendingDraw = 0;
+        state.pendingDrawSource = null;
+
+        if (challenge.wasBluff) {
+          // Guilty of bluffing: +4 player draws 4 cards, challenger keeps their turn!
+          const drawn = drawCardsFromDeck(state, challenge.playedById, 4, events);
+          events.push({
+            type: 'wild4_challenged',
+            challengerId: playerId,
+            playedById: challenge.playedById,
+            wasBluff: true,
+            cardsDrawn: drawn.length,
+          });
+          events.push({
+            type: 'cards_drawn',
+            playerId: challenge.playedById,
+            count: drawn.length,
+            reason: 'challenge',
+          });
+          state.lastActionSummary = `🕵️ ${actor.name} menang tantangan! ${challenge.playedByName} ternyata punya ${challenge.previousColor.toUpperCase()} & ambil ${drawn.length} kartu!`;
+          return { ok: true, state, events };
+        }
+
+        // Honest +4: challenger draws 6 cards and loses their turn!
+        const drawn = drawCardsFromDeck(
+          state,
+          playerId,
+          state.config.wild4ChallengePenaltyDraw,
+          events,
+        );
+        events.push({
+          type: 'wild4_challenged',
+          challengerId: playerId,
+          playedById: challenge.playedById,
+          wasBluff: false,
+          cardsDrawn: drawn.length,
+        });
+        events.push({
+          type: 'cards_drawn',
+          playerId,
+          count: drawn.length,
+          reason: 'challenge',
+        });
+        state.turnIndex = nextIndex(state.turnIndex, state.direction, state.players.length, 1);
+        state.turnCountInRound += 1;
+        state.lastActionSummary = `😬 Tantangan ${actor.name} gagal! ${challenge.playedByName} jujur — ${actor.name} ambil ${drawn.length} kartu & dilewati!`;
+        return checkTurnCap(state, events);
+      }
+
       // Pass after drawing a playable card
       if (action.type === 'pass_after_draw') {
         if (!isCurrentTurn || state.drawnCardId === null) {
@@ -588,7 +772,7 @@ export function createKartuWarnaEngine(
         return { ok: true, state, events };
       }
 
-      // Draw card (or absorb pendingDraw penalty)
+      // Draw card (or accept pendingDraw penalty)
       if (action.type === 'draw_card') {
         if (!isCurrentTurn) {
           return {
@@ -613,9 +797,13 @@ export function createKartuWarnaEngine(
           const drawn = drawCardsFromDeck(state, playerId, penalty, events);
           state.pendingDraw = 0;
           state.pendingDrawSource = null;
+          state.pendingWild4Challenge = null;
           state.turnIndex = nextIndex(state.turnIndex, state.direction, state.players.length, 1);
           state.turnCountInRound += 1;
-          state.lastActionSummary = `😬 ${actor.name} mengambil ${drawn.length} kartu denda!`;
+          state.lastActionSummary =
+            drawn.length === 0
+              ? `😬 ${actor.name} sudah penuh ${state.config.maxHandSize} kartu & dilewati!`
+              : `😬 ${actor.name} mengambil ${drawn.length} kartu denda!`;
           events.push({
             type: 'cards_drawn',
             playerId,
@@ -646,7 +834,10 @@ export function createKartuWarnaEngine(
 
         state.turnIndex = nextIndex(state.turnIndex, state.direction, state.players.length, 1);
         state.turnCountInRound += 1;
-        state.lastActionSummary = `${actor.name} ambil 1 kartu.`;
+        state.lastActionSummary =
+          drawn.length === 0
+            ? `${actor.name} sudah penuh ${state.config.maxHandSize} kartu — giliran lanjut.`
+            : `${actor.name} ambil 1 kartu.`;
         return checkTurnCap(state, events);
       }
 
@@ -682,6 +873,12 @@ export function createKartuWarnaEngine(
         };
       }
 
+      // Check before mutating hand whether a +4 play was a bluff under official rules
+      const previousActiveColor = state.activeColor;
+      const hadMatchingColorBeforePlay =
+        !state.starterWildAnyColor &&
+        hand.some((c, idx) => idx !== cardIdx && c.color === previousActiveColor);
+
       // Clear any previous catch window now that a play occurred
       clearAllCatchable(state);
 
@@ -689,6 +886,7 @@ export function createKartuWarnaEngine(
       hand.splice(cardIdx, 1);
       state.discardPile.push(card);
       state.drawnCardId = null;
+      state.starterWildAnyColor = false;
 
       if (isJumpIn) {
         state.turnIndex = actorIndex;
@@ -729,7 +927,7 @@ export function createKartuWarnaEngine(
       } else if (card.kind === 'balik') {
         state.direction = state.direction === 1 ? -1 : 1;
         if (playerCount === 2) {
-          // Standard 2-player rule: Reverse acts as Skip so actor goes again
+          // Official 2-player rule: Reverse acts as Skip so actor goes again
           advanceSteps = 2;
           state.lastActionSummary = `🔁 ${actor.name} balik arah & main lagi!`;
         } else {
@@ -737,9 +935,10 @@ export function createKartuWarnaEngine(
           state.lastActionSummary = `🔁 ${actor.name} membalik arah putaran!`;
         }
       } else if (card.kind === 'ambil2') {
-        if (hand.length === 0) {
-          // Last card is Ambil 2: deal penalty immediately before tallying hands
-          const drawn = drawCardsFromDeck(state, nextPlayer.id, state.pendingDraw + 2, events);
+        if (hand.length === 0 || !state.config.allowStackAmbil2) {
+          // Official rule (and last-card rule): next player draws 2 immediately & loses turn
+          const drawCount = state.pendingDraw + 2;
+          const drawn = drawCardsFromDeck(state, nextPlayer.id, drawCount, events);
           state.pendingDraw = 0;
           state.pendingDrawSource = null;
           events.push({
@@ -748,13 +947,16 @@ export function createKartuWarnaEngine(
             count: drawn.length,
             reason: 'penalty',
           });
+          advanceSteps = 2;
+          state.lastActionSummary = `💥 ${actor.name} lempar Ambil 2! ${nextPlayer.name} ambil ${drawn.length} & dilewati!`;
         } else {
+          // Stacking mode (when explicitly toggled on)
           state.pendingDraw += 2;
           state.pendingDrawSource = 'ambil2';
+          state.lastActionSummary = `💥 ${actor.name} lempar Ambil 2! (Total tumpukan +${state.pendingDraw})`;
         }
-        state.lastActionSummary = `💥 ${actor.name} lempar Ambil 2! (Total +${state.pendingDraw || 2})`;
       } else if (card.kind === 'gaspol') {
-        // Indonesian twist card: next player skips AND immediately draws 1 card
+        // Optional twist card: next player skips AND immediately draws 1 card
         state.roundStats.gaspolPlayed += 1;
         const drawn = drawCardsFromDeck(state, nextPlayer.id, 1, events);
         events.push({
@@ -764,24 +966,49 @@ export function createKartuWarnaEngine(
           reason: 'gaspol',
         });
         advanceSteps = 2;
-        state.lastActionSummary = `🔥 ${actor.name} lempar GASPOL! ${nextPlayer.name} ambil 1 & dilewati!`;
+        state.lastActionSummary = `🔥 ${actor.name} lempar GASPOL! ${nextPlayer.name} ambil ${drawn.length} & dilewati!`;
       } else if (card.kind === 'pilih_warna_4') {
         state.roundStats.wild4Played += 1;
         if (hand.length === 0) {
+          // Official last-card rule: deal +4 immediately before counting points
           const drawn = drawCardsFromDeck(state, nextPlayer.id, state.pendingDraw + 4, events);
           state.pendingDraw = 0;
           state.pendingDrawSource = null;
+          state.pendingWild4Challenge = null;
           events.push({
             type: 'cards_drawn',
             playerId: nextPlayer.id,
             count: drawn.length,
             reason: 'penalty',
           });
-        } else {
+          state.lastActionSummary = `🌈 ${actor.name} tutup ronde dengan +4 (${chosenColor.toUpperCase()})!`;
+        } else if (state.config.allowStackAmbil4) {
           state.pendingDraw += 4;
           state.pendingDrawSource = 'ambil4';
+          state.lastActionSummary = `🌈 ${actor.name} lempar +4 & pilih ${chosenColor.toUpperCase()}! (Total +${state.pendingDraw})`;
+        } else if (state.config.allowWild4Challenge) {
+          // Official +4 challenge window: next player accepts +4 or challenges bluff!
+          state.pendingDraw = 4;
+          state.pendingDrawSource = 'ambil4';
+          state.pendingWild4Challenge = {
+            playedById: playerId,
+            playedByName: actor.name,
+            previousColor: previousActiveColor,
+            wasBluff: hadMatchingColorBeforePlay,
+          };
+          state.lastActionSummary = `🌈 ${actor.name} lempar +4 (${chosenColor.toUpperCase()})! ${nextPlayer.name} bisa Terima +4 atau Tantang!`;
+        } else {
+          // Immediate draw 4 + skip when challenge & stacking are both off
+          const drawn = drawCardsFromDeck(state, nextPlayer.id, 4, events);
+          events.push({
+            type: 'cards_drawn',
+            playerId: nextPlayer.id,
+            count: drawn.length,
+            reason: 'penalty',
+          });
+          advanceSteps = 2;
+          state.lastActionSummary = `🌈 ${actor.name} lempar +4 (${chosenColor.toUpperCase()}) — ${nextPlayer.name} ambil ${drawn.length} & dilewati!`;
         }
-        state.lastActionSummary = `🌈 ${actor.name} lempar +4 & pilih ${chosenColor.toUpperCase()}!`;
       } else if (card.kind === 'pilih_warna') {
         state.lastActionSummary = `🌈 ${actor.name} ganti warna jadi ${chosenColor.toUpperCase()}!`;
       } else {
@@ -825,21 +1052,34 @@ export function createKartuWarnaEngine(
               .map((p) => p.id)
           : [];
 
-      // Explicitly build a clean view object: ZERO opponent card objects and ZERO drawPile cards
+      const canChallengeWild4 = Boolean(isYourTurn && state.pendingWild4Challenge);
+      const wild4ChallengeInfo = state.pendingWild4Challenge
+        ? {
+            playedByName: state.pendingWild4Challenge.playedByName,
+            previousColor: state.pendingWild4Challenge.previousColor,
+          }
+        : null;
+
+      // Explicitly build a clean view object:
+      // ZERO opponent card objects, ZERO drawPile cards, ZERO pendingWild4Challenge.wasBluff!
       return {
         gameId: 'kartu-warna',
         viewerId: playerId,
         phase: state.phase,
         round: state.round,
         targetScore: state.config.targetScore,
+        maxHandSize: state.config.maxHandSize,
         quickSingleRound: state.config.quickSingleRound,
         activeColor: state.activeColor,
+        starterWildAnyColor: state.starterWildAnyColor,
         direction: state.direction,
         topCard: { ...topCard },
         drawPileCount: state.drawPile.length,
         discardPileCount: state.discardPile.length,
         pendingDraw: state.pendingDraw,
         pendingDrawSource: state.pendingDrawSource,
+        canChallengeWild4,
+        wild4ChallengeInfo,
         currentTurnPlayerId,
         isYourTurn,
         myHand,

@@ -2,11 +2,14 @@ import type { PureRng } from '../_core/prng';
 import { KARTU_COLORS, type KartuCard } from './config';
 
 /**
- * Builds the 116-card Kartu Warna deck:
- * - 4 colors x (one 0, two 1-9, two Lewati, two Balik Arah, two Ambil 2, two Gaspol) = 108
- * - 4 Pilih Warna + 4 Pilih Warna + Ambil 4 = 8
+ * Builds the Kartu Warna deck:
+ * - Official classic deck (default, includeGaspol = false): 108 cards
+ *   - 4 colors x (one 0, two 1-9, two Lewati, two Balik Arah, two Ambil 2) = 100
+ *   - 4 Pilih Warna + 4 Pilih Warna +4 = 8
+ * - With optional Gaspol twist (includeGaspol = true): +8 cards = 116 cards
  */
-export function buildFullDeck(): KartuCard[] {
+export function buildFullDeck(options: { includeGaspol?: boolean } = {}): KartuCard[] {
+  const { includeGaspol = false } = options;
   const deck: KartuCard[] = [];
   let seq = 1;
 
@@ -26,7 +29,9 @@ export function buildFullDeck(): KartuCard[] {
       push({ color, kind: 'lewati' });
       push({ color, kind: 'balik' });
       push({ color, kind: 'ambil2' });
-      push({ color, kind: 'gaspol' });
+      if (includeGaspol) {
+        push({ color, kind: 'gaspol' });
+      }
     }
   }
 

@@ -218,16 +218,18 @@ describe('Mabar HP authoritative server runner', () => {
     const view1 = p1Payload.view as KartuWarnaView;
     const view2 = p2Payload.view as KartuWarnaView;
 
-    expect(view1.myHand).toHaveLength(7);
+    // Initial deal is 7 cards each (p1 may have 9 if official opening card is Ambil 2)
+    expect(view1.myHand.length).toBeGreaterThanOrEqual(7);
+    expect(view1.myHand.length).toBeLessThanOrEqual(9);
     expect(view2.myHand).toHaveLength(7);
-    expect(view1.isYourTurn).toBe(true);
-    expect(view2.isYourTurn).toBe(false);
+    expect(view1.maxHandSize).toBe(25);
 
     // Prove ZERO opponent hand card IDs cross the wire to the other phone
     const json1 = JSON.stringify(p1Payload);
     const json2 = JSON.stringify(p2Payload);
     expect(json1).not.toContain('"hands"');
     expect(json1).not.toContain('"drawPile"');
+    expect(json1).not.toContain('"wasBluff"');
     for (const card of view2.myHand) {
       expect(json1).not.toContain(`"id":"${card.id}"`);
     }
@@ -245,18 +247,24 @@ describe('Mabar HP authoritative server runner', () => {
     );
     expect(cheatRes.ok).toBe(false);
 
-    // Legal move by VIP (play first legal card, or draw_card if none playable)
-    const playable = view1.myHand.find((c) => c.playable);
-    const action = playable
-      ? playable.color === 'liar'
-        ? { type: 'play_card', cardId: playable.id, chosenColor: 'merah' }
-        : { type: 'play_card', cardId: playable.id }
-      : { type: 'draw_card' };
+    // Legal move by whichever human currently holds the turn (or wait for bot if opening Reverse sent turn to bot)
+    const activeSocket = view1.isYourTurn ? vip : view2.isYourTurn ? p2 : null;
+    const activeView = view1.isYourTurn ? view1 : view2.isYourTurn ? view2 : null;
+    if (activeSocket && activeView) {
+      const playable = activeView.myHand.find((c) => c.playable);
+      const action = playable
+        ? playable.color === 'liar'
+          ? { type: 'play_card', cardId: playable.id, chosenColor: 'merah' }
+          : { type: 'play_card', cardId: playable.id }
+        : { type: 'draw_card' };
 
-    const moveRes = await new Promise<SimpleAck>((resolve) =>
-      vip.emit('mabar:action', { code, action }, resolve),
-    );
-    expect(moveRes.ok).toBe(true);
+      const moveRes = await new Promise<SimpleAck>((resolve) =>
+        activeSocket.emit('mabar:action', { code, action }, resolve),
+      );
+      expect(moveRes.ok).toBe(true);
+    } else {
+      await new Promise((r) => setTimeout(r, 120));
+    }
     expect(server.mabarRunner.getActionLog(code).length).toBeGreaterThanOrEqual(1);
   });
 });

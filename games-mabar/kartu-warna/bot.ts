@@ -75,6 +75,11 @@ export const kartuWarnaBot: MabarBot<KartuWarnaView, KartuWarnaAction> = {
       return { type: 'draw_card' };
     }
 
+    // Official +4 Challenge decision: challenge ~30% of the time, else accept +4
+    if (view.canChallengeWild4) {
+      return rng() < 0.3 ? { type: 'challenge_wild4' } : { type: 'draw_card' };
+    }
+
     const playableCards = view.myHand.filter((c) => c.playable);
 
     if (playableCards.length > 0) {
@@ -83,14 +88,19 @@ export const kartuWarnaBot: MabarBot<KartuWarnaView, KartuWarnaAction> = {
         return { type: 'call_tinggal_satu' };
       }
 
-      // Sort by highest point value first to dump expensive cards early.
-      // Among equal-value cards, prefer playing colored action/high-number cards
-      // slightly before burning wilds only if scores tie (wilds are 50 pts so
-      // they already dump first per spec "prefers dumping high-value cards").
-      const ranked = [...playableCards].sort((a, b) => {
+      // Avoid illegal +4 bluff when holding a matching active-color card
+      const hasActiveColorCard =
+        !view.starterWildAnyColor &&
+        view.myHand.some((c) => c.color === view.activeColor);
+      const nonBluffChoices = hasActiveColorCard
+        ? playableCards.filter((c) => c.kind !== 'pilih_warna_4')
+        : playableCards;
+      const pool = nonBluffChoices.length > 0 ? nonBluffChoices : playableCards;
+
+      // Prefer dumping highest-point cards first
+      const ranked = [...pool].sort((a, b) => {
         const diff = getCardPointValue(b) - getCardPointValue(a);
         if (diff !== 0) return diff;
-        // Prefer matching color over color switch if point values match
         const aMatches = a.color === view.activeColor ? 1 : 0;
         const bMatches = b.color === view.activeColor ? 1 : 0;
         if (aMatches !== bMatches) return bMatches - aMatches;

@@ -65,30 +65,159 @@ function makeControlledState(
 }
 
 describe('Kartu Warna pure engine', () => {
-  it('builds a valid 116-card original deck and deals 7 cards per player deterministically', () => {
-    const deck = buildFullDeck();
-    expect(deck).toHaveLength(116);
-    const ids = new Set(deck.map((c) => c.id));
-    expect(ids.size).toBe(116);
-    expect(deck.filter((c) => c.kind === 'gaspol')).toHaveLength(8);
-    expect(deck.filter((c) => c.kind === 'pilih_warna')).toHaveLength(4);
-    expect(deck.filter((c) => c.kind === 'pilih_warna_4')).toHaveLength(4);
+  it('builds official 108-card classic deck by default (116 with Gaspol), deals 7 cards per player, and never opens with +4', () => {
+    const classicDeck = buildFullDeck();
+    expect(classicDeck).toHaveLength(108);
+    expect(new Set(classicDeck.map((c) => c.id)).size).toBe(108);
+    expect(classicDeck.filter((c) => c.kind === 'pilih_warna')).toHaveLength(4);
+    expect(classicDeck.filter((c) => c.kind === 'pilih_warna_4')).toHaveLength(4);
+    expect(classicDeck.filter((c) => c.kind === 'gaspol')).toHaveLength(0);
+
+    const twistDeck = buildFullDeck({ includeGaspol: true });
+    expect(twistDeck).toHaveLength(116);
+    expect(twistDeck.filter((c) => c.kind === 'gaspol')).toHaveLength(8);
 
     const players = makePlayers(4);
     const s1 = kartuWarnaEngine.init(players, 999);
     const s2 = kartuWarnaEngine.init(players, 999);
     expect(s1).toEqual(s2);
+    expect(s1.config.maxHandSize).toBe(25);
+    expect(s1.config.targetScore).toBe(500);
 
     for (const p of players) {
-      expect(s1.hands[p.id]).toHaveLength(7);
+      // Starting discard may be Ambil 2 (gives first player +2), otherwise 7 cards each
+      expect(s1.hands[p.id]!.length).toBeGreaterThanOrEqual(7);
+      expect(s1.hands[p.id]!.length).toBeLessThanOrEqual(9);
     }
     expect(s1.discardPile).toHaveLength(1);
-    const top = s1.discardPile[0]!;
-    expect(top.kind).toBe('angka');
-    expect(top.color).not.toBe('liar');
-    expect(s1.activeColor).toBe(top.color);
-    // 116 total = 4*7 dealt + 1 starter discard + 87 in drawPile
-    expect(s1.drawPile).toHaveLength(116 - 28 - 1);
+    expect(s1.discardPile[0]!.kind).not.toBe('pilih_warna_4');
+    // Total cards conserved: all hands + discardPile + drawPile === 108
+    const totalCards =
+      players.reduce((sum, p) => sum + s1.hands[p.id]!.length, 0) +
+      s1.discardPile.length +
+      s1.drawPile.length;
+    expect(totalCards).toBe(108);
+  });
+
+  it('enforces max 25 cards in hand on draws and penalties without deadlocking', () => {
+    const players = makePlayers(2);
+    const twentyThreeCards: KartuCard[] = Array.from({ length: 23 }, (_, i) => ({
+      id: `h-${i}`,
+      color: 'hijau',
+      kind: 'angka',
+      value: i % 10,
+    }));
+    const { engine, state } = makeControlledState(players, {
+      turnIndex: 0,
+      activeColor: 'merah',
+      starterWildAnyColor: false,
+      pendingDraw: 4,
+      pendingDrawSource: 'ambil4',
+      discardPile: [{ id: 'top-w4', color: 'liar', kind: 'pilih_warna_4' }],
+      hands: {
+        p1: twentyThreeCards,
+        p2: [{ id: 'p2-m1', color: 'merah', kind: 'angka', value: 1 }],
+      },
+    });
+
+    // Facing +4 with 23 cards -> caps strictly at 25 (draws only 2)
+    const afterPenalty = engine.applyAction(state, 'p1', { type: 'draw_card' });
+    expect(afterPenalty.ok).toBe(true);
+    if (!afterPenalty.ok) return;
+    expect(afterPenalty.state.hands['p1']).toHaveLength(25);
+    expect(afterPenalty.state.turnIndex).toBe(1);
+
+    // Already at 25 cards -> draw_card draws 0 and advances turn cleanly
+    const atCapState: KartuWarnaState = {
+      ...afterPenalty.state,
+      turnIndex: 0,
+      pendingDraw: 0,
+      pendingDrawSource: null,
+    };
+    const afterCapDraw = engine.applyAction(atCapState, 'p1', { type: 'draw_card' });
+    expect(afterCapDraw.ok).toBe(true);
+    if (afterCapDraw.ok) {
+      expect(afterCapDraw.state.hands['p1']).toHaveLength(25);
+      expect(afterCapDraw.state.turnIndex).toBe(1);
+    }
+  });
+
+  it('implements official Wild +4 challenge rule (bluff -> +4 player draws 4; honest -> challenger draws 6) and never leaks wasBluff', () => {
+    const players = makePlayers(3);
+
+    // Case A: Bluff! p1 plays +4 while holding a merah card matching activeColor
+    const bluffSetup = makeControlledState(players, {
+      turnIndex: 0,
+      activeColor: 'merah',
+      starterWildAnyColor: false,
+      discardPile: [{ id: 'top-m5', color: 'merah', kind: 'angka', value: 5 }],
+      hands: {
+        p1: [
+          { id: 'w4-bluff', color: 'liar', kind: 'pilih_warna_4' },
+          { id: 'm-secret', color: 'merah', kind: 'angka', value: 3 },
+        ],
+        p2: [{ id: 'b-1', color: 'biru', kind: 'angka', value: 1 }],
+        p3: [{ id: 'h-2', color: 'hijau', kind: 'angka', value: 2 }],
+      },
+    });
+
+    const playedBluff = bluffSetup.engine.applyAction(bluffSetup.state, 'p1', {
+      type: 'play_card',
+      cardId: 'w4-bluff',
+      chosenColor: 'kuning',
+    });
+    expect(playedBluff.ok).toBe(true);
+    if (!playedBluff.ok) return;
+    expect(playedBluff.state.pendingWild4Challenge?.wasBluff).toBe(true);
+
+    // View for p2 exposes challenge option, NEVER exposes secret wasBluff
+    const p2View = bluffSetup.engine.getViewFor(playedBluff.state, 'p2');
+    expect(p2View.canChallengeWild4).toBe(true);
+    expect(JSON.stringify(p2View)).not.toContain('wasBluff');
+
+    // p2 challenges -> wins! p1 draws 4, p2 keeps turn!
+    const winChallenge = bluffSetup.engine.applyAction(playedBluff.state, 'p2', {
+      type: 'challenge_wild4',
+    });
+    expect(winChallenge.ok).toBe(true);
+    if (winChallenge.ok) {
+      expect(winChallenge.state.hands['p1']).toHaveLength(5); // 1 + 4 penalty
+      expect(winChallenge.state.hands['p2']).toHaveLength(1);
+      expect(winChallenge.state.turnIndex).toBe(1); // p2 keeps turn!
+      expect(winChallenge.state.pendingWild4Challenge).toBeNull();
+    }
+
+    // Case B: Honest! p1 plays +4 with NO merah cards in hand -> p2 challenges and draws 6 & loses turn
+    const honestSetup = makeControlledState(players, {
+      turnIndex: 0,
+      activeColor: 'merah',
+      starterWildAnyColor: false,
+      discardPile: [{ id: 'top-m5', color: 'merah', kind: 'angka', value: 5 }],
+      hands: {
+        p1: [
+          { id: 'w4-honest', color: 'liar', kind: 'pilih_warna_4' },
+          { id: 'b-9', color: 'biru', kind: 'angka', value: 9 },
+        ],
+        p2: [{ id: 'b-1', color: 'biru', kind: 'angka', value: 1 }],
+        p3: [{ id: 'h-2', color: 'hijau', kind: 'angka', value: 2 }],
+      },
+    });
+    const playedHonest = honestSetup.engine.applyAction(honestSetup.state, 'p1', {
+      type: 'play_card',
+      cardId: 'w4-honest',
+      chosenColor: 'biru',
+    });
+    expect(playedHonest.ok).toBe(true);
+    if (!playedHonest.ok) return;
+
+    const loseChallenge = honestSetup.engine.applyAction(playedHonest.state, 'p2', {
+      type: 'challenge_wild4',
+    });
+    expect(loseChallenge.ok).toBe(true);
+    if (loseChallenge.ok) {
+      expect(loseChallenge.state.hands['p2']).toHaveLength(7); // 1 + 6 penalty
+      expect(loseChallenge.state.turnIndex).toBe(2); // p2 loses turn -> p3!
+    }
   });
 
   it('validates action shapes and enforces legal plays (color, number/symbol, wild chosenColor, turn order)', () => {
@@ -116,6 +245,7 @@ describe('Kartu Warna pure engine', () => {
     const { engine, state } = makeControlledState(players, {
       turnIndex: 0,
       activeColor: 'merah',
+      starterWildAnyColor: false,
       discardPile: [topCard],
       hands: {
         p1: [
@@ -317,17 +447,19 @@ describe('Kartu Warna pure engine', () => {
       }
     }
 
-    // With allowStackAmbil2: false, p2 cannot stack Ambil 2
-    const stackOff = makeControlledState(
+    // With official default allowStackAmbil2: false, p1 playing Ambil 2 makes p2 draw 2 & skips p2 immediately
+    const officialAmbil2 = makeControlledState(
       p3,
       {
-        turnIndex: 1,
+        turnIndex: 0,
         activeColor: 'merah',
-        pendingDraw: 2,
-        pendingDrawSource: 'ambil2',
-        discardPile: [{ id: 'm-a2', color: 'merah', kind: 'ambil2' }],
+        starterWildAnyColor: false,
+        discardPile: [{ id: 'top-m', color: 'merah', kind: 'angka', value: 4 }],
         hands: {
-          p1: [{ id: 'm-9', color: 'merah', kind: 'angka', value: 9 }],
+          p1: [
+            { id: 'm-a2', color: 'merah', kind: 'ambil2' },
+            { id: 'm-9', color: 'merah', kind: 'angka', value: 9 },
+          ],
           p2: [
             { id: 'b-a2', color: 'biru', kind: 'ambil2' },
             { id: 'b-1', color: 'biru', kind: 'angka', value: 1 },
@@ -337,11 +469,16 @@ describe('Kartu Warna pure engine', () => {
       },
       { allowStackAmbil2: false },
     );
-    const blockedStack = stackOff.engine.applyAction(stackOff.state, 'p2', {
+    const immediateA2 = officialAmbil2.engine.applyAction(officialAmbil2.state, 'p1', {
       type: 'play_card',
-      cardId: 'b-a2',
+      cardId: 'm-a2',
     });
-    expect(blockedStack.ok).toBe(false);
+    expect(immediateA2.ok).toBe(true);
+    if (immediateA2.ok) {
+      expect(immediateA2.state.hands['p2']).toHaveLength(4); // 2 + 2 immediate draw
+      expect(immediateA2.state.pendingDraw).toBe(0);
+      expect(immediateA2.state.turnIndex).toBe(2); // p2 skipped -> p3
+    }
 
     // 6. Pilih Warna + Ambil 4 sets +4 pendingDraw and activeColor
     const w4Setup = makeControlledState(p3, {
@@ -774,6 +911,9 @@ describe('Kartu Warna pure engine', () => {
 
       expect(engine.isOver(state)).toBe(true);
       expect(steps).toBeLessThan(maxSteps);
+      for (const p of players) {
+        expect(state.hands[p.id]!.length).toBeLessThanOrEqual(25);
+      }
       const results = engine.getResults(state);
       expect(results).toHaveLength(playerCount);
       expect(results[0]?.rank).toBe(1);

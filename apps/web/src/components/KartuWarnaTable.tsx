@@ -526,13 +526,17 @@ export function KartuWarnaTable({
                 : `⏳ Giliran ${activePlayer?.name ?? 'Pemain'}...`}
             </div>
             <div className="text-[11px] font-extrabold text-ink/80">
-              {view.pendingDraw > 0 && view.isYourTurn
-                ? `Kena tumpukan +${view.pendingDraw}! Tumpuk balik atau ambil kartu.`
-                : view.canPassAfterDraw
-                  ? 'Kartu baru bisa dipakai! Lempar sekarang atau Lewati.'
-                  : me
-                    ? `Poin kamu: ${me.score}/${view.targetScore} • ${me.cardCount} kartu`
-                    : ''}
+              {view.canChallengeWild4 && view.wild4ChallengeInfo
+                ? `${view.wild4ChallengeInfo.playedByName} lempar +4! Pilih Terima +4 atau Tantang!`
+                : view.pendingDraw > 0 && view.isYourTurn
+                  ? `Kena tumpukan +${view.pendingDraw}! Tumpuk balik atau ambil kartu.`
+                  : view.canPassAfterDraw
+                    ? 'Kartu baru bisa dipakai! Lempar sekarang atau Lewati.'
+                    : view.starterWildAnyColor && view.isYourTurn
+                      ? 'Kartu pembuka Liar — bebas pilih kartu warna apa saja!'
+                      : me
+                        ? `Poin kamu: ${me.score}/${view.targetScore} • ${me.cardCount}/${view.maxHandSize} kartu`
+                        : ''}
             </div>
           </div>
 
@@ -620,6 +624,50 @@ export function KartuWarnaTable({
               </span>
             </div>
           </div>
+
+          {/* Official Wild +4 Challenge Prompt */}
+          {view.canChallengeWild4 && view.wild4ChallengeInfo && (
+            <div className="w-full bg-yellow border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5">
+              <div className="text-center">
+                <div className="font-display text-base text-ink">
+                  ⚡ Kena +4 dari {view.wild4ChallengeInfo.playedByName}!
+                </div>
+                <p className="text-[11px] font-extrabold text-ink/85">
+                  Curiga dia sebenarnya punya warna{' '}
+                  <strong>{COLOR_STYLES[view.wild4ChallengeInfo.previousColor].label}</strong>?
+                  Kalau bohong dia ambil 4, kalau jujur kamu ambil 6!
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    playCue('push');
+                    triggerHaptic([50, 25, 50]);
+                    setSelectedCardId(null);
+                    onAction({ type: 'challenge_wild4' });
+                  }}
+                  className="brutal-btn bg-coral text-ink rounded-full py-2.5 px-3 min-h-[48px] text-sm cursor-pointer"
+                >
+                  🕵️ TANTANG +4!
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    playCue('ui_click');
+                    triggerHaptic(30);
+                    setSelectedCardId(null);
+                    onAction({ type: 'draw_card' });
+                  }}
+                  className="brutal-btn bg-white text-ink rounded-full py-2.5 px-3 min-h-[48px] text-sm cursor-pointer"
+                >
+                  😬 TERIMA +4
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Pass After Draw Button */}
           {view.canPassAfterDraw && (
@@ -717,8 +765,13 @@ export function KartuWarnaTable({
         {/* BOTTOM SCROLLABLE CARD FAN */}
         <section aria-label="Kartu di tangan kamu" className="mt-auto pt-1">
           <div className="flex items-center justify-between px-1 mb-1.5">
-            <span className="text-xs font-black uppercase text-ink">
-              Kartu Kamu ({view.myHand.length})
+            <span
+              className={`text-xs font-black uppercase ${
+                view.myHand.length >= view.maxHandSize ? 'text-coral-dark' : 'text-ink'
+              }`}
+            >
+              Kartu Kamu ({view.myHand.length}/{view.maxHandSize})
+              {view.myHand.length >= view.maxHandSize ? ' · PENUH!' : ''}
             </span>
             <span className="text-[11px] font-bold text-muted">
               Ketuk kartu untuk pilih, ketuk lagi untuk lempar
