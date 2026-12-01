@@ -36,6 +36,7 @@ export function LandingPage() {
       }
       try {
         sessionStorage.setItem(`${HOST_TOKEN_PREFIX}${res.code}`, res.hostToken);
+        localStorage.setItem(`${HOST_TOKEN_PREFIX}${res.code}`, res.hostToken);
       } catch {
         // Ignore storage errors
       }

@@ -25,10 +25,55 @@ import { BlobAvatar } from '../components/BlobAvatar';
 import { ResultsPodium } from '../components/ResultsPodium';
 
 const HOST_TOKEN_PREFIX = 'ramean:hostToken:';
+const HOST_STATE_PREFIX = 'ramean:hostState:';
 
 interface HostLocationState {
   initialRoom?: RoomSnapshot;
   hostToken?: string;
+  preselectGameId?: string;
+}
+
+interface PersistedHostState {
+  selectedGameId: string | null;
+  results: GameResult[];
+}
+
+function loadHostToken(code: string): string | null {
+  try {
+    return (
+      sessionStorage.getItem(`${HOST_TOKEN_PREFIX}${code}`) ??
+      localStorage.getItem(`${HOST_TOKEN_PREFIX}${code}`)
+    );
+  } catch {
+    return null;
+  }
+}
+
+function loadPersistedHostState(code: string): PersistedHostState | null {
+  try {
+    const raw = sessionStorage.getItem(`${HOST_STATE_PREFIX}${code}`);
+    return raw ? (JSON.parse(raw) as PersistedHostState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedHostState(code: string, data: PersistedHostState): void {
+  try {
+    sessionStorage.setItem(`${HOST_STATE_PREFIX}${code}`, JSON.stringify(data));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearHostStorage(code: string): void {
+  try {
+    sessionStorage.removeItem(`${HOST_TOKEN_PREFIX}${code}`);
+    localStorage.removeItem(`${HOST_TOKEN_PREFIX}${code}`);
+    sessionStorage.removeItem(`${HOST_STATE_PREFIX}${code}`);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function HostPage() {
@@ -39,34 +84,52 @@ export function HostPage() {
   const locState = (location.state as HostLocationState | null) ?? null;
 
   const games = useMemo(() => getRegisteredGames(), []);
+  const persisted = useMemo(() => loadPersistedHostState(code), [code]);
 
   const [room, setRoom] = useState<RoomSnapshot | null>(locState?.initialRoom ?? null);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(
-    locState?.initialRoom?.currentGameId ?? games[0]?.meta.id ?? null,
+    locState?.preselectGameId ??
+      locState?.initialRoom?.currentGameId ??
+      persisted?.selectedGameId ??
+      games[0]?.meta.id ??
+      null,
   );
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [hostDisconnected, setHostDisconnected] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [lanIp, setLanIp] = useState<string | null>(null);
   const [buzzToast, setBuzzToast] = useState<string | null>(null);
-  const [results, setResults] = useState<GameResult[]>([]);
+  const [results, setResults] = useState<GameResult[]>(persisted?.results ?? []);
 
-  const hostTokenRef = useRef<string | null>(
-    locState?.hostToken ??
-      (() => {
-        try {
-          return sessionStorage.getItem(`${HOST_TOKEN_PREFIX}${code}`);
-        } catch {
-          return null;
-        }
-      })(),
-  );
+  const hostTokenRef = useRef<string | null>(locState?.hostToken ?? loadHostToken(code));
 
   const gameContainerRef = useRef<HTMLDivElement | null>(null);
   const activeGameRef = useRef<GameModule<HTMLElement> | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const buzzTimerRef = useRef<number | null>(null);
-  const prevPlayerCountRef = useRef<number>(locState?.initialRoom?.players.length ?? 0);
+  const prevPlayersRef = useRef<Map<string, { name: string; connected: boolean }>>(
+    new Map(
+      (locState?.initialRoom?.players ?? []).map((p) => [
+        p.id,
+        { name: p.name, connected: p.connected },
+      ]),
+    ),
+  );
+
+  const showHostToast = useCallback((message: string, durationMs = 2800) => {
+    setBuzzToast(message);
+    if (buzzTimerRef.current !== null) {
+      window.clearTimeout(buzzTimerRef.current);
+    }
+    buzzTimerRef.current = window.setTimeout(() => setBuzzToast(null), durationMs);
+  }, []);
+
+  // Persist lightweight host snapshot so page refresh restores selected game and podium results
+  useEffect(() => {
+    if (!code) return;
+    savePersistedHostState(code, { selectedGameId, results });
+  }, [code, selectedGameId, results]);
 
   // Configure host audio role and keep looping BGM synced with room state / active game
   useEffect(() => {
@@ -158,9 +221,13 @@ export function HostPage() {
           return;
         }
         setStatusError(null);
+        setHostDisconnected(false);
         setRoom(res.room);
         if (res.room.currentGameId) {
           setSelectedGameId(res.room.currentGameId);
+        }
+        if (res.room.state === 'playing' && !activeGameRef.current) {
+          showHostToast('🔄 Host tersambung kembali — ronde dilanjutkan otomatis!', 3500);
         }
       });
     };
@@ -170,15 +237,44 @@ export function HostPage() {
     }
 
     const onConnect = () => {
+      setHostDisconnected(false);
       reclaimIfNeeded();
+    };
+
+    const onDisconnect = () => {
+      setHostDisconnected(true);
     };
 
     const onLobbyUpdate = ({ room: nextRoom }: { room: RoomSnapshot }) => {
       if (nextRoom.code !== code) return;
-      if (nextRoom.players.length > prevPlayerCountRef.current) {
-        playCue('join');
+
+      const prevMap = prevPlayersRef.current;
+      const nextMap = new Map(
+        nextRoom.players.map((p) => [p.id, { name: p.name, connected: p.connected }]),
+      );
+
+      // Detect joins, mid-game disconnects, reconnects, and leaves
+      for (const p of nextRoom.players) {
+        const old = prevMap.get(p.id);
+        if (!old) {
+          playCue('join');
+        } else if (old.connected && !p.connected && nextRoom.state === 'playing') {
+          showHostToast(`📡 ${p.name} terputus (slot dicadangkan 60d)`, 3000);
+        } else if (!old.connected && p.connected && nextRoom.state === 'playing') {
+          playCue('join');
+          showHostToast(`✅ ${p.name} nyambung lagi!`, 2500);
+        }
       }
-      prevPlayerCountRef.current = nextRoom.players.length;
+
+      if (nextRoom.state === 'playing') {
+        for (const [id, old] of prevMap.entries()) {
+          if (!nextMap.has(id)) {
+            showHostToast(`👋 ${old.name} keluar dari room`, 3000);
+          }
+        }
+      }
+
+      prevPlayersRef.current = nextMap;
       setRoom(nextRoom);
     };
 
@@ -200,11 +296,7 @@ export function HostPage() {
         setRoom((current) => {
           const sender = current?.players.find((p) => p.id === playerId);
           if (sender) {
-            setBuzzToast(`🔔 ${sender.name} mencet bel: "Yuk cepetan mulai!"`);
-            if (buzzTimerRef.current !== null) {
-              window.clearTimeout(buzzTimerRef.current);
-            }
-            buzzTimerRef.current = window.setTimeout(() => setBuzzToast(null), 2600);
+            showHostToast(`🔔 ${sender.name} mencet bel: "Yuk cepetan mulai!"`, 2600);
           }
           return current;
         });
@@ -213,25 +305,35 @@ export function HostPage() {
 
     const onRoomClosed = ({ message }: { message: string }) => {
       stopActiveGameLoop();
+      clearHostStorage(code);
       setStatusError(message);
       setRoom(null);
     };
 
+    const onOnline = () => {
+      if (!socket.connected) socket.connect();
+      else reclaimIfNeeded();
+    };
+
     socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.on('lobby:update', onLobbyUpdate);
     socket.on('player:input', onPlayerInput);
     socket.on('room:closed', onRoomClosed);
+    window.addEventListener('online', onOnline);
 
     return () => {
       socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.off('lobby:update', onLobbyUpdate);
       socket.off('player:input', onPlayerInput);
       socket.off('room:closed', onRoomClosed);
+      window.removeEventListener('online', onOnline);
       if (buzzTimerRef.current !== null) {
         window.clearTimeout(buzzTimerRef.current);
       }
     };
-  }, [code, locState?.initialRoom, stopActiveGameLoop]);
+  }, [code, locState?.initialRoom, stopActiveGameLoop, showHostToast]);
 
   // Ensure initial game selection is synced to server & players
   useEffect(() => {
@@ -362,11 +464,7 @@ export function HostPage() {
     unlockAudio();
     stopActiveGameLoop();
     getSocket().emit('host:close', { code: room.code });
-    try {
-      sessionStorage.removeItem(`${HOST_TOKEN_PREFIX}${room.code}`);
-    } catch {
-      // Ignore
-    }
+    clearHostStorage(room.code);
     navigate('/');
   };
 
@@ -395,7 +493,7 @@ export function HostPage() {
       <div className="min-h-screen bg-cream flex items-center justify-center p-6">
         <div className="brutal-card max-w-md w-full p-8 text-center space-y-5">
           <div className="text-5xl">🛋️</div>
-          <h1 className="font-display text-3xl text-ink">Room Tidak Aktif</h1>
+          <h1 className="font-display text-3xl text-ink">Room Sudah Ditutup</h1>
           <p className="font-bold text-muted">{statusError}</p>
           <Link
             to="/"
@@ -464,6 +562,44 @@ export function HostPage() {
           </div>
         </div>
       </header>
+
+      {/* Closed or invalid host room state */}
+      {hostDisconnected && (
+        <div
+          role="status"
+          className="max-w-[1520px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2"
+        >
+          <div className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl px-4 py-2.5 shadow-brutal-sm text-center font-extrabold text-[#93000A]">
+            📡 Terputus, nyambung lagi... (Room aman hingga 10 menit)
+          </div>
+        </div>
+      )}
+
+      {room.state === 'playing' && buzzToast && (
+        <div className="max-w-[1520px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2">
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl px-4 py-2 shadow-brutal-sm text-center font-extrabold text-ink">
+            {buzzToast}
+          </div>
+        </div>
+      )}
+
+      {room.state === 'playing' && connectedPlayers.length < 2 && (
+        <div className="max-w-[1520px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2">
+          <div className="bg-cream-high border-[3px] border-ink rounded-2xl px-4 py-2 shadow-brutal-xs flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-ink">
+            <span>
+              ⚠️ Pemain aktif tersisa {connectedPlayers.length} orang. Pemain yang terputus
+              masih bisa masuk lagi dalam 60 detik.
+            </span>
+            <button
+              type="button"
+              onClick={handleReturnLobby}
+              className="brutal-pill bg-white px-3 py-1 text-xs cursor-pointer"
+            >
+              Kembali ke Lobby
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* STATE 1: LOBBY */}
       {room.state === 'lobby' && (

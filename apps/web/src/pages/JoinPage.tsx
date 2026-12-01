@@ -96,6 +96,8 @@ export function JoinPage() {
   const [session, setSession] = useState<SavedSession | null>(null);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [disconnected, setDisconnected] = useState(false);
+  const [hostGraceSec, setHostGraceSec] = useState<number>(60);
+  const [renameNotice, setRenameNotice] = useState<string | null>(null);
   const [closedMessage, setClosedMessage] = useState<string | null>(null);
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [buzzMessage, setBuzzMessage] = useState<string>(
@@ -172,6 +174,43 @@ export function JoinPage() {
     },
     [],
   );
+
+  // Phone sleep/wake and network recovery -> immediately reconnect and restore player
+  useEffect(() => {
+    const handleWakeOrOnline = () => {
+      if (document.visibilityState === 'hidden') return;
+      const saved = sessionRef.current;
+      if (!saved) return;
+      const socket = getSocket();
+      if (!socket.connected) {
+        setDisconnected(true);
+        socket.connect();
+      } else {
+        attemptRejoin(saved, false);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleWakeOrOnline);
+    window.addEventListener('online', handleWakeOrOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', handleWakeOrOnline);
+      window.removeEventListener('online', handleWakeOrOnline);
+    };
+  }, [attemptRejoin]);
+
+  // 60-second grace pause countdown when host disconnects mid-game
+  const hostPausedMidGame = Boolean(room && room.state === 'playing' && !room.hostConnected);
+  useEffect(() => {
+    if (!hostPausedMidGame) {
+      setHostGraceSec(60);
+      return;
+    }
+    setHostGraceSec(60);
+    const id = window.setInterval(() => {
+      setHostGraceSec((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [hostPausedMidGame]);
 
   // Auto-rejoin on mount if a saved session exists for this code (or last active room)
   useEffect(() => {
@@ -349,11 +388,20 @@ export function JoinPage() {
       }
 
       const me = res.room.players.find((p) => p.id === res.playerId);
+      const assignedName = me?.name ?? name.trim();
+      if (assignedName.toLowerCase() !== name.trim().toLowerCase()) {
+        setRenameNotice(
+          `Nama "${name.trim()}" sudah dipakai — namamu otomatis jadi "${assignedName}"!`,
+        );
+      } else {
+        setRenameNotice(null);
+      }
+
       const nextSession: SavedSession = {
         code: res.room.code,
         playerId: res.playerId,
         sessionToken: res.sessionToken,
-        name: me?.name ?? name.trim(),
+        name: assignedName,
         avatar: me?.avatar ?? avatar,
       };
       saveSession(nextSession);
@@ -411,7 +459,7 @@ export function JoinPage() {
       <div className="min-h-[100dvh] bg-cream flex items-center justify-center p-5 pt-safe pb-safe">
         <div className="brutal-card max-w-sm w-full p-7 text-center space-y-4">
           <div className="text-5xl">🛋️</div>
-          <h1 className="font-display text-3xl text-ink">Room Berakhir</h1>
+          <h1 className="font-display text-3xl text-ink">Room Sudah Ditutup</h1>
           <p className="font-bold text-muted">{closedMessage}</p>
           <button
             type="button"
@@ -606,13 +654,42 @@ export function JoinPage() {
       <>
         {controller}
         {disconnected && (
-          <div className="fixed inset-0 z-50 bg-ink/75 flex items-center justify-center p-5">
-            <div className="brutal-card p-6 text-center max-w-xs w-full space-y-3">
+          <div
+            role="status"
+            className="fixed inset-0 z-50 bg-ink/75 flex items-center justify-center p-5"
+          >
+            <div className="brutal-card p-6 text-center max-w-xs w-full space-y-3 animate-brutal-pop">
               <div className="text-4xl">📡</div>
-              <div className="font-display text-2xl text-ink">Koneksi Putus...</div>
+              <div className="font-display text-2xl text-ink">Terputus, nyambung lagi...</div>
               <p className="text-sm font-bold text-muted">
-                Lagi nyambung ulang otomatis. Slot kamu aman 60 detik!
+                Jangan tutup tab dulu ya. Slot kamu dicadangkan 60 detik!
               </p>
+            </div>
+          </div>
+        )}
+        {!disconnected && hostPausedMidGame && (
+          <div
+            role="status"
+            className="fixed inset-0 z-50 bg-ink/80 flex items-center justify-center p-5"
+          >
+            <div className="brutal-card p-6 text-center max-w-sm w-full space-y-4 animate-brutal-pop">
+              <div className="text-5xl">⏸️</div>
+              <h2 className="font-display text-3xl text-ink">Host Terputus</h2>
+              <p className="text-sm font-bold text-muted">
+                Permainan dijeda sementara sambil nunggu layar TV / laptop nyambung lagi...
+              </p>
+              <div className="brutal-pill bg-yellow text-ink px-4 py-1.5 font-display text-xl justify-center">
+                {hostGraceSec > 0
+                  ? `Menunggu host: ${hostGraceSec}d`
+                  : 'Host belum kembali'}
+              </div>
+              <button
+                type="button"
+                onClick={handleLeaveRoom}
+                className="brutal-btn bg-white text-ink rounded-full px-5 py-3 min-h-[48px] text-base w-full cursor-pointer"
+              >
+                Keluar dari Room
+              </button>
             </div>
           </div>
         )}
@@ -700,8 +777,25 @@ export function JoinPage() {
 
       <main className="animate-stage-enter max-w-md mx-auto w-full px-4 py-4 flex flex-col gap-4 flex-1">
         {disconnected && (
-          <div className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl p-3 text-center text-sm font-extrabold text-[#93000A] shadow-brutal-xs">
-            📡 Koneksi terputus — mencoba menyambung ulang...
+          <div
+            role="status"
+            className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl p-3 text-center text-sm font-extrabold text-[#93000A] shadow-brutal-xs"
+          >
+            📡 Terputus, nyambung lagi...
+          </div>
+        )}
+
+        {renameNotice && (
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl px-3.5 py-2.5 text-xs font-extrabold text-ink shadow-brutal-xs flex items-center justify-between gap-2">
+            <span>ℹ️ {renameNotice}</span>
+            <button
+              type="button"
+              onClick={() => setRenameNotice(null)}
+              aria-label="Tutup pemberitahuan"
+              className="min-w-[48px] min-h-[48px] rounded-full bg-white border-[2px] border-ink font-black text-sm shrink-0"
+            >
+              ✕
+            </button>
           </div>
         )}
 
