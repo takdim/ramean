@@ -141,9 +141,9 @@ export interface GameHostHooks {
   isReduceMotion: () => boolean;
 }
 
-export interface GameModule {
+export interface GameModule<TContainer = unknown> {
   meta: GameMeta;
-  mount?: (container: HTMLElement, hooks: GameHostHooks) => void;
+  mount?: (container: TContainer, hooks: GameHostHooks) => void;
   start: (players: PlayerPublic[]) => void;
   onInput: (playerId: string, data: PlayerInputData) => void;
   update: (dt: number) => void;
