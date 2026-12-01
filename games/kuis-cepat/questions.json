@@ -1,0 +1,142 @@
+[
+  {
+    "id": "q01",
+    "category": "Geografi",
+    "question": "Apa ibu kota Provinsi Jawa Tengah?",
+    "options": ["Surabaya", "Semarang", "Yogyakarta", "Solo"],
+    "correctIndex": 1
+  },
+  {
+    "id": "q02",
+    "category": "Kuliner",
+    "question": "Rendang adalah masakan khas dari daerah mana?",
+    "options": ["Sumatera Barat", "Aceh", "Palembang", "Bengkulu"],
+    "correctIndex": 0
+  },
+  {
+    "id": "q03",
+    "category": "Sains",
+    "question": "Planet mana yang paling dekat dengan Matahari?",
+    "options": ["Venus", "Mars", "Merkurius", "Bumi"],
+    "correctIndex": 2
+  },
+  {
+    "id": "q04",
+    "category": "Budaya",
+    "question": "Tari Kecak berasal dari provinsi mana?",
+    "options": ["Jawa Timur", "Nusa Tenggara Barat", "Sulawesi Selatan", "Bali"],
+    "correctIndex": 3
+  },
+  {
+    "id": "q05",
+    "category": "Geografi",
+    "question": "Danau vulkanik terbesar di Indonesia adalah...",
+    "options": ["Danau Singkarak", "Danau Toba", "Danau Poso", "Danau Maninjau"],
+    "correctIndex": 1
+  },
+  {
+    "id": "q06",
+    "category": "Sejarah",
+    "question": "Proklamasi Kemerdekaan Indonesia dibacakan pada tanggal...",
+    "options": ["17 Agustus 1945", "10 November 1945", "1 Juni 1945", "28 Oktober 1928"],
+    "correctIndex": 0
+  },
+  {
+    "id": "q07",
+    "category": "Sains",
+    "question": "Simbol kimia untuk unsur Emas adalah...",
+    "options": ["Ag", "Fe", "Au", "Cu"],
+    "correctIndex": 2
+  },
+  {
+    "id": "q08",
+    "category": "Satwa",
+    "question": "Hewan purba Komodo hanya hidup liar di provinsi mana?",
+    "options": ["Maluku", "Papua Barat", "Nusa Tenggara Barat", "Nusa Tenggara Timur"],
+    "correctIndex": 3
+  },
+  {
+    "id": "q09",
+    "category": "Kuliner",
+    "question": "Pempek dan cuko adalah jajanan legendaris dari kota...",
+    "options": ["Lampung", "Palembang", "Medan", "Pontianak"],
+    "correctIndex": 1
+  },
+  {
+    "id": "q10",
+    "category": "Umum",
+    "question": "Berapa jumlah warna utama dalam pelangi?",
+    "options": ["5 warna", "6 warna", "7 warna", "8 warna"],
+    "correctIndex": 2
+  },
+  {
+    "id": "q11",
+    "category": "Olahraga",
+    "question": "Dalam pertandingan sepak bola, berapa pemain inti satu tim di lapangan?",
+    "options": ["11 pemain", "9 pemain", "10 pemain", "12 pemain"],
+    "correctIndex": 0
+  },
+  {
+    "id": "q12",
+    "category": "Geografi",
+    "question": "Gunung tertinggi di Indonesia adalah...",
+    "options": ["Gunung Semeru", "Gunung Rinjani", "Gunung Kerinci", "Puncak Jaya"],
+    "correctIndex": 3
+  },
+  {
+    "id": "q13",
+    "category": "Budaya",
+    "question": "Alat musik tradisional Angklung terbuat dari bahan apa?",
+    "options": ["Kayu jati", "Bambu", "Kuningan", "Rotan"],
+    "correctIndex": 1
+  },
+  {
+    "id": "q14",
+    "category": "Sains",
+    "question": "Gas apa yang paling banyak menyusun atmosfer Bumi?",
+    "options": ["Oksigen", "Karbon dioksida", "Nitrogen", "Hidrogen"],
+    "correctIndex": 2
+  },
+  {
+    "id": "q15",
+    "category": "Umum",
+    "question": "Kota di Indonesia yang dijuluki 'Kota Hujan' adalah...",
+    "options": ["Bogor", "Bandung", "Malang", "Bukittinggi"],
+    "correctIndex": 0
+  },
+  {
+    "id": "q16",
+    "category": "Sains",
+    "question": "Organ tubuh manusia yang bertugas memompa darah ke seluruh tubuh adalah...",
+    "options": ["Paru-paru", "Hati", "Ginjal", "Jantung"],
+    "correctIndex": 3
+  },
+  {
+    "id": "q17",
+    "category": "Geografi",
+    "question": "Pulau terbesar di wilayah Indonesia berdasarkan luas daratan adalah...",
+    "options": ["Sumatera", "Papua", "Kalimantan", "Sulawesi"],
+    "correctIndex": 1
+  },
+  {
+    "id": "q18",
+    "category": "Kuliner",
+    "question": "Gudeg manis khas Yogyakarta dibuat dari bahan utama apa?",
+    "options": ["Singkong", "Labu siam", "Nangka muda", "Rebung"],
+    "correctIndex": 2
+  },
+  {
+    "id": "q19",
+    "category": "Umum",
+    "question": "Mata uang resmi negara Jepang adalah...",
+    "options": ["Yen", "Won", "Baht", "Yuan"],
+    "correctIndex": 0
+  },
+  {
+    "id": "q20",
+    "category": "Budaya",
+    "question": "Candi Buddha terbesar di dunia yang berada di Magelang adalah...",
+    "options": ["Candi Prambanan", "Candi Mendut", "Candi Sewu", "Candi Borobudur"],
+    "correctIndex": 3
+  }
+]
