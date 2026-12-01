@@ -1,56 +1,22 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { getRegisteredGames } from '@games/registry';
 import { TopBar } from '../components/TopBar';
+import { SiteFooter } from '../components/SiteFooter';
 import { BlobAvatar } from '../components/BlobAvatar';
-import { getSocket } from '../lib/socket';
-import { playSfx, unlockAudio } from '../lib/audio';
-
-const HOST_TOKEN_PREFIX = 'ramean:hostToken:';
+import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
+import { playCue, unlockAudio } from '../lib/audio';
 
 export function LandingPage() {
-  const navigate = useNavigate();
+  useDocumentTitle('Ramean — Main Bareng, HP Jadi Controller!');
   const games = useMemo(() => getRegisteredGames(), []);
-  const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleCreateRoom = () => {
-    if (creating) return;
-    unlockAudio();
-    playSfx('pop');
-    setCreating(true);
-    setError(null);
-
-    const socket = getSocket();
-    const timeoutId = window.setTimeout(() => {
-      setCreating(false);
-      setError('Server belum merespons. Pastikan server Ramean sudah jalan ya!');
-    }, 6000);
-
-    socket.emit('host:create', (res) => {
-      window.clearTimeout(timeoutId);
-      setCreating(false);
-      if (!res.ok) {
-        setError(res.message);
-        return;
-      }
-      try {
-        sessionStorage.setItem(`${HOST_TOKEN_PREFIX}${res.code}`, res.hostToken);
-        localStorage.setItem(`${HOST_TOKEN_PREFIX}${res.code}`, res.hostToken);
-      } catch {
-        // Ignore storage errors
-      }
-      navigate(`/host/${res.code}`, {
-        state: { initialRoom: res.room, hostToken: res.hostToken },
-      });
-    });
-  };
+  const { createRoom, creating, error } = useCreateRoom();
 
   return (
     <div className="min-h-screen bg-cream flex flex-col">
-      <TopBar onCreateRoom={handleCreateRoom} creating={creating} />
+      <TopBar onCreateRoom={() => createRoom()} creating={creating} />
 
-      <main className="flex-1 w-full">
+      <main id="main-content" className="flex-1 w-full">
         {/* Hero */}
         <section className="max-w-6xl mx-auto px-4 pt-8 pb-12 md:pt-14 md:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -88,9 +54,9 @@ export function LandingPage() {
                 <div className="flex flex-col items-start w-full sm:w-auto">
                   <button
                     type="button"
-                    onClick={handleCreateRoom}
+                    onClick={() => createRoom()}
                     disabled={creating}
-                    className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-white rounded-2xl px-7 py-4 text-xl sm:text-2xl cursor-pointer"
+                    className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl cursor-pointer"
                   >
                     <span>🎮 {creating ? 'Bikin Room...' : 'Bikin Room'}</span>
                   </button>
@@ -104,9 +70,9 @@ export function LandingPage() {
                     to="/join"
                     onClick={() => {
                       unlockAudio();
-                      playSfx('pop');
+                      playCue('ui_click');
                     }}
-                    className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 text-xl sm:text-2xl"
+                    className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
                   >
                     <span>📱 Gabung Room</span>
                   </Link>
@@ -231,6 +197,12 @@ export function LandingPage() {
                   Bikin room sekarang dan langsung pilih game dari lobby.
                 </p>
               </div>
+              <Link
+                to="/games"
+                className="brutal-btn bg-white hover:bg-cream-dim text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
+              >
+                Lihat semua game →
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -263,8 +235,8 @@ export function LandingPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={handleCreateRoom}
-                      className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 text-base cursor-pointer"
+                      onClick={() => createRoom(game.meta.id)}
+                      className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 min-h-[48px] text-base cursor-pointer"
                     >
                       Main Sekarang
                     </button>
@@ -351,9 +323,9 @@ export function LandingPage() {
 
             <button
               type="button"
-              onClick={handleCreateRoom}
+              onClick={() => createRoom()}
               disabled={creating}
-              className="brutal-btn bg-white hover:bg-cream text-ink rounded-2xl px-8 py-5 text-2xl w-full lg:w-auto cursor-pointer"
+              className="brutal-btn bg-white hover:bg-cream text-ink rounded-2xl px-8 py-5 min-h-[60px] text-2xl w-full lg:w-auto cursor-pointer"
             >
               🚀 Bikin Room Sekarang
             </button>
@@ -361,17 +333,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="bg-cream-dim border-t-[3px] border-ink py-6 px-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-sm font-extrabold text-muted">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-xl text-ink">
-              Rame<span className="text-coral">an</span>
-            </span>
-            <span>· Party game browser tanpa install, tanpa akun.</span>
-          </div>
-          <span>2–8 Pemain · Main bareng lebih seru!</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

@@ -1,15 +1,22 @@
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useSettings } from '../lib/settings';
-import { playSfx, unlockAudio } from '../lib/audio';
+import { playCue, unlockAudio } from '../lib/audio';
 
 interface TopBarProps {
   onCreateRoom?: () => void;
   creating?: boolean;
   compact?: boolean;
+  showLowQuality?: boolean;
 }
 
-export function SettingsToggles({ compact = false }: { compact?: boolean }) {
-  const [settings, { toggleSound, toggleReduceMotion }] = useSettings();
+export function SettingsToggles({
+  compact = false,
+  showLowQuality = false,
+}: {
+  compact?: boolean;
+  showLowQuality?: boolean;
+}) {
+  const [settings, { toggleSound, toggleReduceMotion, toggleLowQuality }] = useSettings();
 
   return (
     <div className="flex items-center gap-2">
@@ -19,12 +26,13 @@ export function SettingsToggles({ compact = false }: { compact?: boolean }) {
           unlockAudio();
           toggleSound();
           if (!settings.soundEnabled) {
-            playSfx('pop');
+            playCue('ui_click');
           }
         }}
         aria-pressed={settings.soundEnabled}
+        aria-label={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
         title={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
           settings.soundEnabled ? 'bg-yellow text-ink' : 'bg-cream-high text-muted'
         }`}
       >
@@ -36,40 +44,111 @@ export function SettingsToggles({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={() => {
           unlockAudio();
-          playSfx('pop');
+          playCue('ui_click');
           toggleReduceMotion();
         }}
         aria-pressed={settings.reduceMotion}
+        aria-label={
+          settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'
+        }
         title={settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'}
-        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
           settings.reduceMotion ? 'bg-sky text-ink' : 'bg-white text-ink'
         }`}
       >
         <span aria-hidden="true">{settings.reduceMotion ? '🧘' : '✨'}</span>
         {!compact && (
-          <span className="hidden md:inline">
-            {settings.reduceMotion ? 'Animasi Kalem' : 'Animasi Penuh'}
+          <span className="hidden lg:inline">
+            {settings.reduceMotion ? 'Animasi Kalem' : 'Kurangi Animasi'}
           </span>
         )}
       </button>
+
+      {showLowQuality && (
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            playCue('ui_click');
+            toggleLowQuality();
+          }}
+          aria-pressed={settings.lowQuality}
+          aria-label={
+            settings.lowQuality
+              ? 'Matikan mode ringan'
+              : 'Aktifkan mode ringan untuk TV lambat'
+          }
+          title="Mode ringan: hemat grafis untuk TV atau laptop pelan"
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+            settings.lowQuality ? 'bg-mint text-ink' : 'bg-white text-ink'
+          }`}
+        >
+          <span aria-hidden="true">⚡</span>
+          {!compact && (
+            <span className="hidden xl:inline">
+              {settings.lowQuality ? 'Mode Ringan ON' : 'Mode Ringan'}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 }
 
-export function TopBar({ onCreateRoom, creating = false, compact = false }: TopBarProps) {
+const NAV_ITEMS = [
+  { to: '/', label: 'Beranda', end: true },
+  { to: '/games', label: 'Games', end: false },
+  { to: '/cara-main', label: 'Cara Main', end: false },
+  { to: '/faq', label: 'FAQ', end: false },
+];
+
+export function TopBar({
+  onCreateRoom,
+  creating = false,
+  compact = false,
+}: TopBarProps) {
   return (
     <header className="sticky top-0 z-40 px-4 pt-3 pb-2 bg-cream/90 backdrop-blur-sm">
-      <div className="max-w-6xl mx-auto bg-white border-[3px] border-ink shadow-brutal rounded-full px-4 py-2 flex items-center justify-between gap-3">
-        <Link to="/" className="flex items-center gap-2.5 group">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 brutal-pill bg-yellow text-ink px-4 py-2 text-sm"
+      >
+        Lompat ke konten utama
+      </a>
+
+      <div className="max-w-6xl mx-auto bg-white border-[3px] border-ink shadow-brutal rounded-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
+        <Link to="/" className="flex items-center gap-2 shrink-0">
           <div className="w-10 h-10 bg-yellow border-[2.5px] border-ink rounded-full flex items-center justify-center shadow-brutal-xs text-xl">
             🎮
           </div>
           <span className="font-display text-2xl sm:text-3xl tracking-tight text-ink">
-            Rame<span className="text-coral">an</span>
+            Rame<span className="text-coral-dark">an</span>
           </span>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <nav
+          aria-label="Navigasi utama"
+          className="hidden md:flex items-center gap-1.5"
+        >
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `px-3.5 py-2 rounded-full text-sm font-extrabold transition-colors ${
+                  isActive
+                    ? 'bg-ink text-white'
+                    : 'text-muted hover:text-ink hover:bg-cream-dim'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
           <SettingsToggles compact={compact} />
 
           {onCreateRoom && (
@@ -77,7 +156,7 @@ export function TopBar({ onCreateRoom, creating = false, compact = false }: TopB
               type="button"
               onClick={onCreateRoom}
               disabled={creating}
-              className="brutal-btn bg-coral hover:bg-coral-dark text-white rounded-full px-4 sm:px-5 py-2 min-h-[44px] text-sm sm:text-base cursor-pointer"
+              className="brutal-btn bg-coral hover:bg-coral-dark text-ink rounded-full px-4 sm:px-5 py-2 min-h-[48px] text-sm sm:text-base cursor-pointer"
             >
               <span>{creating ? 'Bikin...' : 'Bikin Room'}</span>
               <span aria-hidden="true">→</span>
@@ -85,6 +164,27 @@ export function TopBar({ onCreateRoom, creating = false, compact = false }: TopB
           )}
         </div>
       </div>
+
+      {/* Compact mobile nav bar */}
+      <nav
+        aria-label="Navigasi mobile"
+        className="md:hidden max-w-6xl mx-auto mt-2 flex items-center justify-center gap-1.5 flex-wrap"
+      >
+        {NAV_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              `px-3 py-1.5 rounded-full border-[2px] border-ink text-xs font-extrabold ${
+                isActive ? 'bg-ink text-white' : 'bg-white text-ink'
+              }`
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }

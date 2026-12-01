@@ -1,0 +1,163 @@
+import { useMemo, useState } from 'react';
+import { getRegisteredGames } from '@games/registry';
+import type { ControllerType } from '@ramean/shared';
+import { TopBar } from '../components/TopBar';
+import { SiteFooter } from '../components/SiteFooter';
+import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
+import { playCue, unlockAudio } from '../lib/audio';
+
+type FilterId = 'all' | 'choice' | 'joystick' | 'arena' | 'quiz';
+
+const FILTERS: Array<{ id: FilterId; label: string }> = [
+  { id: 'all', label: '🎯 Semua Game' },
+  { id: 'quiz', label: '🧠 Adu Otak' },
+  { id: 'arena', label: '💥 Arena' },
+  { id: 'choice', label: '🔘 Tombol A/B/C/D' },
+  { id: 'joystick', label: '🕹️ Joystick HP' },
+];
+
+function controllerLabel(type: ControllerType): string {
+  switch (type) {
+    case 'choice':
+      return 'Tombol A/B/C/D';
+    case 'joystick+button':
+      return 'Joystick + Tombol Dorong';
+    case 'joystick':
+      return 'Joystick Saja';
+    default:
+      return type;
+  }
+}
+
+export function GamesPage() {
+  useDocumentTitle('Katalog Games — Ramean');
+  const games = useMemo(() => getRegisteredGames(), []);
+  const { createRoom, creating, error } = useCreateRoom();
+  const [filter, setFilter] = useState<FilterId>('all');
+
+  const filtered = useMemo(() => {
+    return games.filter((game) => {
+      if (filter === 'all') return true;
+      if (filter === 'choice') return game.meta.controllerType === 'choice';
+      if (filter === 'joystick')
+        return (
+          game.meta.controllerType === 'joystick' ||
+          game.meta.controllerType === 'joystick+button'
+        );
+      if (filter === 'quiz') return game.meta.id === 'kuis-cepat';
+      if (filter === 'arena') return game.meta.id !== 'kuis-cepat';
+      return true;
+    });
+  }, [games, filter]);
+
+  return (
+    <div className="min-h-screen bg-cream flex flex-col">
+      <TopBar onCreateRoom={() => createRoom()} creating={creating} />
+
+      <main id="main-content" className="flex-1 max-w-6xl mx-auto w-full px-4 py-10 space-y-8 animate-stage-enter">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
+              🎮 KATALOG PARTY GAME
+            </span>
+            <h1 className="font-display text-4xl sm:text-6xl text-ink">
+              Pilih Game Buat Tongkrongan!
+            </h1>
+            <p className="font-bold text-muted text-lg mt-2 max-w-2xl">
+              Semua game jalan langsung di browser — cukup satu laptop/TV dan HP masing-masing.
+              Ganti game kapan aja dari lobby tanpa bikin room baru.
+            </p>
+          </div>
+        </div>
+
+        {/* Filter Chips */}
+        <div
+          role="group"
+          aria-label="Filter kategori game"
+          className="flex flex-wrap items-center gap-2.5"
+        >
+          {FILTERS.map((item) => {
+            const active = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  unlockAudio();
+                  playCue('ui_click');
+                  setFilter(item.id);
+                }}
+                className={`min-h-[48px] px-4 py-2 rounded-full border-[3px] border-ink font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+                  active ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-cream-dim'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl px-4 py-3 text-sm font-extrabold text-[#93000A] shadow-brutal-sm"
+          >
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Games Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filtered.map((game) => (
+            <article
+              key={game.meta.id}
+              className="brutal-card p-6 flex flex-col justify-between gap-5"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="brutal-pill px-3 py-1 text-xs text-ink"
+                    style={{ backgroundColor: game.meta.accentColor }}
+                  >
+                    {game.meta.badge}
+                  </span>
+                  <span className="text-xs font-extrabold text-muted">
+                    ⏱ {game.meta.estimatedSeconds < 60
+                      ? `${game.meta.estimatedSeconds} detik`
+                      : `~${Math.round(game.meta.estimatedSeconds / 60)} menit`}
+                  </span>
+                </div>
+
+                <h2 className="font-display text-3xl text-ink">{game.meta.name}</h2>
+                <p className="font-bold text-muted leading-relaxed">
+                  {game.meta.description}
+                </p>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
+                    👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                  </span>
+                  <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
+                    📱 {controllerLabel(game.meta.controllerType)}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => createRoom(game.meta.id)}
+                disabled={creating}
+                className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full cursor-pointer"
+              >
+                🚀 Main {game.meta.name}
+              </button>
+            </article>
+          ))}
+        </div>
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}
