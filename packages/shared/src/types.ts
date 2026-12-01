@@ -1,5 +1,7 @@
 export type RoomState = 'lobby' | 'playing' | 'results';
 
+export type RoomMode = 'shared' | 'mabar';
+
 export type ControllerType =
   | 'choice'
   | 'joystick'
@@ -30,11 +32,14 @@ export interface PlayerPublic {
   color: string;
   connected: boolean;
   lastSeen: number;
+  isBot?: boolean;
 }
 
 export interface RoomSnapshot {
   code: string;
   createdAt: number;
+  mode?: RoomMode;
+  vipPlayerId?: string | null;
   state: RoomState;
   currentGameId: string | null;
   controllerType: ControllerType | null;
@@ -190,4 +195,9 @@ export type ProtocolErrorCode =
   | 'RATE_LIMITED'
   | 'SESSION_EXPIRED'
   | 'NOT_HOST'
+  | 'NOT_VIP'
+  | 'INVALID_ACTION'
+  | 'NOT_YOUR_TURN'
+  | 'GAME_NOT_FOUND'
+  | 'MIN_PLAYERS'
   | 'UNKNOWN';

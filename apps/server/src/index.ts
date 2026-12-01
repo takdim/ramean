@@ -11,6 +11,7 @@ import {
   type ServerToClientEvents,
 } from '@ramean/shared';
 import { RoomManager } from './roomManager';
+import { MabarRunner, type MabarRunnerOptions } from './mabarRunner';
 import { InputThrottleGuard, SlidingWindowRateLimiter } from './rateLimit';
 import { normalizeRoomCode } from './sanitize';
 
@@ -35,7 +36,7 @@ function getClientIp(socket: Socket): string {
   return socket.handshake.address || 'unknown';
 }
 
-export function createRameanServer() {
+export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
   const app = express();
   const corsOrigin = process.env.CORS_ORIGIN || '*';
   app.use(cors({ origin: corsOrigin }));
@@ -53,18 +54,38 @@ export function createRameanServer() {
 
   const createLimiter = new SlidingWindowRateLimiter(12, 60_000);
   const joinLimiter = new SlidingWindowRateLimiter(30, 60_000);
+  const mabarActionLimiter = new SlidingWindowRateLimiter(12, 3_000);
   const continuousThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
   const discreteThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
+
+  let mabarRunner!: MabarRunner;
 
   const roomManager = new RoomManager(undefined, {
     onRoomChanged: (room) => {
       io.to(room.code).emit('lobby:update', { room });
     },
     onRoomClosed: (code, reason, message) => {
+      mabarRunner?.stopMatch(code);
       io.to(code).emit('room:closed', { reason, message });
       io.in(code).socketsLeave(code);
     },
+    onPlayerReplacedByBot: (code, playerId) => {
+      mabarRunner?.onPlayerReplacedByBot(code, playerId);
+    },
   });
+
+  mabarRunner = new MabarRunner(
+    roomManager,
+    {
+      sendViewToSocket: (socketId, payload) => {
+        io.to(socketId).emit('mabar:view', payload);
+      },
+      broadcastResults: (code, gameId, results) => {
+        io.to(code).emit('mabar:results', { code, gameId, results });
+      },
+    },
+    mabarOptions,
+  );
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, rooms: roomManager.getRoomCount() });
@@ -169,6 +190,14 @@ export function createRameanServer() {
         playerId: result.playerId,
         room: result.room,
       });
+
+      if (result.room.mode === 'mabar') {
+        mabarRunner.pushViewForRejoinedPlayer(
+          result.room.code,
+          result.playerId,
+          socket.id,
+        );
+      }
     });
 
     socket.on('player:update', ({ code, avatar }, ack) => {
@@ -246,6 +275,101 @@ export function createRameanServer() {
       }
     });
 
+    // --- Mabar HP (phone-only, server-authoritative) events ---
+    socket.on('mabar:create', ({ name, avatar, gameId }, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!createLimiter.allow(clientIp)) {
+        ack({
+          ok: false,
+          errorCode: 'RATE_LIMITED',
+          message: 'Terlalu banyak bikin room. Tunggu sebentar ya!',
+        });
+        return;
+      }
+
+      const result = roomManager.createMabarRoom(name, avatar, socket.id, gameId);
+      if (!result.ok) {
+        ack(result);
+        return;
+      }
+
+      void socket.join(result.code);
+      ack(result);
+    });
+
+    socket.on('mabar:select_game', ({ code, gameId }, ack) => {
+      const result = roomManager.selectMabarGame(code, socket.id, gameId);
+      if (typeof ack === 'function') {
+        ack(result.ok ? { ok: true } : result);
+      }
+    });
+
+    socket.on('mabar:add_bot', ({ code }, ack) => {
+      const result = roomManager.addBot(code, socket.id);
+      if (typeof ack === 'function') {
+        ack(result.ok ? { ok: true } : result);
+      }
+    });
+
+    socket.on('mabar:remove_bot', ({ code, botId }, ack) => {
+      const result = roomManager.removeBot(code, socket.id, botId);
+      if (typeof ack === 'function') {
+        ack(result.ok ? { ok: true } : result);
+      }
+    });
+
+    socket.on('mabar:start', ({ code, gameId }, ack) => {
+      if (!roomManager.isVipSocket(code, socket.id)) {
+        ack?.({
+          ok: false,
+          errorCode: 'NOT_VIP',
+          message: 'Hanya VIP yang bisa memulai game!',
+        });
+        return;
+      }
+      const res = mabarRunner.startMatch(code, gameId);
+      ack?.(res);
+    });
+
+    socket.on('mabar:action', ({ code, action }, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!mabarActionLimiter.allow(socket.id)) {
+        ack({
+          ok: false,
+          errorCode: 'RATE_LIMITED',
+          message: 'Pelan-pelan ya, terlalu banyak aksi!',
+        });
+        return;
+      }
+
+      const ctx = roomManager.getPlayerContext(socket.id);
+      const normalized = normalizeRoomCode(code);
+      if (!ctx || ctx.code !== normalized) {
+        ack({
+          ok: false,
+          errorCode: 'SESSION_EXPIRED',
+          message: 'Sesi pemain tidak cocok dengan room ini.',
+        });
+        return;
+      }
+
+      const res = mabarRunner.handlePlayerAction(normalized, ctx.playerId, action);
+      ack(res);
+    });
+
+    socket.on('mabar:return_lobby', ({ code }, ack) => {
+      if (!roomManager.isVipSocket(code, socket.id)) {
+        ack?.({
+          ok: false,
+          errorCode: 'NOT_VIP',
+          message: 'Hanya VIP yang bisa kembali ke lobby.',
+        });
+        return;
+      }
+      mabarRunner.returnToLobby(code);
+      ack?.({ ok: true });
+    });
+
     socket.on('ping:check', (sentAt, ack) => {
       if (typeof ack === 'function') {
         ack(sentAt);
@@ -263,6 +387,7 @@ export function createRameanServer() {
     roomManager.sweep();
     createLimiter.cleanup();
     joinLimiter.cleanup();
+    mabarActionLimiter.cleanup();
   }, 5_000);
   sweepInterval.unref();
 
@@ -271,8 +396,10 @@ export function createRameanServer() {
     httpServer,
     io,
     roomManager,
+    mabarRunner,
     close: () => {
       clearInterval(sweepInterval);
+      mabarRunner.closeAll();
       io.close();
       httpServer.close();
     },

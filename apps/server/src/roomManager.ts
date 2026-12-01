@@ -14,6 +14,7 @@ import {
   type PlayerPublic,
   type ProtocolErrorCode,
   type RoomCloseReason,
+  type RoomMode,
   type RoomSnapshot,
   type RoomState,
 } from '@ramean/shared';
@@ -34,10 +35,13 @@ export interface InternalPlayer {
   connected: boolean;
   lastSeen: number;
   disconnectedAt: number | null;
+  isBot: boolean;
 }
 
 export interface InternalRoom {
   code: string;
+  mode: RoomMode;
+  vipPlayerId: string | null;
   hostSocketId: string | null;
   hostToken: string;
   hostConnected: boolean;
@@ -53,6 +57,7 @@ export interface InternalRoom {
 export interface RoomManagerHooks {
   onRoomClosed?: (code: string, reason: RoomCloseReason, message: string) => void;
   onRoomChanged?: (room: RoomSnapshot) => void;
+  onPlayerReplacedByBot?: (code: string, playerId: string) => void;
 }
 
 export type ManagerResult<T> =
@@ -119,6 +124,8 @@ export class RoomManager {
 
     const room: InternalRoom = {
       code,
+      mode: 'shared',
+      vipPlayerId: null,
       hostSocketId,
       hostToken,
       hostConnected: true,
@@ -135,6 +142,188 @@ export class RoomManager {
     this.socketToHostRoom.set(hostSocketId, code);
 
     return { code, hostToken, room: this.toSnapshot(room) };
+  }
+
+  /**
+   * Creates a phone-only Mabar HP room (no host TV needed).
+   * The creator joins immediately as VIP and can configure bots and start games.
+   */
+  createMabarRoom(
+    rawName: string,
+    rawAvatar: unknown,
+    socketId: string,
+    initialGameId: string | null = 'tebak-angka',
+  ): ManagerResult<{
+    code: string;
+    playerId: string;
+    sessionToken: string;
+    room: RoomSnapshot;
+  }> {
+    const sanitized = sanitizePlayerName(rawName);
+    if (!sanitized.ok) {
+      return {
+        ok: false,
+        errorCode: 'INVALID_NAME',
+        message: sanitized.message,
+      };
+    }
+
+    const code = this.generateUniqueCode();
+    const timestamp = this.now();
+    const avatar = normalizeAvatar(rawAvatar);
+    const playerId = crypto.randomUUID();
+    const sessionToken = crypto.randomUUID();
+
+    const creator: InternalPlayer = {
+      id: playerId,
+      name: sanitized.name,
+      avatar,
+      color: getAvatarColor(avatar),
+      socketId,
+      sessionToken,
+      connected: true,
+      lastSeen: timestamp,
+      disconnectedAt: null,
+      isBot: false,
+    };
+
+    const room: InternalRoom = {
+      code,
+      mode: 'mabar',
+      vipPlayerId: playerId,
+      hostSocketId: null,
+      hostToken: crypto.randomUUID(),
+      hostConnected: true,
+      hostDisconnectedAt: null,
+      createdAt: timestamp,
+      lastActivityAt: timestamp,
+      state: 'lobby',
+      currentGameId: initialGameId,
+      controllerType: null,
+      players: new Map([[playerId, creator]]),
+    };
+
+    this.rooms.set(code, room);
+    this.socketToPlayer.set(socketId, { code, playerId });
+
+    return {
+      ok: true,
+      code,
+      playerId,
+      sessionToken,
+      room: this.toSnapshot(room),
+    };
+  }
+
+  isVipSocket(rawCode: string, socketId: string): boolean {
+    const ctx = this.socketToPlayer.get(socketId);
+    const code = normalizeRoomCode(rawCode);
+    if (!ctx || ctx.code !== code) return false;
+    const room = this.rooms.get(code);
+    return Boolean(room && room.mode === 'mabar' && room.vipPlayerId === ctx.playerId);
+  }
+
+  selectMabarGame(
+    rawCode: string,
+    socketId: string,
+    gameId: string,
+  ): ManagerResult<{ room: RoomSnapshot }> {
+    const room = this.getRoom(rawCode);
+    if (!room || room.mode !== 'mabar') {
+      return { ok: false, errorCode: 'ROOM_NOT_FOUND', message: 'Room Mabar tidak ditemukan.' };
+    }
+    if (!this.isVipSocket(room.code, socketId)) {
+      return { ok: false, errorCode: 'NOT_VIP', message: 'Hanya VIP yang bisa ganti game.' };
+    }
+    room.currentGameId = gameId;
+    room.lastActivityAt = this.now();
+    const snapshot = this.toSnapshot(room);
+    this.hooks.onRoomChanged?.(snapshot);
+    return { ok: true, room: snapshot };
+  }
+
+  addBot(rawCode: string, socketId: string): ManagerResult<{ room: RoomSnapshot }> {
+    const room = this.getRoom(rawCode);
+    if (!room || room.mode !== 'mabar') {
+      return { ok: false, errorCode: 'ROOM_NOT_FOUND', message: 'Room Mabar tidak ditemukan.' };
+    }
+    if (!this.isVipSocket(room.code, socketId)) {
+      return { ok: false, errorCode: 'NOT_VIP', message: 'Hanya VIP yang bisa tambah bot.' };
+    }
+    if (room.state !== 'lobby') {
+      return { ok: false, errorCode: 'INVALID_ACTION', message: 'Bot hanya bisa ditambah di lobby.' };
+    }
+    if (room.players.size >= MAX_PLAYERS) {
+      return { ok: false, errorCode: 'ROOM_FULL', message: `Room udah penuh (maks. ${MAX_PLAYERS} pemain)!` };
+    }
+
+    const existingNames = Array.from(room.players.values(), (p) => p.name);
+    const botIndex = Array.from(room.players.values()).filter((p) => p.isBot).length + 1;
+    const name = makeUniqueName(`Bot ${botIndex}`, existingNames);
+    const avatar = AVATARS[(room.players.size + 3) % AVATARS.length]!.id;
+    const timestamp = this.now();
+
+    const botPlayer: InternalPlayer = {
+      id: `bot-${crypto.randomUUID()}`,
+      name,
+      avatar,
+      color: getAvatarColor(avatar),
+      socketId: null,
+      sessionToken: `bot-token-${crypto.randomUUID()}`,
+      connected: true,
+      lastSeen: timestamp,
+      disconnectedAt: null,
+      isBot: true,
+    };
+
+    room.players.set(botPlayer.id, botPlayer);
+    room.lastActivityAt = timestamp;
+    const snapshot = this.toSnapshot(room);
+    this.hooks.onRoomChanged?.(snapshot);
+    return { ok: true, room: snapshot };
+  }
+
+  removeBot(
+    rawCode: string,
+    socketId: string,
+    botId?: string,
+  ): ManagerResult<{ room: RoomSnapshot }> {
+    const room = this.getRoom(rawCode);
+    if (!room || room.mode !== 'mabar') {
+      return { ok: false, errorCode: 'ROOM_NOT_FOUND', message: 'Room Mabar tidak ditemukan.' };
+    }
+    if (!this.isVipSocket(room.code, socketId)) {
+      return { ok: false, errorCode: 'NOT_VIP', message: 'Hanya VIP yang bisa hapus bot.' };
+    }
+    if (room.state !== 'lobby') {
+      return { ok: false, errorCode: 'INVALID_ACTION', message: 'Bot hanya bisa dihapus di lobby.' };
+    }
+
+    const bots = Array.from(room.players.values()).filter((p) => p.isBot);
+    const target = botId ? bots.find((b) => b.id === botId) : bots[bots.length - 1];
+    if (!target) {
+      return { ok: false, errorCode: 'INVALID_ACTION', message: 'Tidak ada bot untuk dihapus.' };
+    }
+
+    room.players.delete(target.id);
+    room.lastActivityAt = this.now();
+    const snapshot = this.toSnapshot(room);
+    this.hooks.onRoomChanged?.(snapshot);
+    return { ok: true, room: snapshot };
+  }
+
+  setMabarRoomState(rawCode: string, state: RoomState, gameId?: string): RoomSnapshot | null {
+    const room = this.getRoom(rawCode);
+    if (!room || room.mode !== 'mabar') return null;
+
+    room.state = state;
+    if (gameId !== undefined) {
+      room.currentGameId = gameId;
+    }
+    room.lastActivityAt = this.now();
+    const snapshot = this.toSnapshot(room);
+    this.hooks.onRoomChanged?.(snapshot);
+    return snapshot;
   }
 
   reclaimHost(
@@ -234,9 +423,13 @@ export class RoomManager {
       connected: true,
       lastSeen: timestamp,
       disconnectedAt: null,
+      isBot: false,
     };
 
     room.players.set(player.id, player);
+    if (room.mode === 'mabar' && !room.vipPlayerId) {
+      room.vipPlayerId = player.id;
+    }
     room.lastActivityAt = timestamp;
     this.socketToPlayer.set(socketId, { code, playerId: player.id });
 
@@ -348,6 +541,7 @@ export class RoomManager {
       this.socketToPlayer.delete(player.socketId);
     }
     room.players.delete(player.id);
+    this.ensureVip(room);
     room.lastActivityAt = this.now();
 
     const snapshot = this.toSnapshot(room);
@@ -468,6 +662,7 @@ export class RoomManager {
 
     for (const room of this.rooms.values()) {
       if (
+        room.mode === 'shared' &&
         !room.hostConnected &&
         room.hostDisconnectedAt !== null &&
         current - room.hostDisconnectedAt > HOST_DISCONNECT_EXPIRY_MS
@@ -500,20 +695,46 @@ export class RoomManager {
     return room;
   }
 
+  private ensureVip(room: InternalRoom): void {
+    if (room.mode !== 'mabar') return;
+    if (room.vipPlayerId && room.players.has(room.vipPlayerId)) {
+      const currentVip = room.players.get(room.vipPlayerId);
+      if (currentVip && !currentVip.isBot) return;
+    }
+    const nextHuman =
+      Array.from(room.players.values()).find((p) => !p.isBot && p.connected) ??
+      Array.from(room.players.values()).find((p) => !p.isBot) ??
+      null;
+    room.vipPlayerId = nextHuman?.id ?? null;
+  }
+
   private pruneExpiredPlayers(room: InternalRoom): boolean {
     const current = this.now();
-    let removedAny = false;
+    let changed = false;
     for (const [playerId, player] of room.players.entries()) {
+      if (player.isBot) continue;
       if (
         !player.connected &&
         player.disconnectedAt !== null &&
         current - player.disconnectedAt > PLAYER_RECONNECT_GRACE_MS
       ) {
-        room.players.delete(playerId);
-        removedAny = true;
+        if (room.mode === 'mabar' && room.state === 'playing') {
+          // Replace long-disconnected human with a bot so turn-based matches continue smoothly
+          player.isBot = true;
+          player.connected = true;
+          player.disconnectedAt = null;
+          player.socketId = null;
+          this.hooks.onPlayerReplacedByBot?.(room.code, playerId);
+        } else {
+          room.players.delete(playerId);
+        }
+        changed = true;
       }
     }
-    return removedAny;
+    if (changed) {
+      this.ensureVip(room);
+    }
+    return changed;
   }
 
   private destroyRoom(code: string, reason: RoomCloseReason): void {
@@ -556,11 +777,14 @@ export class RoomManager {
       color: p.color,
       connected: p.connected,
       lastSeen: p.lastSeen,
+      ...(p.isBot ? { isBot: true } : {}),
     }));
 
     return {
       code: room.code,
       createdAt: room.createdAt,
+      mode: room.mode,
+      vipPlayerId: room.vipPlayerId,
       state: room.state,
       currentGameId: room.currentGameId,
       controllerType: room.controllerType,
