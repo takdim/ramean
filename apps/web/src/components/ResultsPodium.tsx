@@ -1,4 +1,5 @@
 import type { GameResult } from '@ramean/shared';
+import { formatRaceTimeMs } from '@games/balap-liar/simulation';
 import { BlobAvatar } from './BlobAvatar';
 
 interface ResultsPodiumProps {
@@ -115,6 +116,18 @@ export function ResultsPodium({
                       ✓ {player.correctCount}/{player.totalQuestions} benar
                     </div>
                   )}
+                {(player.finishTimeMs !== undefined ||
+                  player.bestLapMs !== undefined ||
+                  player.dnf) && (
+                  <div className="text-xs font-extrabold mt-1.5 space-y-0.5">
+                    <div>
+                      🏁 {player.dnf ? 'DNF' : formatRaceTimeMs(player.finishTimeMs)}
+                    </div>
+                    {player.bestLapMs !== undefined && (
+                      <div>⚡ Best: {formatRaceTimeMs(player.bestLapMs)}</div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -151,6 +164,16 @@ export function ResultsPodium({
                           {player.correctCount}/{player.totalQuestions} benar
                         </div>
                       )}
+                    {(player.finishTimeMs !== undefined ||
+                      player.bestLapMs !== undefined ||
+                      player.dnf) && (
+                      <div className="text-xs font-extrabold text-muted">
+                        🏁 {player.dnf ? 'DNF' : formatRaceTimeMs(player.finishTimeMs)}
+                        {player.bestLapMs !== undefined
+                          ? ` · ⚡ ${formatRaceTimeMs(player.bestLapMs)}`
+                          : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="font-display text-2xl text-ink shrink-0">

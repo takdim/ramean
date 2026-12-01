@@ -24,6 +24,8 @@ function controllerLabel(type: ControllerType): string {
       return 'Joystick + Tombol Dorong';
     case 'joystick':
       return 'Joystick Saja';
+    case 'racing':
+      return 'Setir Tombol / Tilt + Nitro';
     default:
       return type;
   }

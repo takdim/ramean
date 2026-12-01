@@ -858,6 +858,14 @@ export function HostPage() {
                           <p className="text-sm font-bold text-muted mt-1 leading-snug">
                             {game.meta.description}
                           </p>
+                          {isSelected && game.meta.howToPlay && (
+                            <div className="mt-2.5 bg-white border-[2px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold text-ink whitespace-pre-line leading-relaxed">
+                              <span className="uppercase text-[10px] text-coral-dark block mb-0.5">
+                                📖 Cara Main
+                              </span>
+                              {game.meta.howToPlay}
+                            </div>
+                          )}
 
                           <div className="flex flex-wrap items-center gap-2 mt-3">
                             <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">

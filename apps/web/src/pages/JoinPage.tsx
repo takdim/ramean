@@ -36,6 +36,13 @@ import {
   reduceArenaHud,
   type ArenaHudState,
 } from '../controllers/JoystickController';
+import {
+  INITIAL_RACE_HUD,
+  RacingController,
+  reduceRaceHud,
+  type RaceHudState,
+} from '../components/RacingController';
+import { formatRaceTimeMs } from '@games/balap-liar/simulation';
 
 interface SavedSession {
   code: string;
@@ -107,6 +114,7 @@ export function JoinPage() {
 
   const [quizHud, setQuizHud] = useState<QuizHudState>(INITIAL_QUIZ_HUD);
   const [arenaHud, setArenaHud] = useState<ArenaHudState>(INITIAL_ARENA_HUD);
+  const [raceHud, setRaceHud] = useState<RaceHudState>(INITIAL_RACE_HUD);
   const [results, setResults] = useState<GameResult[]>([]);
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -247,6 +255,7 @@ export function JoinPage() {
       setResults([]);
       setQuizHud(INITIAL_QUIZ_HUD);
       setArenaHud(INITIAL_ARENA_HUD);
+      setRaceHud(INITIAL_RACE_HUD);
       triggerHaptic([40, 30, 60]);
       playSfx('go');
     };
@@ -261,6 +270,7 @@ export function JoinPage() {
       setResults([]);
       setQuizHud(INITIAL_QUIZ_HUD);
       setArenaHud(INITIAL_ARENA_HUD);
+      setRaceHud(INITIAL_RACE_HUD);
     };
 
     const onHostFeedback = (payload: HostFeedbackPayload) => {
@@ -279,6 +289,7 @@ export function JoinPage() {
       }
       setQuizHud((prev) => reduceQuizHud(prev, payload));
       setArenaHud((prev) => reduceArenaHud(prev, payload));
+      setRaceHud((prev) => reduceRaceHud(prev, payload));
     };
 
     const onRoomClosed = ({ message }: { message: string }) => {
@@ -625,10 +636,19 @@ export function JoinPage() {
 
   // PLAYING STATE — switch controller by game controllerType
   if (room.state === 'playing') {
+    const usesRacing = room.controllerType === 'racing';
     const usesJoystick =
       room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
 
-    const controller = usesJoystick ? (
+    const controller = usesRacing ? (
+      <RacingController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={raceHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : usesJoystick ? (
       <JoystickController
         roomCode={room.code}
         player={currentPlayer}
@@ -738,6 +758,23 @@ export function JoinPage() {
                         ✓ {myResult.correctCount}/{myResult.totalQuestions} jawaban benar
                       </div>
                     )}
+                  {(myResult.finishTimeMs !== undefined ||
+                    myResult.bestLapMs !== undefined ||
+                    myResult.dnf) && (
+                    <div className="text-sm font-extrabold text-ink mt-1.5 space-y-0.5">
+                      <div>
+                        🏁 Waktu:{' '}
+                        {myResult.dnf
+                          ? 'DNF'
+                          : formatRaceTimeMs(myResult.finishTimeMs)}
+                      </div>
+                      {myResult.bestLapMs !== undefined && (
+                        <div className="text-muted">
+                          ⚡ Lap Tercepat: {formatRaceTimeMs(myResult.bestLapMs)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="font-bold text-muted mt-2">
