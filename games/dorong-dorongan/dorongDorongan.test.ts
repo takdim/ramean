@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { PlayerPublic } from '@ramean/shared';
+import { describe, expect, it, vi } from 'vitest';
+import type { GameHostHooks, PlayerPublic } from '@ramean/shared';
 import {
   ARENA_MIN_RADIUS,
   ARENA_START_RADIUS,
@@ -15,6 +15,7 @@ import {
   stepArenaPhysics,
   triggerPlayerPush,
 } from './physics';
+import { DorongDoronganGame } from './index';
 
 const PLAYERS: PlayerPublic[] = [
   { id: 'p1', name: 'Udin', avatar: 'ceria', color: '#FF6B4A', connected: true, lastSeen: 0 },
@@ -125,5 +126,42 @@ describe('Dorong-dorongan physics', () => {
     expect(results[0]!.rank).toBe(1);
     expect(results[1]!.playerId).toBe(p3.id);
     expect(results[2]!.playerId).toBe(p2.id);
+  });
+
+  it('runs DorongDoronganGame module end-to-end through countdown, KO, slow-mo replay, and completion', () => {
+    const game = new DorongDoronganGame();
+    expect(game.meta.id).toBe('dorong-dorongan');
+    expect(game.meta.controllerType).toBe('joystick+button');
+    expect(game.meta.minPlayers).toBe(2);
+    expect(game.meta.maxPlayers).toBe(8);
+    expect(game.meta.estimatedSeconds).toBe(90);
+
+    const onGameComplete = vi.fn();
+    const hooks: GameHostHooks = {
+      sendFeedback: vi.fn(),
+      playSfx: vi.fn(),
+      isReduceMotion: () => false,
+      onGameComplete,
+    };
+
+    // Mount with null container (headless node test)
+    game.mount(null as unknown as HTMLElement, hooks);
+    game.start(PLAYERS.slice(0, 2));
+
+    // Pass 3s countdown
+    game.update(3.1);
+
+    // Steer p2 straight outward off the island until eliminated
+    game.onInput('p2', { type: 'joystick', x: 1, y: 0, angle: 0, force: 1 });
+    for (let i = 0; i < 600 && onGameComplete.mock.calls.length === 0; i += 1) {
+      game.update(1 / 30);
+    }
+
+    expect(onGameComplete).toHaveBeenCalledTimes(1);
+    const results = game.getResults();
+    expect(results).toHaveLength(2);
+    expect(results[0]!.playerId).toBe('p1');
+    expect(results[0]!.rank).toBe(1);
+    expect(results[1]!.playerId).toBe('p2');
   });
 });
