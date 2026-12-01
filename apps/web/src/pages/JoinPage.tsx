@@ -14,7 +14,13 @@ import {
 } from '@ramean/shared';
 import { getGameById } from '@games/registry';
 import { createInputSender, getSocket } from '../lib/socket';
-import { playSfx, triggerHaptic, unlockAudio } from '../lib/audio';
+import {
+  configureAudioRole,
+  playCue,
+  playSfx,
+  triggerHaptic,
+  unlockAudio,
+} from '../lib/audio';
 import { useWakeLock } from '../lib/wakeLock';
 import { BlobAvatar } from '../components/BlobAvatar';
 import { SettingsToggles } from '../components/TopBar';
@@ -104,6 +110,11 @@ export function JoinPage() {
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
   const sessionRef = useRef<SavedSession | null>(null);
   sessionRef.current = session;
+
+  // Phone stays muted until the player's first tap (and never plays room BGM)
+  useEffect(() => {
+    configureAudioRole('phone');
+  }, []);
 
   // Keep phone awake while joined in a room
   useWakeLock(Boolean(session && room));
@@ -204,7 +215,7 @@ export function JoinPage() {
     const onGameEnd = ({ results: finalResults }: { results: GameResult[] }) => {
       setResults(finalResults);
       triggerHaptic([60, 40, 100]);
-      playSfx('fanfare');
+      playCue('win');
     };
 
     const onReturnLobby = () => {

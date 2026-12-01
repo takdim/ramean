@@ -9,7 +9,15 @@ import {
 } from '@ramean/shared';
 import { getGameById, getRegisteredGames } from '@games/registry';
 import { getSocket } from '../lib/socket';
-import { playSfx, unlockAudio } from '../lib/audio';
+import {
+  configureAudioRole,
+  playCue,
+  playSfx,
+  setMusicTrack,
+  stopMusic,
+  unlockAudio,
+  type MusicTrackId,
+} from '../lib/audio';
 import { getSettings } from '../lib/settings';
 import { SettingsToggles } from '../components/TopBar';
 import { QrCodeBox } from '../components/QrCodeBox';
@@ -59,6 +67,35 @@ export function HostPage() {
   const rafIdRef = useRef<number | null>(null);
   const buzzTimerRef = useRef<number | null>(null);
   const prevPlayerCountRef = useRef<number>(locState?.initialRoom?.players.length ?? 0);
+
+  // Configure host audio role and keep looping BGM synced with room state / active game
+  useEffect(() => {
+    configureAudioRole('host');
+    return () => {
+      stopMusic();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!room) {
+      setMusicTrack('none');
+      return;
+    }
+    if (room.state === 'lobby') {
+      setMusicTrack('lobby');
+      return;
+    }
+    if (room.state === 'playing') {
+      const id = room.currentGameId ?? selectedGameId;
+      if (id === 'kuis-cepat' || id === 'dorong-dorongan' || id === 'rebut-receh') {
+        setMusicTrack(id as MusicTrackId);
+      } else {
+        setMusicTrack('lobby');
+      }
+      return;
+    }
+    setMusicTrack('none');
+  }, [room?.state, room?.currentGameId, selectedGameId]);
 
   // Fetch LAN IP so QR code works for phones on same Wi-Fi even if host opened localhost
   useEffect(() => {
@@ -139,7 +176,7 @@ export function HostPage() {
     const onLobbyUpdate = ({ room: nextRoom }: { room: RoomSnapshot }) => {
       if (nextRoom.code !== code) return;
       if (nextRoom.players.length > prevPlayerCountRef.current) {
-        playSfx('pop');
+        playCue('join');
       }
       prevPlayerCountRef.current = nextRoom.players.length;
       setRoom(nextRoom);
@@ -230,11 +267,12 @@ export function HostPage() {
           payload,
         });
       },
-      playSfx: (name) => playSfx(name),
+      playSfx: (name) => playSfx(name, game.meta.id),
       isReduceMotion: () => getSettings().reduceMotion,
       onGameComplete: (finalResults) => {
         stopActiveGameLoop();
-        playSfx('fanfare');
+        setMusicTrack('none');
+        playCue('win');
         setResults(finalResults);
         socket.emit('game:end', { code: room.code, results: finalResults });
       },
