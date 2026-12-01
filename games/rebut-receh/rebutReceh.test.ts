@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { PlayerPublic } from '@ramean/shared';
+import { describe, expect, it, vi } from 'vitest';
+import type { GameHostHooks, PlayerPublic } from '@ramean/shared';
 import { REBUT_RECEH_CONFIG } from './config';
 import {
   computeRecehResults,
@@ -7,6 +7,7 @@ import {
   setRecehPlayerStick,
   stepRecehSimulation,
 } from './simulation';
+import { RebutRecehGame } from './index';
 
 const PLAYERS: PlayerPublic[] = [
   { id: 'p1', name: 'Udin', avatar: 'ceria', color: '#FF6B4A', connected: true, lastSeen: 0 },
@@ -138,5 +139,46 @@ describe('Rebut Receh simulation', () => {
     expect(results[0]!.score).toBe(12);
     expect(results[1]!.playerId).toBe('p3'); // tie broken by totalCollected (14 > 10)
     expect(results[2]!.playerId).toBe('p1');
+  });
+
+  it('runs RebutRecehGame module through 45s match deterministically and emits results', () => {
+    const runMatch = (seed: number) => {
+      const game = new RebutRecehGame(seed);
+      expect(game.meta.id).toBe('rebut-receh');
+      expect(game.meta.controllerType).toBe('joystick');
+      expect(game.meta.minPlayers).toBe(2);
+      expect(game.meta.maxPlayers).toBe(8);
+      expect(game.meta.estimatedSeconds).toBe(45);
+
+      const onGameComplete = vi.fn();
+      const hooks: GameHostHooks = {
+        sendFeedback: vi.fn(),
+        playSfx: vi.fn(),
+        isReduceMotion: () => false,
+        onGameComplete,
+      };
+
+      game.mount(null as unknown as HTMLElement, hooks);
+      game.start(PLAYERS);
+      expect(game.getCurrentSeed()).toBe(seed);
+
+      // Pass 3s countdown
+      game.update(3.1);
+
+      // Steer players across arena for 45 seconds
+      game.onInput('p1', { type: 'joystick', x: 0.8, y: 0.6, angle: 0, force: 1 });
+      game.onInput('p2', { type: 'joystick', x: -0.7, y: 0.7, angle: 0, force: 1 });
+      for (let i = 0; i < 46 * 30 && onGameComplete.mock.calls.length === 0; i += 1) {
+        game.update(1 / 30);
+      }
+
+      expect(onGameComplete).toHaveBeenCalledTimes(1);
+      return game.getResults();
+    };
+
+    const resultsA = runMatch(2026);
+    const resultsB = runMatch(2026);
+    expect(resultsA).toHaveLength(3);
+    expect(resultsA).toEqual(resultsB);
   });
 });
