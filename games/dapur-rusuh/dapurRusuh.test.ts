@@ -260,14 +260,15 @@ describe('Dapur Rusuh cooperative simulation & pure kitchen rules', () => {
     expect(chef.heldItem?.kind).toBe('cookware');
     positionChefFacing(state, 'p1', 12, 6);
     interactPrimaryPure(state, 'p1');
-    expect((chef.heldItem as CookwareItem).state).toBe('cleaning');
-    expect((chef.heldItem as CookwareItem).cleanTimerSec).toBe(DAPUR_RUSUH_CONFIG.burntCleanSec);
+    const heldAfterTrash = chef.heldItem as unknown as CookwareItem;
+    expect(heldAfterTrash.state).toBe('cleaning');
+    expect(heldAfterTrash.cleanTimerSec).toBe(DAPUR_RUSUH_CONFIG.burntCleanSec);
 
     // Wait 3.1s -> becomes clean & idle again!
     for (let i = 0; i < 190; i += 1) {
       stepDapurSimulation(state, DAPUR_RUSUH_CONFIG.fixedDt);
     }
-    expect((chef.heldItem as CookwareItem).state).toBe('idle');
+    expect((chef.heldItem as unknown as CookwareItem).state).toBe('idle');
   });
 
   it('completes full dish serving, 5s dirty plate return, wastafel washing, wrong-dish rejection, and order expiry', () => {
