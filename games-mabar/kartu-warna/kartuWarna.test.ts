@@ -23,11 +23,11 @@ function makePlayers(count: number): MabarPlayer[] {
     'ceria',
     'centil',
     'kalem',
-    'garang',
-    'pintar',
     'ceria',
     'centil',
     'kalem',
+    'ceria',
+    'centil',
   ];
   const colors = [
     '#FF6B4A',

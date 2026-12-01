@@ -12,12 +12,14 @@ import {
   type RoomSnapshot,
 } from '@ramean/shared';
 import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
+import type { KartuWarnaView } from '@games-mabar/kartu-warna/index';
 import type { TebakAngkaView } from '@games-mabar/tebak-angka/index';
 import { getSocket } from '../lib/socket';
 import { configureAudioRole, playCue, triggerHaptic, unlockAudio } from '../lib/audio';
 import { useDocumentTitle } from '../lib/createRoom';
 import { useWakeLock } from '../lib/wakeLock';
 import { BlobAvatar } from '../components/BlobAvatar';
+import { KartuWarnaTable } from '../components/KartuWarnaTable';
 import { SettingsToggles } from '../components/TopBar';
 
 interface SavedSession {
@@ -616,7 +618,9 @@ export function MabarPage() {
 
   // RESULTS VIEW
   if (room.state === 'results') {
-    const view = viewPayload?.view as TebakAngkaView | undefined;
+    const rawView = viewPayload?.view as TebakAngkaView | KartuWarnaView | undefined;
+    const tebakView = rawView?.gameId === 'tebak-angka' ? rawView : undefined;
+    const kartuView = rawView?.gameId === 'kartu-warna' ? rawView : undefined;
     const sorted = [...results].sort((a, b) => a.rank - b.rank);
 
     return (
@@ -634,9 +638,16 @@ export function MabarPage() {
             <h1 className="font-display text-4xl text-ink">
               {sorted[0] ? `${sorted[0].name} Menang!` : 'Permainan Selesai!'}
             </h1>
-            {view?.revealedTarget !== null && view?.revealedTarget !== undefined && (
+            {tebakView?.revealedTarget !== null && tebakView?.revealedTarget !== undefined && (
               <p className="text-sm font-extrabold text-muted">
-                Angka rahasia ronde terakhir: <strong className="text-ink">{view.revealedTarget}</strong>
+                Angka rahasia ronde terakhir:{' '}
+                <strong className="text-ink">{tebakView.revealedTarget}</strong>
+              </p>
+            )}
+            {kartuView?.latestRoundSummary && (
+              <p className="text-sm font-extrabold text-muted">
+                Total {kartuView.roundHistory.length} ronde · Target {kartuView.targetScore} poin
+                tercapai!
               </p>
             )}
           </div>
@@ -703,8 +714,24 @@ export function MabarPage() {
     );
   }
 
-  // PLAYING VIEW (Reference Game: Tebak Angka table rendered on every phone)
+  // PLAYING VIEW (Phone-only Mabar HP table)
   if (room.state === 'playing' && viewPayload) {
+    if (viewPayload.gameId === 'kartu-warna') {
+      const kartuView = viewPayload.view as KartuWarnaView;
+      return (
+        <KartuWarnaTable
+          roomCode={room.code}
+          view={kartuView}
+          turnSecondsLeft={turnSecondsLeft}
+          turnTimeoutSec={currentMeta?.turnTimeoutSec ?? 20}
+          disconnected={disconnected}
+          actionError={actionError}
+          onAction={(action) => submitAction(action)}
+          onLeave={handleLeave}
+        />
+      );
+    }
+
     const view = viewPayload.view as TebakAngkaView;
     const activePlayer = view.players.find((p) => p.id === view.currentTurnPlayerId);
     const midpoint = Math.floor((view.minBound + view.maxBound) / 2);
