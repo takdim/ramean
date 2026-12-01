@@ -1,0 +1,45 @@
+{
+  "recipes": [
+    {
+      "id": "es_teh",
+      "name": "Es Teh",
+      "icon": "🧋",
+      "cookware": "none",
+      "cookTimeSec": 0,
+      "baseScore": 80,
+      "orderDurationSec": 45,
+      "ingredients": [
+        { "id": "teh", "prep": "raw" },
+        { "id": "es", "prep": "raw" }
+      ]
+    },
+    {
+      "id": "mie_rebus",
+      "name": "Mie Rebus",
+      "icon": "🍜",
+      "cookware": "pot",
+      "cookTimeSec": 6.5,
+      "baseScore": 140,
+      "orderDurationSec": 60,
+      "ingredients": [
+        { "id": "mie", "prep": "raw" },
+        { "id": "telur", "prep": "raw" },
+        { "id": "sawi", "prep": "chopped" }
+      ]
+    },
+    {
+      "id": "nasi_goreng",
+      "name": "Nasi Goreng",
+      "icon": "🍛",
+      "cookware": "pan",
+      "cookTimeSec": 7.5,
+      "baseScore": 160,
+      "orderDurationSec": 65,
+      "ingredients": [
+        { "id": "nasi", "prep": "raw" },
+        { "id": "telur", "prep": "raw" },
+        { "id": "sawi", "prep": "chopped" }
+      ]
+    }
+  ]
+}

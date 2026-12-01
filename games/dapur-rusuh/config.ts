@@ -1,0 +1,85 @@
+export const DAPUR_RUSUH_CONFIG = {
+  // Match timing
+  levelDurationSec: 180,
+  countdownSec: 3,
+  fixedDt: 1 / 60,
+  maxAccumulatorDt: 0.1,
+
+  // Chef movement & soft collisions (in tile units)
+  playerRadius: 0.34,
+  moveSpeed: 4.2, // tiles/sec
+  inputSmoothing: 18, // exponential 1/sec
+  interactReach: 0.85, // tiles ahead of chef center
+  handoverReach: 1.15, // max distance for direct chef-to-chef handover
+  softPushForce: 2.0,
+  softPushDamping: 9.0,
+
+  // Station work & cooking timers
+  chopDurationSec: 2.0,
+  washDurationSec: 2.2,
+  burnGraceSec: 5.5, // time after cooked/ready before burning into gosong
+  burnWarningSec: 3.0, // warning window right before burnt
+  burntCleanSec: 3.0, // wait duration after trashing burnt cookware
+  plateReturnDelaySec: 5.0,
+  burnHapticCooldownMs: 1200,
+  burnSfxCooldownMs: 1500,
+
+  // Orders & cooperative scoring
+  maxActiveOrders: 4,
+  initialOrders: 2,
+  orderSpawnIntervalSec: 18.0,
+  expiredOrderPenalty: 40,
+  maxTimeBonus: 50,
+  tipPerComboStep: 15,
+  maxComboTip: 60,
+} as const;
+
+export type DapurRusuhConfig = {
+  readonly levelDurationSec: number;
+  readonly countdownSec: number;
+  readonly fixedDt: number;
+  readonly maxAccumulatorDt: number;
+  readonly playerRadius: number;
+  readonly moveSpeed: number;
+  readonly inputSmoothing: number;
+  readonly interactReach: number;
+  readonly handoverReach: number;
+  readonly softPushForce: number;
+  readonly softPushDamping: number;
+  readonly chopDurationSec: number;
+  readonly washDurationSec: number;
+  readonly burnGraceSec: number;
+  readonly burnWarningSec: number;
+  readonly burntCleanSec: number;
+  readonly plateReturnDelaySec: number;
+  readonly burnHapticCooldownMs: number;
+  readonly burnSfxCooldownMs: number;
+  readonly maxActiveOrders: number;
+  readonly initialOrders: number;
+  readonly orderSpawnIntervalSec: number;
+  readonly expiredOrderPenalty: number;
+  readonly maxTimeBonus: number;
+  readonly tipPerComboStep: number;
+  readonly maxComboTip: number;
+};
+
+export type IngredientId = 'teh' | 'es' | 'mie' | 'telur' | 'sawi' | 'nasi';
+export type PrepState = 'raw' | 'chopped';
+export type CookwareKind = 'pot' | 'pan';
+
+export interface IngredientMeta {
+  id: IngredientId;
+  label: string;
+  icon: string;
+  color: string;
+  choppable: boolean;
+}
+
+export const INGREDIENT_CATALOG: Record<IngredientId, IngredientMeta> = {
+  teh: { id: 'teh', label: 'Teh', icon: '🍵', color: '#D97706', choppable: false },
+  es: { id: 'es', label: 'Es Batu', icon: '🧊', color: '#4CC9F0', choppable: false },
+  mie: { id: 'mie', label: 'Mie', icon: '🍝', color: '#F59E0B', choppable: false },
+  telur: { id: 'telur', label: 'Telur', icon: '🥚', color: '#FDE68A', choppable: false },
+  sawi: { id: 'sawi', label: 'Sawi', icon: '🥬', color: '#22C55E', choppable: true },
+  nasi: { id: 'nasi', label: 'Nasi', icon: '🍚', color: '#F8FAFC', choppable: false },
+};
