@@ -1,0 +1,50 @@
+export const REBUT_RECEH_CONFIG = {
+  arenaWidth: 960,
+  arenaHeight: 580,
+  wallPadding: 34,
+  matchDurationSec: 45,
+  countdownSec: 3,
+  rushLastSec: 12,
+  fixedDt: 1 / 60,
+
+  blobRadius: 25,
+  stickDeadzone: 0.12,
+  moveAccel: 1350,
+  maxMoveSpeed: 330,
+  linearDrag: 5.5,
+  blobRestitution: 0.45,
+  wallRestitution: 0.35,
+
+  coinRadius: 15,
+  goldenCoinRadius: 19,
+  coinValue: 1,
+  goldenCoinValue: 3,
+  goldenCoinChance: 0.16,
+  initialCoins: 10,
+  maxActiveCoins: 18,
+  coinSpawnIntervalSec: 0.85,
+  rushCoinSpawnIntervalSec: 0.55,
+
+  bombRadius: 20,
+  bombGraceSec: 4,
+  bombSpawnIntervalSec: 4.2,
+  maxActiveBombs: 4,
+  bombLifetimeSec: 11,
+  bombBlinkWarningSec: 2,
+  bombDropRatio: 0.35,
+  bombDropMin: 1,
+  bombDropMax: 6,
+  bombKnockback: 340,
+  bombStunSec: 0.55,
+  bombInvulnSec: 1.4,
+
+  droppedCoinScatterSpeed: 240,
+  droppedCoinDrag: 4.5,
+  droppedCoinVictimLockSec: 0.45,
+
+  spawnMinPlayerDist: 75,
+  spawnMinItemDist: 44,
+  spawnMaxAttempts: 12,
+} as const;
+
+export type RebutRecehConfig = typeof REBUT_RECEH_CONFIG;
