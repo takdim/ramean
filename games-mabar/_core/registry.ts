@@ -1,8 +1,14 @@
 import type { MabarGameMeta, RegisteredMabarGame } from './types';
+import { kartuWarnaEngine } from '../kartu-warna/index';
+import { kartuWarnaBot } from '../kartu-warna/bot';
 import { tebakAngkaEngine } from '../tebak-angka/index';
 import { tebakAngkaBot } from '../tebak-angka/bot';
 
 const MABAR_GAMES: readonly RegisteredMabarGame[] = [
+  {
+    engine: kartuWarnaEngine,
+    bot: kartuWarnaBot,
+  },
   {
     engine: tebakAngkaEngine,
     bot: tebakAngkaBot,
