@@ -36,6 +36,15 @@ import {
   type GiringModeId,
   type GiringPresetId,
 } from '@games/giring-bebek/config';
+import {
+  PANCING_RUSUH_PRESETS,
+  getSelectedPancingMode,
+  getSelectedPancingPreset,
+  setSelectedPancingMode,
+  setSelectedPancingPreset,
+  type PancingModeId,
+  type PancingPresetId,
+} from '@games/pancing-rusuh/config';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -140,6 +149,10 @@ export function HostPage() {
   );
   const [giringMode, setGiringMode] = useState<GiringModeId>(() => getSelectedGiringMode());
   const [giringPreset, setGiringPreset] = useState<GiringPresetId>(() => getSelectedGiringPreset());
+  const [pancingMode, setPancingMode] = useState<PancingModeId>(() => getSelectedPancingMode());
+  const [pancingPreset, setPancingPreset] = useState<PancingPresetId>(() =>
+    getSelectedPancingPreset(),
+  );
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -1199,6 +1212,103 @@ export function HostPage() {
                                           playCue('ui_click');
                                           setSelectedGiringPreset(pid);
                                           setGiringPreset(pid);
+                                        }}
+                                        className={`min-h-[42px] px-2 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? pid === 'rusuh'
+                                              ? 'bg-coral text-white shadow-brutal-xs'
+                                              : 'bg-sky text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={pMeta.description}
+                                      >
+                                        {pMeta.badge}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'pancing-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih mode dan preset Pancing Rusuh"
+                              className="bg-cream-dim border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight">
+                                  🎣 Mode Mancing
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5 mt-1.5">
+                                  {(
+                                    [
+                                      {
+                                        id: 'lomba' as PancingModeId,
+                                        label: '🏆 Lomba Mancing',
+                                        desc: 'Skor tertinggi menang, bonus Boss Ikan Raksasa',
+                                      },
+                                      {
+                                        id: 'kuota' as PancingModeId,
+                                        label: '🤝 Kuota Bareng',
+                                        desc: 'Kerja sama tim kejar target poin 1–3 bintang',
+                                      },
+                                      {
+                                        id: 'boss' as PancingModeId,
+                                        label: '🐋 Ikan Raksasa',
+                                        desc: 'Boss muncul cepat! Keroyok & bagi poin tarikan',
+                                      },
+                                    ] as const
+                                  ).map((m) => {
+                                    const active = pancingMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPancingMode(m.id);
+                                          setPancingMode(m.id);
+                                        }}
+                                        className={`min-h-[46px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.label}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {m.desc}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  ⚙️ Preset Kesulitan &amp; Hazard
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {(['santai', 'normal', 'rusuh'] as PancingPresetId[]).map((pid) => {
+                                    const pMeta = PANCING_RUSUH_PRESETS[pid];
+                                    const active = pancingPreset === pid;
+                                    return (
+                                      <button
+                                        key={pid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPancingPreset(pid);
+                                          setPancingPreset(pid);
                                         }}
                                         className={`min-h-[42px] px-2 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
                                           active

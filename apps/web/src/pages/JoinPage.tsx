@@ -37,6 +37,7 @@ import {
   type ArenaHudState,
 } from '../controllers/JoystickController';
 import { DualButtonController } from '../controllers/DualButtonController';
+import { FishingController } from '../controllers/FishingController';
 import {
   INITIAL_RACE_HUD,
   RacingController,
@@ -639,6 +640,7 @@ export function JoinPage() {
   if (room.state === 'playing') {
     const usesRacing = room.controllerType === 'racing';
     const usesDualButton = room.controllerType === 'joystick+2buttons';
+    const usesFishing = room.controllerType === 'gesture+button';
     const usesJoystick =
       room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
 
@@ -647,6 +649,14 @@ export function JoinPage() {
         roomCode={room.code}
         player={currentPlayer}
         hud={raceHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : usesFishing ? (
+      <FishingController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={arenaHud}
         pingMs={pingMs}
         onInput={handleSendInput}
       />

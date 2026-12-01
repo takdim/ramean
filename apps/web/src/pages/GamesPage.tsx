@@ -27,6 +27,8 @@ function controllerLabel(type: ControllerType): string {
       return 'Joystick + Tombol Aksi';
     case 'joystick+2buttons':
       return 'Joystick + 2 Tombol (Ambil & Aksi)';
+    case 'gesture+button':
+      return 'Gestur Lempar + Reel HP';
     case 'joystick':
       return 'Joystick Saja';
     case 'racing':

@@ -4,6 +4,7 @@ import { formatRaceTimeMs } from '@games/balap-liar/simulation';
 import { playDapurResultsFanfare } from '@games/dapur-rusuh/audio';
 import { getLastDapurSummary } from '@games/dapur-rusuh/index';
 import { getLastGiringSummary } from '@games/giring-bebek/index';
+import { getLastPancingSummary } from '@games/pancing-rusuh/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
 import { useSettings } from '../lib/settings';
 import { BlobAvatar } from './BlobAvatar';
@@ -56,6 +57,7 @@ export function ResultsPodium({
   const petakSummary = gameName === 'Rebut Petak' ? getLastPetakSummary() : null;
   const dapurSummary = gameName === 'Dapur Rusuh' ? getLastDapurSummary() : null;
   const giringSummary = gameName === 'Giring Bebek' ? getLastGiringSummary() : null;
+  const pancingSummary = gameName === 'Pancing Rusuh' ? getLastPancingSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -119,11 +121,13 @@ export function ResultsPodium({
                   : '🔥 Dapur Rusuh Banget! Coba Lagi!'
             : giringSummary?.mode === 'kerja-bareng'
               ? `🦆 Kerja Bareng · ${'★'.repeat(giringSummary.coopBestStars)}${'☆'.repeat(3 - giringSummary.coopBestStars)}`
-              : petakSummary?.sharedWin || giringSummary?.sharedWin
-                ? '🤝 Seri! Juara Bersama!'
-                : sorted[0]
-                  ? `${sorted[0].name} Juaranya!`
-                  : 'Permainan Selesai!'}
+              : pancingSummary?.mode === 'kuota'
+                ? `🎣 Kuota Bareng · ${'★'.repeat(pancingSummary.coopBestStars)}${'☆'.repeat(3 - pancingSummary.coopBestStars)}`
+                : petakSummary?.sharedWin || giringSummary?.sharedWin || pancingSummary?.sharedWin
+                  ? '🤝 Seri! Juara Bersama!'
+                  : sorted[0]
+                    ? `${sorted[0].name} Juaranya!`
+                    : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
           {dapurSummary
@@ -211,6 +215,97 @@ export function ResultsPodium({
               <div className="text-[11px] font-extrabold text-ink/80">
                 {dapurSummary.mvpSteps} langkah selesai
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pancing Rusuh Awards & Catch Gallery */}
+      {pancingSummary && (
+        <div className="brutal-card p-5 bg-[#FFF9EC] space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3 text-center shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase text-ink">👑 Raja Mancing</div>
+              <div className="font-display text-xl text-ink truncate mt-0.5">
+                {pancingSummary.rajaMancingName ?? '-'}
+              </div>
+              <div className="text-xs font-extrabold text-ink/80">
+                {pancingSummary.rajaMancingScore} pts
+              </div>
+            </div>
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3 text-center shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase text-muted">📏 Ikan Terbesar</div>
+              <div className="font-display text-lg text-ink truncate mt-0.5">
+                {pancingSummary.biggestFish
+                  ? `${pancingSummary.biggestFish.icon} ${pancingSummary.biggestFish.sizeCm}cm`
+                  : '-'}
+              </div>
+              <div className="text-[11px] font-extrabold text-muted truncate">
+                {pancingSummary.biggestFish
+                  ? `${pancingSummary.biggestFish.speciesName} (${pancingSummary.biggestFish.playerName})`
+                  : 'Belum ada'}
+              </div>
+            </div>
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3 text-center shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase text-muted">🐟 Terbanyak</div>
+              <div className="font-display text-xl text-ink truncate mt-0.5">
+                {pancingSummary.mostFish ? `${pancingSummary.mostFish.count} Ekor` : '0 Ekor'}
+              </div>
+              <div className="text-[11px] font-extrabold text-muted truncate">
+                {pancingSummary.mostFish?.playerName ?? '-'}
+              </div>
+            </div>
+            <div className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl p-3 text-center shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase text-[#93000A]">😅 Paling Sial</div>
+              <div className="font-display text-xl text-[#93000A] truncate mt-0.5">
+                {pancingSummary.palingSialName ?? 'Aman!'}
+              </div>
+              <div className="text-[11px] font-extrabold text-[#93000A]/80">
+                {pancingSummary.palingSialCount > 0
+                  ? `${pancingSummary.palingSialCount} ikan lepas`
+                  : '0 ikan lepas'}
+              </div>
+            </div>
+          </div>
+
+          {/* Catch Gallery per Player */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-black uppercase text-muted">🐠 Galeri Tangkapan</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {sorted.map((pl) => {
+                const list = pancingSummary.catchesByPlayer[pl.playerId] ?? [];
+                return (
+                  <div
+                    key={pl.playerId}
+                    className="bg-white border-[2.5px] border-ink rounded-xl px-3 py-2 shadow-brutal-xs"
+                  >
+                    <div className="flex items-center justify-between text-xs font-black text-ink">
+                      <span>{pl.name}</span>
+                      <span>{list.length} tangkapan</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {list.length === 0 ? (
+                        <span className="text-[11px] font-bold text-muted">Belum dapat ikan</span>
+                      ) : (
+                        list.slice(0, 10).map((c, idx) => (
+                          <span
+                            key={idx}
+                            title={`${c.speciesName} (${c.sizeCm}cm, ${c.value >= 0 ? '+' : ''}${c.value} pts)`}
+                            className="inline-flex items-center gap-0.5 bg-cream border border-ink/50 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
+                          >
+                            {c.icon} {c.sizeCm}cm
+                          </span>
+                        ))
+                      )}
+                      {list.length > 10 && (
+                        <span className="text-[10px] font-extrabold text-muted">
+                          +{list.length - 10} lagi
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

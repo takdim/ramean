@@ -7,6 +7,7 @@ export type ControllerType =
   | 'joystick'
   | 'joystick+button'
   | 'joystick+2buttons'
+  | 'gesture+button'
   | 'racing'
   | 'button'
   | 'text';
