@@ -1,0 +1,79 @@
+{
+  "id": "dapur-pabrik",
+  "order": 3,
+  "name": "Dapur Pabrik",
+  "badge": "⏩ Level 3",
+  "description": "Ban berjalan mengirim bahan otomatis! Rebus Bakso Kuah & Mie Rebus secepat kilat.",
+  "cols": 13,
+  "rows": 9,
+  "durationSec": 180,
+  "totalPlates": 4,
+  "starThresholds": [300, 600, 960],
+  "allowedRecipes": ["bakso", "mie_rebus", "es_teh"],
+  "hazards": {
+    "conveyorBelt": {
+      "enabled": true,
+      "speedTilesPerSec": 0.75,
+      "tiles": [
+        { "col": 3, "row": 4, "dir": "right" },
+        { "col": 4, "row": 4, "dir": "right" },
+        { "col": 5, "row": 4, "dir": "right" },
+        { "col": 6, "row": 4, "dir": "right" },
+        { "col": 7, "row": 4, "dir": "right" },
+        { "col": 8, "row": 4, "dir": "right" },
+        { "col": 9, "row": 4, "dir": "right" }
+      ]
+    }
+  },
+  "spawns": [
+    { "col": 2.5, "row": 2.5 },
+    { "col": 9.5, "row": 2.5 },
+    { "col": 2.5, "row": 6.5 },
+    { "col": 9.5, "row": 6.5 }
+  ],
+  "stations": [
+    { "col": 0, "row": 0, "type": "wall" },
+    { "col": 1, "row": 0, "type": "talenan" },
+    { "col": 2, "row": 0, "type": "talenan" },
+    { "col": 3, "row": 0, "type": "meja_kosong" },
+    { "col": 4, "row": 0, "type": "kompor", "cookware": "simmer_pot" },
+    { "col": 5, "row": 0, "type": "kompor", "cookware": "simmer_pot" },
+    { "col": 6, "row": 0, "type": "meja_kosong" },
+    { "col": 7, "row": 0, "type": "kompor", "cookware": "pot" },
+    { "col": 8, "row": 0, "type": "kompor", "cookware": "pot" },
+    { "col": 9, "row": 0, "type": "meja_kosong" },
+    { "col": 10, "row": 0, "type": "wastafel" },
+    { "col": 11, "row": 0, "type": "rak_piring" },
+    { "col": 12, "row": 0, "type": "wall" },
+
+    { "col": 0, "row": 1, "type": "meja_kosong" },
+    { "col": 0, "row": 2, "type": "peti_bahan", "ingredientId": "bakso" },
+    { "col": 0, "row": 3, "type": "peti_bahan", "ingredientId": "mie" },
+    { "col": 0, "row": 4, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 0, "row": 5, "type": "peti_bahan", "ingredientId": "telur" },
+    { "col": 0, "row": 6, "type": "peti_bahan", "ingredientId": "teh" },
+    { "col": 0, "row": 7, "type": "peti_bahan", "ingredientId": "es" },
+    { "col": 0, "row": 8, "type": "wall" },
+
+    { "col": 12, "row": 1, "type": "meja_kotor" },
+    { "col": 12, "row": 2, "type": "meja_kosong" },
+    { "col": 12, "row": 3, "type": "loket_antar" },
+    { "col": 12, "row": 4, "type": "loket_antar" },
+    { "col": 12, "row": 5, "type": "meja_kosong" },
+    { "col": 12, "row": 6, "type": "tempat_sampah" },
+    { "col": 12, "row": 7, "type": "meja_kosong" },
+    { "col": 12, "row": 8, "type": "wall" },
+
+    { "col": 1, "row": 8, "type": "meja_kosong" },
+    { "col": 2, "row": 8, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 3, "row": 8, "type": "talenan" },
+    { "col": 4, "row": 8, "type": "meja_kosong" },
+    { "col": 5, "row": 8, "type": "peti_bahan", "ingredientId": "bakso" },
+    { "col": 6, "row": 8, "type": "meja_kosong" },
+    { "col": 7, "row": 8, "type": "peti_bahan", "ingredientId": "telur" },
+    { "col": 8, "row": 8, "type": "meja_kosong" },
+    { "col": 9, "row": 8, "type": "meja_kosong" },
+    { "col": 10, "row": 8, "type": "tempat_sampah" },
+    { "col": 11, "row": 8, "type": "meja_kosong" }
+  ]
+}

@@ -5,10 +5,12 @@ import {
   ALL_LEVELS,
   RECIPES,
   getLevelDefinition,
+  getRecipesForLevel,
   matchRecipeExact,
   validateLevelData,
   validateRecipesData,
 } from './data';
+import { applyLevelResultPure, isLevelUnlocked } from './campaign';
 import {
   buildDapurSummary,
   computeStars,
@@ -77,8 +79,15 @@ describe('Dapur Rusuh cooperative simulation & pure kitchen rules', () => {
   const level = getLevelDefinition('warung-kota');
 
   it('validates level and recipe JSON with readable errors on malformed input', () => {
-    expect(ALL_LEVELS.length).toBeGreaterThanOrEqual(1);
-    expect(RECIPES.map((r) => r.id)).toEqual(['es_teh', 'mie_rebus', 'nasi_goreng']);
+    expect(ALL_LEVELS.length).toBeGreaterThanOrEqual(5);
+    expect(RECIPES.map((r) => r.id)).toEqual([
+      'es_teh',
+      'mie_rebus',
+      'nasi_goreng',
+      'sate',
+      'bakso',
+      'gado_gado',
+    ]);
 
     expect(() => validateRecipesData({})).toThrow(/recipes/i);
     expect(() =>
@@ -372,5 +381,187 @@ describe('Dapur Rusuh cooperative simulation & pure kitchen rules', () => {
       r2.chefs.map((c) => ({ x: c.x, y: c.y, held: c.heldItem })),
     );
     expect(r1.orders).toEqual(r2.orders);
+  });
+
+  it('loads all 5 JSON campaign levels cleanly and supports Sate (grill), Bakso (simmer_pot), and Gado-gado (bowl)', () => {
+    expect(ALL_LEVELS.length).toBe(5);
+    expect(ALL_LEVELS.map((l) => l.id)).toEqual([
+      'warung-kota',
+      'gerobak-tengah',
+      'dapur-pabrik',
+      'gang-kucing',
+      'pasar-malam',
+    ]);
+
+    // Verify every level has every ingredient crate & cookware needed by its allowed recipes
+    for (const lvl of ALL_LEVELS) {
+      const lvlRecipes = getRecipesForLevel(lvl, RECIPES);
+      expect(lvlRecipes.length).toBeGreaterThanOrEqual(3);
+      const crates = new Set(
+        lvl.stations.filter((s) => s.type === 'peti_bahan').map((s) => s.ingredientId),
+      );
+      const cookware = new Set(lvl.stations.map((s) => s.cookware).filter(Boolean));
+      for (const r of lvlRecipes) {
+        if (r.cookware !== 'none') {
+          expect(cookware.has(r.cookware)).toBe(true);
+        }
+        for (const ing of r.ingredients) {
+          expect(crates.has(ing.id)).toBe(true);
+        }
+      }
+    }
+
+    // Sate on panggangan (grill)
+    const sateMatch = matchRecipeExact(
+      RECIPES,
+      [
+        { id: 'kacang', prep: 'raw' },
+        { id: 'ayam', prep: 'chopped' },
+      ],
+      'grill',
+    );
+    expect(sateMatch?.id).toBe('sate');
+
+    // Bakso in simmer_pot
+    const baksoMatch = matchRecipeExact(
+      RECIPES,
+      [
+        { id: 'sawi', prep: 'chopped' },
+        { id: 'bakso', prep: 'raw' },
+        { id: 'mie', prep: 'raw' },
+      ],
+      'simmer_pot',
+    );
+    expect(baksoMatch?.id).toBe('bakso');
+
+    // Gado-gado cold instant assembly in bowl (ready immediately, never burns!)
+    const lvl4 = getLevelDefinition('gang-kucing');
+    const st4 = createDapurState(makeChefs(2), lvl4, 808, { countdownSec: 0 });
+    const chef = st4.chefs[0]!;
+    const bowlStation = st4.stations.get(tileKey(6, 0))!;
+    expect(bowlStation.item?.kind).toBe('cookware');
+    const bowl = bowlStation.item as CookwareItem;
+    expect(bowl.cookware).toBe('bowl');
+
+    positionChefFacing(st4, 'p1', 6, 0);
+    chef.heldItem = { kind: 'ingredient', id: 'sawi', prep: 'chopped' };
+    interactPrimaryPure(st4, 'p1');
+    chef.heldItem = { kind: 'ingredient', id: 'tahu', prep: 'chopped' };
+    interactPrimaryPure(st4, 'p1');
+    chef.heldItem = { kind: 'ingredient', id: 'kacang', prep: 'raw' };
+    interactPrimaryPure(st4, 'p1');
+
+    expect(bowl.state).toBe('ready');
+    expect(bowl.dishId).toBe('gado_gado');
+
+    // Step 15 seconds — bowl must stay ready and never burn!
+    for (let i = 0; i < 900; i += 1) {
+      stepDapurSimulation(st4, DAPUR_RUSUH_CONFIG.fixedDt);
+    }
+    expect(bowl.state).toBe('ready');
+  });
+
+  it('runs moving counter, conveyor belt, kucing lewat, and mati lampu hazards (2x frequency in Mode Kacau)', () => {
+    // 1) Moving counter slides back and forth & doubles speed in Mode Kacau
+    const lvl2 = getLevelDefinition('gerobak-tengah');
+    const normalMc = createDapurState(makeChefs(2), lvl2, 11, { countdownSec: 0 });
+    const chaosMc = createDapurState(makeChefs(2), lvl2, 11, { countdownSec: 0 }, undefined, {
+      chaosMode: true,
+    });
+    for (let i = 0; i < 180; i += 1) {
+      stepDapurSimulation(normalMc, DAPUR_RUSUH_CONFIG.fixedDt);
+      stepDapurSimulation(chaosMc, DAPUR_RUSUH_CONFIG.fixedDt);
+    }
+    // After 3s, normal (period 12s -> 1/4 period -> offset 1.5), chaos (period 6s -> 1/2 period -> offset 3.0)
+    expect(normalMc.movingCounter!.offset).toBeCloseTo(1.5, 1);
+    expect(chaosMc.movingCounter!.offset).toBeCloseTo(3.0, 1);
+
+    // 2) Conveyor belt transports placed item to downstream tile
+    const lvl3 = getLevelDefinition('dapur-pabrik');
+    const cbState = createDapurState(makeChefs(2), lvl3, 22, { countdownSec: 0 });
+    const startBelt = cbState.stations.get(tileKey(3, 4))!;
+    const nextBelt = cbState.stations.get(tileKey(4, 4))!;
+    startBelt.item = { kind: 'ingredient', id: 'bakso', prep: 'raw' };
+    for (let i = 0; i < 90; i += 1) {
+      stepDapurSimulation(cbState, DAPUR_RUSUH_CONFIG.fixedDt);
+    }
+    expect(startBelt.item).toBeNull();
+    expect(nextBelt.item?.kind).toBe('ingredient');
+
+    // 3) Kucing lewat steals unattended item from counter and flees off-map
+    const lvl4 = getLevelDefinition('gang-kucing');
+    const catState = createDapurState(makeChefs(2), lvl4, 33, { countdownSec: 0 }, undefined, {
+      chaosMode: true,
+    });
+    const counter = catState.stations.get(tileKey(5, 4))!;
+    counter.item = { kind: 'ingredient', id: 'ayam', prep: 'raw' };
+    let sawSpawn = false;
+    let sawStole = false;
+    for (let i = 0; i < 900; i += 1) {
+      const evs = stepDapurSimulation(catState, DAPUR_RUSUH_CONFIG.fixedDt);
+      if (evs.some((e) => e.type === 'cat_spawned')) sawSpawn = true;
+      if (evs.some((e) => e.type === 'cat_stole')) sawStole = true;
+    }
+    expect(sawSpawn).toBe(true);
+    expect(sawStole).toBe(true);
+    expect(counter.item).toBeNull();
+
+    // 4) Mati lampu dims for 5 seconds and pauses cooking stations while active
+    const lvl5 = getLevelDefinition('pasar-malam');
+    const mlState = createDapurState(makeChefs(2), lvl5, 44, { countdownSec: 0 }, undefined, {
+      chaosMode: true,
+    });
+    const grillSt = mlState.stations.get(tileKey(1, 0))!;
+    const grill = grillSt.item as CookwareItem;
+    // Start grilling sate
+    grill.ingredients = [
+      { id: 'ayam', prep: 'chopped' },
+      { id: 'kacang', prep: 'raw' },
+    ];
+    grill.state = 'cooking';
+    grill.dishId = 'sate';
+    grill.cookDurationSec = 6.5;
+    grill.cookTimerSec = 1.0;
+
+    // Fast-forward blackout cooldown right before trigger
+    mlState.blackoutCooldownSec = 0.01;
+    const startEvs = stepDapurSimulation(mlState, DAPUR_RUSUH_CONFIG.fixedDt);
+    expect(startEvs.some((e) => e.type === 'blackout_start')).toBe(true);
+    expect(mlState.blackoutRemainingSec).toBeCloseTo(5.0, 1);
+
+    const timerAtBlackoutStart = grill.cookTimerSec;
+    // Step 2 seconds during blackout -> cooking must stay paused!
+    for (let i = 0; i < 120; i += 1) {
+      stepDapurSimulation(mlState, DAPUR_RUSUH_CONFIG.fixedDt);
+    }
+    expect(grill.cookTimerSec).toBe(timerAtBlackoutStart);
+
+    // Finish remaining 3.1s of blackout -> blackout ends and cooking resumes!
+    let sawEnd = false;
+    for (let i = 0; i < 200; i += 1) {
+      const evs = stepDapurSimulation(mlState, DAPUR_RUSUH_CONFIG.fixedDt);
+      if (evs.some((e) => e.type === 'blackout_end')) sawEnd = true;
+    }
+    expect(sawEnd).toBe(true);
+    expect(grill.cookTimerSec).toBeGreaterThan(timerAtBlackoutStart);
+  });
+
+  it('unlocks campaign levels sequentially when previous level earns >= 1 star', () => {
+    let progress = {};
+    expect(isLevelUnlocked(0, ALL_LEVELS, progress)).toBe(true);
+    expect(isLevelUnlocked(1, ALL_LEVELS, progress)).toBe(false);
+
+    // Earning 0 stars does NOT unlock level 2
+    const r0 = applyLevelResultPure(progress, ALL_LEVELS, 'warung-kota', 0, 120);
+    progress = r0.nextProgress;
+    expect(r0.unlockedNextLevelName).toBeNull();
+    expect(isLevelUnlocked(1, ALL_LEVELS, progress)).toBe(false);
+
+    // Earning 1 star on level 1 unlocks level 2 (Gerobak Tengah), level 3 still locked
+    const r1 = applyLevelResultPure(progress, ALL_LEVELS, 'warung-kota', 1, 300);
+    progress = r1.nextProgress;
+    expect(r1.unlockedNextLevelName).toBe('Gerobak Tengah');
+    expect(isLevelUnlocked(1, ALL_LEVELS, progress)).toBe(true);
+    expect(isLevelUnlocked(2, ALL_LEVELS, progress)).toBe(false);
   });
 });

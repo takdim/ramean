@@ -14,6 +14,19 @@ import {
   setSelectedTrackId as setBalapTrackId,
   type TrackSelection as BalapTrackSelection,
 } from '@games/balap-liar/tracks';
+import {
+  ALL_LEVELS as DAPUR_LEVELS,
+  getLevelHazardBadges,
+} from '@games/dapur-rusuh/data';
+import {
+  getDapurChaosMode,
+  getSelectedDapurLevelId,
+  isLevelUnlocked,
+  loadCampaignProgress,
+  setDapurChaosMode,
+  setSelectedDapurLevelId,
+  type DapurCampaignProgress,
+} from '@games/dapur-rusuh/campaign';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -111,6 +124,19 @@ export function HostPage() {
   const [buzzToast, setBuzzToast] = useState<string | null>(null);
   const [results, setResults] = useState<GameResult[]>(persisted?.results ?? []);
   const [balapTrack, setBalapTrack] = useState<BalapTrackSelection>(() => getBalapTrackId());
+  const [dapurLevelId, setDapurLevelId] = useState<string>(() => getSelectedDapurLevelId());
+  const [dapurChaos, setDapurChaos] = useState<boolean>(() => getDapurChaosMode());
+  const [dapurProgress, setDapurProgress] = useState<DapurCampaignProgress>(() =>
+    loadCampaignProgress(),
+  );
+
+  // Refresh host-only campaign progress whenever returning to lobby
+  useEffect(() => {
+    if (room?.state === 'lobby') {
+      setDapurProgress(loadCampaignProgress());
+      setDapurLevelId(getSelectedDapurLevelId());
+    }
+  }, [room?.state]);
 
   const hostTokenRef = useRef<string | null>(locState?.hostToken ?? loadHostToken(code));
 
@@ -956,6 +982,123 @@ export function HostPage() {
                                 >
                                   🎲 Acak Sirkuit (Random)
                                 </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'dapur-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih level campaign Dapur Rusuh"
+                              className="bg-cream-dim border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-display text-base text-ink block leading-tight">
+                                    🍳 Campaign Dapur
+                                  </span>
+                                  <span className="text-[11px] font-extrabold text-muted">
+                                    Raih min. ★ untuk buka level berikutnya
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  aria-pressed={dapurChaos}
+                                  onClick={() => {
+                                    unlockAudio();
+                                    playCue('ui_click');
+                                    const next = !dapurChaos;
+                                    setDapurChaosMode(next);
+                                    setDapurChaos(next);
+                                  }}
+                                  className={`min-h-[40px] px-3 py-1 rounded-full border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors shrink-0 ${
+                                    dapurChaos
+                                      ? 'bg-coral text-white shadow-brutal-xs'
+                                      : 'bg-white text-ink hover:bg-cream'
+                                  }`}
+                                  title="Gandakan frekuensi semua hazard (Meja Geser, Ban Berjalan, Kucing, Mati Lampu)"
+                                >
+                                  🌪️ Mode Kacau {dapurChaos ? 'ON' : 'OFF'}
+                                </button>
+                              </div>
+
+                              <div className="space-y-2">
+                                {DAPUR_LEVELS.map((lvl, lvlIdx) => {
+                                  const unlocked = isLevelUnlocked(
+                                    lvlIdx,
+                                    DAPUR_LEVELS,
+                                    dapurProgress,
+                                  );
+                                  const rec = dapurProgress[lvl.id];
+                                  const earnedStars = rec?.bestStars ?? 0;
+                                  const activeLvl = unlocked && dapurLevelId === lvl.id;
+                                  const hazardBadges = getLevelHazardBadges(lvl);
+
+                                  return (
+                                    <button
+                                      key={lvl.id}
+                                      type="button"
+                                      disabled={!unlocked}
+                                      aria-pressed={activeLvl}
+                                      onClick={() => {
+                                        if (!unlocked) return;
+                                        unlockAudio();
+                                        playCue('ui_click');
+                                        setSelectedDapurLevelId(lvl.id);
+                                        setDapurLevelId(lvl.id);
+                                      }}
+                                      className={`w-full min-h-[54px] px-3 py-2 rounded-xl border-[2.5px] border-ink text-left transition-colors ${
+                                        !unlocked
+                                          ? 'bg-cream-high/80 text-muted opacity-70 cursor-not-allowed'
+                                          : activeLvl
+                                            ? 'bg-yellow text-ink shadow-brutal-xs cursor-pointer'
+                                            : 'bg-white text-ink hover:bg-cream cursor-pointer'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-display text-sm leading-tight truncate">
+                                          {unlocked ? `${lvl.order}. ${lvl.name}` : `🔒 ${lvl.order}. ${lvl.name}`}
+                                        </span>
+                                        <span className="text-xs font-black shrink-0">
+                                          {unlocked ? (
+                                            <span
+                                              aria-label={`${earnedStars} dari 3 bintang`}
+                                              className="tracking-tight"
+                                            >
+                                              {'★'.repeat(earnedStars)}
+                                              <span className="opacity-30">
+                                                {'☆'.repeat(3 - earnedStars)}
+                                              </span>
+                                            </span>
+                                          ) : (
+                                            'Terkunci'
+                                          )}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                                        {hazardBadges.length > 0 ? (
+                                          hazardBadges.map((hb) => (
+                                            <span
+                                              key={hb}
+                                              className="text-[10px] font-extrabold bg-white/85 text-ink border border-ink/40 rounded-md px-1.5 py-0.2"
+                                            >
+                                              {hb}
+                                            </span>
+                                          ))
+                                        ) : (
+                                          <span className="text-[10px] font-extrabold text-muted">
+                                            ✨ Dapur Pemula
+                                          </span>
+                                        )}
+                                        {rec && rec.bestScore > 0 && (
+                                          <span className="ml-auto text-[10px] font-extrabold text-muted">
+                                            Rekor: {rec.bestScore}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}

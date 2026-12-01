@@ -40,6 +40,47 @@
         { "id": "telur", "prep": "raw" },
         { "id": "sawi", "prep": "chopped" }
       ]
+    },
+    {
+      "id": "sate",
+      "name": "Sate Ayam",
+      "icon": "🍢",
+      "cookware": "grill",
+      "cookTimeSec": 6.5,
+      "baseScore": 170,
+      "orderDurationSec": 65,
+      "ingredients": [
+        { "id": "ayam", "prep": "chopped" },
+        { "id": "kacang", "prep": "raw" }
+      ]
+    },
+    {
+      "id": "bakso",
+      "name": "Bakso Kuah",
+      "icon": "🍲",
+      "cookware": "simmer_pot",
+      "cookTimeSec": 7.0,
+      "baseScore": 165,
+      "orderDurationSec": 65,
+      "ingredients": [
+        { "id": "bakso", "prep": "raw" },
+        { "id": "mie", "prep": "raw" },
+        { "id": "sawi", "prep": "chopped" }
+      ]
+    },
+    {
+      "id": "gado_gado",
+      "name": "Gado-gado",
+      "icon": "🥗",
+      "cookware": "bowl",
+      "cookTimeSec": 0,
+      "baseScore": 150,
+      "orderDurationSec": 60,
+      "ingredients": [
+        { "id": "sawi", "prep": "chopped" },
+        { "id": "tahu", "prep": "chopped" },
+        { "id": "kacang", "prep": "raw" }
+      ]
     }
   ]
 }

@@ -32,6 +32,10 @@ export const DAPUR_RUSUH_CONFIG = {
   maxTimeBonus: 50,
   tipPerComboStep: 15,
   maxComboTip: 60,
+
+  // Hazard defaults & Mode Kacau multiplier
+  chaosHazardMultiplier: 2.0,
+  defaultBlackoutDurationSec: 5.0,
 } as const;
 
 export type DapurRusuhConfig = {
@@ -61,11 +65,24 @@ export type DapurRusuhConfig = {
   readonly maxTimeBonus: number;
   readonly tipPerComboStep: number;
   readonly maxComboTip: number;
+  readonly chaosHazardMultiplier: number;
+  readonly defaultBlackoutDurationSec: number;
 };
 
-export type IngredientId = 'teh' | 'es' | 'mie' | 'telur' | 'sawi' | 'nasi';
+export type IngredientId =
+  | 'teh'
+  | 'es'
+  | 'mie'
+  | 'telur'
+  | 'sawi'
+  | 'nasi'
+  | 'ayam'
+  | 'kacang'
+  | 'bakso'
+  | 'tahu';
+
 export type PrepState = 'raw' | 'chopped';
-export type CookwareKind = 'pot' | 'pan';
+export type CookwareKind = 'pot' | 'pan' | 'grill' | 'simmer_pot' | 'bowl';
 
 export interface IngredientMeta {
   id: IngredientId;
@@ -82,4 +99,8 @@ export const INGREDIENT_CATALOG: Record<IngredientId, IngredientMeta> = {
   telur: { id: 'telur', label: 'Telur', icon: '🥚', color: '#FDE68A', choppable: false },
   sawi: { id: 'sawi', label: 'Sawi', icon: '🥬', color: '#22C55E', choppable: true },
   nasi: { id: 'nasi', label: 'Nasi', icon: '🍚', color: '#F8FAFC', choppable: false },
+  ayam: { id: 'ayam', label: 'Ayam', icon: '🍗', color: '#F97316', choppable: true },
+  kacang: { id: 'kacang', label: 'Bumbu Kacang', icon: '🥜', color: '#B45309', choppable: false },
+  bakso: { id: 'bakso', label: 'Bakso', icon: '🍡', color: '#A8A29E', choppable: false },
+  tahu: { id: 'tahu', label: 'Tahu', icon: '🧈', color: '#FEF08A', choppable: true },
 };

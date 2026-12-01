@@ -1,0 +1,79 @@
+{
+  "id": "gerobak-tengah",
+  "order": 2,
+  "name": "Gerobak Tengah",
+  "badge": "↔️ Level 2",
+  "description": "Meja geser membelah tim! Bakar Sate Ayam di Panggangan & oper lewat meja geser.",
+  "cols": 13,
+  "rows": 9,
+  "durationSec": 180,
+  "totalPlates": 4,
+  "starThresholds": [280, 560, 920],
+  "allowedRecipes": ["es_teh", "sate", "nasi_goreng"],
+  "hazards": {
+    "movingCounter": {
+      "enabled": true,
+      "axis": "y",
+      "minOffset": 0,
+      "maxOffset": 3,
+      "periodSec": 12,
+      "tiles": [
+        { "col": 6, "row": 1 },
+        { "col": 6, "row": 2 },
+        { "col": 6, "row": 3 },
+        { "col": 6, "row": 4 }
+      ]
+    }
+  },
+  "spawns": [
+    { "col": 3.5, "row": 2.5 },
+    { "col": 9.5, "row": 2.5 },
+    { "col": 3.5, "row": 6.5 },
+    { "col": 9.5, "row": 6.5 }
+  ],
+  "stations": [
+    { "col": 0, "row": 0, "type": "wall" },
+    { "col": 1, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 2, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 3, "row": 0, "type": "meja_kosong" },
+    { "col": 4, "row": 0, "type": "talenan" },
+    { "col": 5, "row": 0, "type": "meja_kosong" },
+    { "col": 6, "row": 0, "type": "wall" },
+    { "col": 7, "row": 0, "type": "meja_kosong" },
+    { "col": 8, "row": 0, "type": "kompor", "cookware": "pan" },
+    { "col": 9, "row": 0, "type": "kompor", "cookware": "pan" },
+    { "col": 10, "row": 0, "type": "wastafel" },
+    { "col": 11, "row": 0, "type": "rak_piring" },
+    { "col": 12, "row": 0, "type": "wall" },
+
+    { "col": 0, "row": 1, "type": "meja_kosong" },
+    { "col": 0, "row": 2, "type": "peti_bahan", "ingredientId": "ayam" },
+    { "col": 0, "row": 3, "type": "peti_bahan", "ingredientId": "kacang" },
+    { "col": 0, "row": 4, "type": "peti_bahan", "ingredientId": "teh" },
+    { "col": 0, "row": 5, "type": "peti_bahan", "ingredientId": "es" },
+    { "col": 0, "row": 6, "type": "peti_bahan", "ingredientId": "nasi" },
+    { "col": 0, "row": 7, "type": "meja_kosong" },
+    { "col": 0, "row": 8, "type": "wall" },
+
+    { "col": 12, "row": 1, "type": "meja_kotor" },
+    { "col": 12, "row": 2, "type": "meja_kosong" },
+    { "col": 12, "row": 3, "type": "loket_antar" },
+    { "col": 12, "row": 4, "type": "loket_antar" },
+    { "col": 12, "row": 5, "type": "meja_kosong" },
+    { "col": 12, "row": 6, "type": "tempat_sampah" },
+    { "col": 12, "row": 7, "type": "meja_kosong" },
+    { "col": 12, "row": 8, "type": "wall" },
+
+    { "col": 1, "row": 8, "type": "meja_kosong" },
+    { "col": 2, "row": 8, "type": "peti_bahan", "ingredientId": "telur" },
+    { "col": 3, "row": 8, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 4, "row": 8, "type": "talenan" },
+    { "col": 5, "row": 8, "type": "meja_kosong" },
+    { "col": 6, "row": 8, "type": "wall" },
+    { "col": 7, "row": 8, "type": "meja_kosong" },
+    { "col": 8, "row": 8, "type": "talenan" },
+    { "col": 9, "row": 8, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 10, "row": 8, "type": "tempat_sampah" },
+    { "col": 11, "row": 8, "type": "meja_kosong" }
+  ]
+}

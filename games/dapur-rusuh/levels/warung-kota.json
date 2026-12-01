@@ -1,11 +1,15 @@
 {
   "id": "warung-kota",
+  "order": 1,
   "name": "Warung Kota",
+  "badge": "🏠 Level 1",
+  "description": "Dapur warung klasik buat pemanasan — Es Teh, Mie Rebus, & Nasi Goreng!",
   "cols": 13,
   "rows": 9,
   "durationSec": 180,
   "totalPlates": 4,
   "starThresholds": [250, 500, 850],
+  "allowedRecipes": ["es_teh", "mie_rebus", "nasi_goreng"],
   "spawns": [
     { "col": 3.5, "row": 2.5 },
     { "col": 8.5, "row": 2.5 },

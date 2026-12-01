@@ -12,7 +12,9 @@ import {
 import {
   RECIPES,
   canAddIngredientToContainer,
+  getRecipesForLevel,
   matchRecipeExact,
+  type ConveyorDir,
   type LevelDefinition,
   type RecipeDefinition,
   type RecipeIngredientReq,
@@ -61,10 +63,39 @@ export interface StationEntity {
   row: number;
   type: StationType;
   ingredientId?: IngredientId;
+  conveyorDir?: ConveyorDir;
   item: HeldItem | null;
   workProgress: number; // [0, 1] for chopping / washing
   cleanPlateCount: number; // used by rak_piring
   dirtyPlateCount: number; // used by meja_kotor & wastafel
+}
+
+export interface MovingCounterTileState {
+  baseCol: number;
+  baseRow: number;
+  item: HeldItem | null;
+}
+
+export interface MovingCounterState {
+  axis: 'x' | 'y';
+  minOffset: number;
+  maxOffset: number;
+  periodSec: number;
+  phaseSec: number;
+  offset: number;
+  tiles: MovingCounterTileState[];
+}
+
+export interface CatHazardState {
+  x: number;
+  y: number;
+  facingX: number;
+  speedTilesPerSec: number;
+  phase: 'stalking' | 'fleeing';
+  targetKey: string | null;
+  exitX: number;
+  exitY: number;
+  stolenItem: HeldItem | null;
 }
 
 export interface OrderTicket {
@@ -98,10 +129,12 @@ export interface ChefEntity {
   smoothX: number;
   smoothY: number;
   actionHeld: boolean;
+  chopAudioTimerSec: number;
 
   heldItem: HeldItem | null;
   targetCol: number | null;
   targetRow: number | null;
+  targetMovingIndex: number | null;
   completedSteps: number; // chops + washes + plates + serves (for MVP badge)
 }
 
@@ -120,18 +153,27 @@ export type DapurSimEvent =
   | { type: 'item_picked'; playerId: string; label: string }
   | { type: 'item_placed'; playerId: string }
   | { type: 'handover'; fromPlayerId: string; toPlayerId: string }
+  | { type: 'chop_tick'; col: number; row: number }
   | { type: 'chop_complete'; playerId: string; col: number; row: number }
   | { type: 'wash_complete'; playerId: string; col: number; row: number }
+  | { type: 'plate_clink'; col: number; row: number }
   | { type: 'cook_ready'; col: number; row: number; dishId: string }
   | { type: 'burn_warning'; col: number; row: number }
   | { type: 'cook_burnt'; col: number; row: number }
+  | { type: 'order_arrived'; recipeId: string }
   | { type: 'order_served'; playerId: string; recipeId: string; points: number; tip: number }
   | { type: 'serve_rejected'; playerId: string; reason: string }
   | { type: 'order_expired'; recipeId: string; penalty: number }
+  | { type: 'cat_spawned' }
+  | { type: 'cat_stole'; itemLabel: string; col: number; row: number }
+  | { type: 'blackout_start'; durationSec: number }
+  | { type: 'blackout_end' }
   | { type: 'match_finished' };
 
 export interface DapurMatchSummary {
+  levelId: string;
   levelName: string;
+  chaosMode: boolean;
   teamScore: number;
   stars: number;
   starThresholds: [number, number, number];
@@ -142,6 +184,7 @@ export interface DapurMatchSummary {
   mvpPlayerName: string | null;
   mvpSteps: number;
   stepsByPlayer: Record<string, number>;
+  unlockedNextLevelName?: string | null;
 }
 
 export interface DapurState {
@@ -151,6 +194,7 @@ export interface DapurState {
   level: LevelDefinition;
   recipes: readonly RecipeDefinition[];
   rng: SeededRng;
+  chaosMode: boolean;
   phase: DapurPhase;
   countdownRemainingSec: number;
   lastCountdownInteger: number;
@@ -158,6 +202,14 @@ export interface DapurState {
   elapsedSec: number;
 
   stations: Map<string, StationEntity>;
+  movingCounter: MovingCounterState | null;
+  conveyorTimerSec: number;
+  conveyorAnimPhase: number;
+  cat: CatHazardState | null;
+  catSpawnTimerSec: number;
+  blackoutRemainingSec: number;
+  blackoutCooldownSec: number;
+
   chefs: ChefEntity[];
   orders: OrderTicket[];
   nextOrderId: number;
@@ -177,6 +229,17 @@ function clamp(v: number, min: number, max: number): number {
 
 export function tileKey(col: number, row: number): string {
   return `${col},${row}`;
+}
+
+export function getMovingTileCoords(
+  mc: MovingCounterState,
+  index: number,
+): { x: number; y: number } {
+  const tile = mc.tiles[index]!;
+  return {
+    x: tile.baseCol + (mc.axis === 'x' ? mc.offset : 0),
+    y: tile.baseRow + (mc.axis === 'y' ? mc.offset : 0),
+  };
 }
 
 export function createCookwareItem(cookware: CookwareKind): CookwareItem {
@@ -199,6 +262,16 @@ export function createCleanPlate(): PlateItem {
 
 export function createDirtyPlate(): PlateItem {
   return { kind: 'plate', dirty: true, dishId: null, ingredients: [] };
+}
+
+export function isCookwareHeatedStation(type: StationType, cookware: CookwareKind): boolean {
+  if (type === 'kompor') {
+    return cookware === 'pot' || cookware === 'pan' || cookware === 'simmer_pot';
+  }
+  if (type === 'panggangan') {
+    return cookware === 'grill';
+  }
+  return false;
 }
 
 export function formatHeldItemLabel(
@@ -228,15 +301,21 @@ export function formatHeldItemLabel(
     return { icon: '🍽️', label: 'Piring Bersih' };
   }
 
-  const baseIcon = item.cookware === 'pot' ? '🍲' : '🍳';
-  const baseName = item.cookware === 'pot' ? 'Panci' : 'Wajan';
-  if (item.state === 'burnt') return { icon: '🔥', label: `${baseName} Gosong!` };
-  if (item.state === 'cleaning') return { icon: '🧼', label: `${baseName} Dibersihkan` };
+  const cookwareLabels: Record<CookwareKind, { icon: string; name: string }> = {
+    pot: { icon: '🍲', name: 'Panci' },
+    pan: { icon: '🍳', name: 'Wajan' },
+    grill: { icon: '🔥', name: 'Panggangan' },
+    simmer_pot: { icon: '🥘', name: 'Panci Kuah' },
+    bowl: { icon: '🥗', name: 'Mangkuk' },
+  };
+  const info = cookwareLabels[item.cookware];
+  if (item.state === 'burnt') return { icon: '🔥', label: `${info.name} Gosong!` };
+  if (item.state === 'cleaning') return { icon: '🧼', label: `${info.name} Dibersihkan` };
   if (item.dishId && (item.state === 'ready' || item.state === 'warning')) {
     const rec = recipes.find((r) => r.id === item.dishId);
-    return { icon: rec?.icon ?? baseIcon, label: `${baseName} ${rec?.name ?? ''}`.trim() };
+    return { icon: rec?.icon ?? info.icon, label: `${info.name} ${rec?.name ?? ''}`.trim() };
   }
-  return { icon: baseIcon, label: baseName };
+  return { icon: info.icon, label: info.name };
 }
 
 export function computeStars(score: number, thresholds: [number, number, number]): number {
@@ -246,7 +325,7 @@ export function computeStars(score: number, thresholds: [number, number, number]
   return 0;
 }
 
-function spawnOrder(state: DapurState): void {
+function spawnOrder(state: DapurState, emitEvent = false, events?: DapurSimEvent[]): void {
   if (state.orders.length >= state.config.maxActiveOrders || state.recipes.length === 0) return;
   const recipe = state.recipes[state.rng.int(0, state.recipes.length - 1)]!;
   state.orders.push({
@@ -255,6 +334,9 @@ function spawnOrder(state: DapurState): void {
     timeRemainingSec: recipe.orderDurationSec,
     durationSec: recipe.orderDurationSec,
   });
+  if (emitEvent && events) {
+    events.push({ type: 'order_arrived', recipeId: recipe.id });
+  }
 }
 
 export function createDapurState(
@@ -262,7 +344,8 @@ export function createDapurState(
   level: LevelDefinition,
   seed: number,
   configOverrides: Partial<DapurRusuhConfig> = {},
-  recipes: readonly RecipeDefinition[] = RECIPES,
+  recipesOverride?: readonly RecipeDefinition[],
+  options: { chaosMode?: boolean } = {},
 ): DapurState {
   const config: DapurRusuhConfig = {
     ...DAPUR_RUSUH_CONFIG,
@@ -270,17 +353,30 @@ export function createDapurState(
     ...configOverrides,
   };
   const rng = createSeededRng(seed);
+  const chaosMode = Boolean(options.chaosMode);
+  const freqMult = chaosMode ? config.chaosHazardMultiplier : 1;
+  const recipes = recipesOverride ?? getRecipesForLevel(level, RECIPES);
 
   const stations = new Map<string, StationEntity>();
   let firstPlateRack: StationEntity | null = null;
 
   for (const st of level.stations) {
+    let initialItem: HeldItem | null = null;
+    if (st.type === 'kompor' && st.cookware) {
+      initialItem = createCookwareItem(st.cookware);
+    } else if (st.type === 'panggangan') {
+      initialItem = createCookwareItem('grill');
+    } else if (st.type === 'meja_kosong' && st.cookware) {
+      initialItem = createCookwareItem(st.cookware);
+    }
+
     const entity: StationEntity = {
       col: st.col,
       row: st.row,
       type: st.type,
       ingredientId: st.ingredientId,
-      item: st.type === 'kompor' && st.cookware ? createCookwareItem(st.cookware) : null,
+      conveyorDir: st.conveyorDir,
+      item: initialItem,
       workProgress: 0,
       cleanPlateCount: 0,
       dirtyPlateCount: 0,
@@ -291,9 +387,46 @@ export function createDapurState(
     stations.set(tileKey(st.col, st.row), entity);
   }
 
+  // Instantiate conveyor belt tiles from per-level hazards JSON
+  const cbDef = level.hazards?.conveyorBelt;
+  if (cbDef?.enabled) {
+    for (const tile of cbDef.tiles) {
+      stations.set(tileKey(tile.col, tile.row), {
+        col: tile.col,
+        row: tile.row,
+        type: 'conveyor',
+        conveyorDir: tile.dir,
+        item: null,
+        workProgress: 0,
+        cleanPlateCount: 0,
+        dirtyPlateCount: 0,
+      });
+    }
+  }
+
   if (firstPlateRack) {
     firstPlateRack.cleanPlateCount = level.totalPlates;
   }
+
+  // Instantiate moving counter from per-level hazards JSON
+  const mcDef = level.hazards?.movingCounter;
+  const movingCounter: MovingCounterState | null = mcDef?.enabled
+    ? {
+        axis: mcDef.axis,
+        minOffset: mcDef.minOffset,
+        maxOffset: mcDef.maxOffset,
+        periodSec: mcDef.periodSec,
+        phaseSec: 0,
+        offset: mcDef.minOffset,
+        tiles: mcDef.tiles.map((t) => ({ baseCol: t.col, baseRow: t.row, item: null })),
+      }
+    : null;
+
+  const klDef = level.hazards?.kucingLewat;
+  const catSpawnTimerSec = klDef?.enabled ? (klDef.intervalSec * 0.7) / freqMult : Infinity;
+
+  const mlDef = level.hazards?.matiLampu;
+  const blackoutCooldownSec = mlDef?.enabled ? (mlDef.intervalSec * 0.75) / freqMult : Infinity;
 
   const chefs: ChefEntity[] = players.slice(0, 4).map((p, idx) => {
     const spawn = level.spawns[idx % level.spawns.length]!;
@@ -315,9 +448,11 @@ export function createDapurState(
       smoothX: 0,
       smoothY: 0,
       actionHeld: false,
+      chopAudioTimerSec: 0,
       heldItem: null,
       targetCol: null,
       targetRow: null,
+      targetMovingIndex: null,
       completedSteps: 0,
     };
   });
@@ -329,12 +464,20 @@ export function createDapurState(
     level,
     recipes,
     rng,
+    chaosMode,
     phase: config.countdownSec > 0 ? 'countdown' : 'playing',
     countdownRemainingSec: config.countdownSec,
     lastCountdownInteger: Math.ceil(config.countdownSec),
     timeRemainingSec: config.levelDurationSec,
     elapsedSec: 0,
     stations,
+    movingCounter,
+    conveyorTimerSec: 0,
+    conveyorAnimPhase: 0,
+    cat: null,
+    catSpawnTimerSec,
+    blackoutRemainingSec: 0,
+    blackoutCooldownSec,
     chefs,
     orders: [],
     nextOrderId: 1,
@@ -382,7 +525,7 @@ export function setDapurActionHold(
 }
 
 /**
- * Pure helper selecting the nearest interactable station tile in front of `chef`.
+ * Pure helper selecting the nearest interactable static station tile in front of `chef`.
  */
 export function findInteractionTarget(
   state: DapurState,
@@ -431,11 +574,58 @@ export function findInteractionTarget(
   return best;
 }
 
+export function findMovingCounterTarget(
+  state: DapurState,
+  chef: ChefEntity,
+): number | null {
+  const mc = state.movingCounter;
+  if (!mc) return null;
+
+  let bestIdx: number | null = null;
+  let bestScore = Infinity;
+  for (let i = 0; i < mc.tiles.length; i += 1) {
+    const pos = getMovingTileCoords(mc, i);
+    const cx = pos.x + 0.5;
+    const cy = pos.y + 0.5;
+    const dx = cx - chef.x;
+    const dy = cy - chef.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 1.38) continue;
+
+    const dot = (dx * chef.facingX + dy * chef.facingY) / (dist || 1);
+    if (dot < 0.25) continue;
+
+    const score = dist - dot * 0.4;
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 function updateAllInteractionTargets(state: DapurState): void {
   for (const chef of state.chefs) {
-    const target = findInteractionTarget(state, chef);
-    chef.targetCol = target ? target.col : null;
-    chef.targetRow = target ? target.row : null;
+    const movingIdx = findMovingCounterTarget(state, chef);
+    const station = findInteractionTarget(state, chef);
+
+    if (movingIdx !== null && state.movingCounter) {
+      const mPos = getMovingTileCoords(state.movingCounter, movingIdx);
+      const mDist = Math.hypot(mPos.x + 0.5 - chef.x, mPos.y + 0.5 - chef.y);
+      const sDist = station
+        ? Math.hypot(station.col + 0.5 - chef.x, station.row + 0.5 - chef.y)
+        : Infinity;
+      if (mDist <= sDist) {
+        chef.targetMovingIndex = movingIdx;
+        chef.targetCol = null;
+        chef.targetRow = null;
+        continue;
+      }
+    }
+
+    chef.targetMovingIndex = null;
+    chef.targetCol = station ? station.col : null;
+    chef.targetRow = station ? station.row : null;
   }
 }
 
@@ -477,11 +667,12 @@ function tryAddIngredientToCookware(
   cw.ingredients.push(req);
   const matched = matchRecipeExact(recipes, cw.ingredients, cw.cookware);
   if (matched) {
-    cw.state = 'cooking';
     cw.dishId = matched.id;
     cw.cookDurationSec = matched.cookTimeSec;
     cw.cookTimerSec = 0;
     cw.burnTimerSec = 0;
+    // Cold assembly containers (like Gado-gado bowl with cookTimeSec === 0) are immediately ready!
+    cw.state = matched.cookTimeSec <= 0 ? 'ready' : 'cooking';
   }
   return true;
 }
@@ -504,6 +695,79 @@ function tryPlateFromCookware(cw: CookwareItem, plate: PlateItem): boolean {
 }
 
 /**
+ * Shared pick / place / combine handler for counter-like surfaces
+ * (`meja_kosong`, `conveyor`, and `movingCounter` tiles).
+ */
+function interactWithCounterSlot(
+  state: DapurState,
+  chef: ChefEntity,
+  slot: { item: HeldItem | null },
+  col: number,
+  row: number,
+  events: DapurSimEvent[],
+): void {
+  const held = chef.heldItem;
+  const onCounter = slot.item;
+  const playerId = chef.playerId;
+
+  if (!held && onCounter) {
+    chef.heldItem = onCounter;
+    slot.item = null;
+    events.push({
+      type: 'item_picked',
+      playerId,
+      label: formatHeldItemLabel(onCounter, state.recipes).label,
+    });
+  } else if (held && !onCounter) {
+    slot.item = held;
+    chef.heldItem = null;
+    events.push({ type: 'item_placed', playerId });
+  } else if (held && onCounter) {
+    if (held.kind === 'ingredient' && onCounter.kind === 'plate') {
+      if (tryCombineIngredientOntoPlate(state.recipes, onCounter, held)) {
+        chef.heldItem = null;
+        events.push({ type: 'item_placed', playerId });
+        if (onCounter.dishId) events.push({ type: 'plate_clink', col, row });
+      }
+    } else if (held.kind === 'plate' && onCounter.kind === 'ingredient') {
+      if (tryCombineIngredientOntoPlate(state.recipes, held, onCounter)) {
+        slot.item = null;
+        events.push({
+          type: 'item_picked',
+          playerId,
+          label: formatHeldItemLabel(held, state.recipes).label,
+        });
+        if (held.dishId) events.push({ type: 'plate_clink', col, row });
+      }
+    } else if (held.kind === 'cookware' && onCounter.kind === 'plate') {
+      if (tryPlateFromCookware(held, onCounter)) {
+        chef.completedSteps += 1;
+        events.push({ type: 'item_placed', playerId });
+        events.push({ type: 'plate_clink', col, row });
+      }
+    } else if (held.kind === 'plate' && onCounter.kind === 'cookware') {
+      if (tryPlateFromCookware(onCounter, held)) {
+        chef.completedSteps += 1;
+        events.push({
+          type: 'item_picked',
+          playerId,
+          label: formatHeldItemLabel(held, state.recipes).label,
+        });
+        events.push({ type: 'plate_clink', col, row });
+      }
+    } else if (held.kind === 'ingredient' && onCounter.kind === 'cookware') {
+      if (tryAddIngredientToCookware(state.recipes, onCounter, held)) {
+        chef.heldItem = null;
+        events.push({ type: 'item_placed', playerId });
+        if (onCounter.state === 'ready' && onCounter.dishId) {
+          events.push({ type: 'cook_ready', col, row, dishId: onCounter.dishId });
+        }
+      }
+    }
+  }
+}
+
+/**
  * Pure Button-A ("Ambil / Taruh / Oper / Saji") interaction handler.
  */
 export function interactPrimaryPure(
@@ -516,8 +780,30 @@ export function interactPrimaryPure(
   const chef = state.chefs.find((c) => c.playerId === playerId);
   if (!chef) return events;
 
-  // 1. Check direct teammate handover if chef is holding an item and facing an empty-handed teammate
+  // Check moving counter target first if chef is directly targeting it
+  const movingIdx = findMovingCounterTarget(state, chef);
   const targetStation = findInteractionTarget(state, chef);
+
+  if (movingIdx !== null && state.movingCounter) {
+    const mPos = getMovingTileCoords(state.movingCounter, movingIdx);
+    const mDist = Math.hypot(mPos.x + 0.5 - chef.x, mPos.y + 0.5 - chef.y);
+    const sDist = targetStation
+      ? Math.hypot(targetStation.col + 0.5 - chef.x, targetStation.row + 0.5 - chef.y)
+      : Infinity;
+    if (mDist <= sDist) {
+      interactWithCounterSlot(
+        state,
+        chef,
+        state.movingCounter.tiles[movingIdx]!,
+        mPos.x,
+        mPos.y,
+        events,
+      );
+      return events;
+    }
+  }
+
+  // 1. Check direct teammate handover if chef is holding an item and facing an empty-handed teammate
   if (!targetStation && chef.heldItem) {
     for (const mate of state.chefs) {
       if (mate.playerId === chef.playerId || mate.heldItem !== null) continue;
@@ -570,6 +856,25 @@ export function interactPrimaryPure(
             playerId,
             label: formatHeldItemLabel(held, state.recipes).label,
           });
+          if (held.dishId) {
+            events.push({ type: 'plate_clink', col: targetStation.col, row: targetStation.row });
+          }
+        }
+      } else if (held.kind === 'cookware') {
+        if (tryAddIngredientToCookware(state.recipes, held, fresh)) {
+          events.push({
+            type: 'item_picked',
+            playerId,
+            label: formatHeldItemLabel(held, state.recipes).label,
+          });
+          if (held.state === 'ready' && held.dishId) {
+            events.push({
+              type: 'cook_ready',
+              col: targetStation.col,
+              row: targetStation.row,
+              dishId: held.dishId,
+            });
+          }
         }
       }
       return events;
@@ -580,6 +885,7 @@ export function interactPrimaryPure(
         targetStation.cleanPlateCount -= 1;
         chef.heldItem = createCleanPlate();
         events.push({ type: 'item_picked', playerId, label: 'Piring Bersih' });
+        events.push({ type: 'plate_clink', col: targetStation.col, row: targetStation.row });
       } else if (
         held &&
         held.kind === 'plate' &&
@@ -590,6 +896,7 @@ export function interactPrimaryPure(
         targetStation.cleanPlateCount += 1;
         chef.heldItem = null;
         events.push({ type: 'item_placed', playerId });
+        events.push({ type: 'plate_clink', col: targetStation.col, row: targetStation.row });
       }
       return events;
     }
@@ -609,7 +916,6 @@ export function interactPrimaryPure(
         chef.heldItem = null;
         events.push({ type: 'item_placed', playerId });
       } else if (!held && targetStation.dirtyPlateCount > 0 && targetStation.workProgress === 0) {
-        // Allow picking back up if placed accidentally
         targetStation.dirtyPlateCount -= 1;
         chef.heldItem = createDirtyPlate();
         events.push({ type: 'item_picked', playerId, label: 'Piring Kotor' });
@@ -652,15 +958,43 @@ export function interactPrimaryPure(
             label: formatHeldItemLabel(held, state.recipes).label,
           });
         }
+      } else if (
+        held &&
+        held.kind === 'cookware' &&
+        targetStation.item?.kind === 'ingredient'
+      ) {
+        if (tryAddIngredientToCookware(state.recipes, held, targetStation.item)) {
+          targetStation.item = null;
+          targetStation.workProgress = 0;
+          events.push({
+            type: 'item_picked',
+            playerId,
+            label: formatHeldItemLabel(held, state.recipes).label,
+          });
+          if (held.state === 'ready' && held.dishId) {
+            events.push({
+              type: 'cook_ready',
+              col: targetStation.col,
+              row: targetStation.row,
+              dishId: held.dishId,
+            });
+          }
+        }
       }
       return events;
     }
 
-    case 'kompor': {
+    case 'kompor':
+    case 'panggangan': {
       const stationItem = targetStation.item;
 
-      // Place cookware onto empty stove
-      if (!stationItem && held && held.kind === 'cookware') {
+      // Place compatible cookware onto empty stove / grill
+      if (
+        !stationItem &&
+        held &&
+        held.kind === 'cookware' &&
+        isCookwareHeatedStation(targetStation.type, held.cookware)
+      ) {
         targetStation.item = held;
         chef.heldItem = null;
         events.push({ type: 'item_placed', playerId });
@@ -668,7 +1002,6 @@ export function interactPrimaryPure(
       }
 
       if (stationItem && stationItem.kind === 'cookware') {
-        // Empty hands -> pick up cookware (e.g. to pour or trash burnt pot/pan)
         if (!held) {
           chef.heldItem = stationItem;
           targetStation.item = null;
@@ -680,7 +1013,6 @@ export function interactPrimaryPure(
           return events;
         }
 
-        // Holding ingredient -> add into pot/pan
         if (held.kind === 'ingredient') {
           if (tryAddIngredientToCookware(state.recipes, stationItem, held)) {
             chef.heldItem = null;
@@ -689,7 +1021,6 @@ export function interactPrimaryPure(
           return events;
         }
 
-        // Holding clean empty plate -> plate cooked dish straight from pot/pan!
         if (held.kind === 'plate') {
           if (tryPlateFromCookware(stationItem, held)) {
             chef.completedSteps += 1;
@@ -698,6 +1029,7 @@ export function interactPrimaryPure(
               playerId,
               label: formatHeldItemLabel(held, state.recipes).label,
             });
+            events.push({ type: 'plate_clink', col: targetStation.col, row: targetStation.row });
           }
           return events;
         }
@@ -705,57 +1037,16 @@ export function interactPrimaryPure(
       return events;
     }
 
-    case 'meja_kosong': {
-      const onCounter = targetStation.item;
-      if (!held && onCounter) {
-        chef.heldItem = onCounter;
-        targetStation.item = null;
-        events.push({
-          type: 'item_picked',
-          playerId,
-          label: formatHeldItemLabel(onCounter, state.recipes).label,
-        });
-      } else if (held && !onCounter) {
-        targetStation.item = held;
-        chef.heldItem = null;
-        events.push({ type: 'item_placed', playerId });
-      } else if (held && onCounter) {
-        // Combining interactions on empty counter
-        if (held.kind === 'ingredient' && onCounter.kind === 'plate') {
-          if (tryCombineIngredientOntoPlate(state.recipes, onCounter, held)) {
-            chef.heldItem = null;
-            events.push({ type: 'item_placed', playerId });
-          }
-        } else if (held.kind === 'plate' && onCounter.kind === 'ingredient') {
-          if (tryCombineIngredientOntoPlate(state.recipes, held, onCounter)) {
-            targetStation.item = null;
-            events.push({
-              type: 'item_picked',
-              playerId,
-              label: formatHeldItemLabel(held, state.recipes).label,
-            });
-          }
-        } else if (held.kind === 'cookware' && onCounter.kind === 'plate') {
-          if (tryPlateFromCookware(held, onCounter)) {
-            chef.completedSteps += 1;
-            events.push({ type: 'item_placed', playerId });
-          }
-        } else if (held.kind === 'plate' && onCounter.kind === 'cookware') {
-          if (tryPlateFromCookware(onCounter, held)) {
-            chef.completedSteps += 1;
-            events.push({
-              type: 'item_picked',
-              playerId,
-              label: formatHeldItemLabel(held, state.recipes).label,
-            });
-          }
-        } else if (held.kind === 'ingredient' && onCounter.kind === 'cookware') {
-          if (tryAddIngredientToCookware(state.recipes, onCounter, held)) {
-            chef.heldItem = null;
-            events.push({ type: 'item_placed', playerId });
-          }
-        }
-      }
+    case 'meja_kosong':
+    case 'conveyor': {
+      interactWithCounterSlot(
+        state,
+        chef,
+        targetStation,
+        targetStation.col,
+        targetStation.row,
+        events,
+      );
       return events;
     }
 
@@ -793,9 +1084,7 @@ export function interactPrimaryPure(
     case 'loket_antar': {
       if (!held || held.kind !== 'plate' || held.dirty) return events;
 
-      // Must be a completed dish matching an active order
       if (!held.dishId) {
-        // Incomplete/empty plate served -> rejected, returns immediately as dirty plate!
         chef.heldItem = null;
         const returnCounter = findStationByType(state, 'meja_kotor');
         if (returnCounter) returnCounter.dirtyPlateCount += 1;
@@ -808,7 +1097,6 @@ export function interactPrimaryPure(
         return events;
       }
 
-      // Pick matching active order with the least time left
       let bestIdx = -1;
       let minRemaining = Infinity;
       for (let i = 0; i < state.orders.length; i += 1) {
@@ -820,7 +1108,6 @@ export function interactPrimaryPure(
       }
 
       if (bestIdx === -1) {
-        // Wrong dish -> rejected & immediately returns as dirty plate
         chef.heldItem = null;
         const returnCounter = findStationByType(state, 'meja_kotor');
         if (returnCounter) returnCounter.dirtyPlateCount += 1;
@@ -847,14 +1134,13 @@ export function interactPrimaryPure(
       chef.completedSteps += 1;
       chef.heldItem = null;
 
-      // Schedule dirty plate to return to meja_kotor after delay
       state.pendingPlateReturns.push({ remainingSec: state.config.plateReturnDelaySec });
 
-      // Ensure kitchen always keeps moving if all tickets cleared
       if (state.orders.length === 0) {
-        spawnOrder(state);
+        spawnOrder(state, true, events);
       }
 
+      events.push({ type: 'plate_clink', col: targetStation.col, row: targetStation.row });
       events.push({
         type: 'order_served',
         playerId,
@@ -870,6 +1156,34 @@ export function interactPrimaryPure(
   }
 }
 
+function resolveCircleVsRect(
+  chef: ChefEntity,
+  r: number,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number,
+): void {
+  const closestX = clamp(chef.x, rx, rx + rw);
+  const closestY = clamp(chef.y, ry, ry + rh);
+  const dx = chef.x - closestX;
+  const dy = chef.y - closestY;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq < r * r) {
+    const dist = Math.sqrt(distSq);
+    if (dist > 1e-5) {
+      const push = r - dist;
+      chef.x += (dx / dist) * push;
+      chef.y += (dy / dist) * push;
+    } else {
+      // Push perpendicular out of center
+      const cx = rx + rw * 0.5;
+      chef.x += chef.x < cx ? -r : r;
+    }
+  }
+}
+
 function resolveCircleVsSolidTiles(state: DapurState, chef: ChefEntity): void {
   const r = state.config.playerRadius;
   const minCol = Math.max(0, Math.floor(chef.x - r) - 1);
@@ -880,23 +1194,15 @@ function resolveCircleVsSolidTiles(state: DapurState, chef: ChefEntity): void {
   for (let row = minRow; row <= maxRow; row += 1) {
     for (let col = minCol; col <= maxCol; col += 1) {
       if (!state.stations.has(tileKey(col, row))) continue;
+      resolveCircleVsRect(chef, r, col, row, 1, 1);
+    }
+  }
 
-      const closestX = clamp(chef.x, col, col + 1);
-      const closestY = clamp(chef.y, row, row + 1);
-      const dx = chef.x - closestX;
-      const dy = chef.y - closestY;
-      const distSq = dx * dx + dy * dy;
-
-      if (distSq < r * r) {
-        const dist = Math.sqrt(distSq);
-        if (dist > 1e-5) {
-          const push = r - dist;
-          chef.x += (dx / dist) * push;
-          chef.y += (dy / dist) * push;
-        } else {
-          chef.y += r;
-        }
-      }
+  // Also resolve against sliding moving counter tiles
+  if (state.movingCounter) {
+    for (let i = 0; i < state.movingCounter.tiles.length; i += 1) {
+      const pos = getMovingTileCoords(state.movingCounter, i);
+      resolveCircleVsRect(chef, r, pos.x, pos.y, 1, 1);
     }
   }
 
@@ -906,7 +1212,7 @@ function resolveCircleVsSolidTiles(state: DapurState, chef: ChefEntity): void {
 
 function tickCookware(
   cw: CookwareItem,
-  onStove: boolean,
+  isHeated: boolean,
   col: number,
   row: number,
   dt: number,
@@ -921,7 +1227,8 @@ function tickCookware(
     return;
   }
 
-  if (!onStove) return;
+  // Cold assembly containers (bowl) never heat or burn
+  if (!isHeated || cw.cookware === 'bowl') return;
 
   if (cw.state === 'cooking') {
     cw.cookTimerSec += dt;
@@ -948,6 +1255,209 @@ function tickCookware(
   }
 }
 
+function stepMovingCounterHazard(state: DapurState, dt: number, freqMult: number): void {
+  const mc = state.movingCounter;
+  if (!mc) return;
+  const effectivePeriod = Math.max(1.5, mc.periodSec / freqMult);
+  mc.phaseSec = (mc.phaseSec + dt) % effectivePeriod;
+  const u = 0.5 - 0.5 * Math.cos((2 * Math.PI * mc.phaseSec) / effectivePeriod);
+  mc.offset = mc.minOffset + (mc.maxOffset - mc.minOffset) * u;
+}
+
+function dirDelta(dir: ConveyorDir): { dc: number; dr: number } {
+  switch (dir) {
+    case 'right':
+      return { dc: 1, dr: 0 };
+    case 'left':
+      return { dc: -1, dr: 0 };
+    case 'down':
+      return { dc: 0, dr: 1 };
+    case 'up':
+      return { dc: 0, dr: -1 };
+  }
+}
+
+function stepConveyorHazard(state: DapurState, dt: number, freqMult: number): void {
+  const cbDef = state.level.hazards?.conveyorBelt;
+  if (!cbDef?.enabled) return;
+
+  const speed = cbDef.speedTilesPerSec * freqMult;
+  state.conveyorAnimPhase = (state.conveyorAnimPhase + dt * speed) % 1;
+  state.conveyorTimerSec += dt * speed;
+  if (state.conveyorTimerSec < 1) return;
+  state.conveyorTimerSec -= 1;
+
+  // Move items from downstream to upstream so chains glide cleanly without overwriting
+  const beltStations: StationEntity[] = [];
+  for (const st of state.stations.values()) {
+    if (st.type === 'conveyor' && st.conveyorDir) {
+      beltStations.push(st);
+    }
+  }
+
+  // Sort downstream first based on primary direction
+  beltStations.sort((a, b) => {
+    const dir = a.conveyorDir ?? 'right';
+    if (dir === 'right') return b.col - a.col;
+    if (dir === 'left') return a.col - b.col;
+    if (dir === 'down') return b.row - a.row;
+    return a.row - b.row;
+  });
+
+  for (const st of beltStations) {
+    if (!st.item || !st.conveyorDir) continue;
+    const { dc, dr } = dirDelta(st.conveyorDir);
+    const next = state.stations.get(tileKey(st.col + dc, st.row + dr));
+    if (next && next.type === 'conveyor' && next.item === null) {
+      next.item = st.item;
+      st.item = null;
+    }
+  }
+}
+
+function findUnattendedStealableTarget(state: DapurState): StationEntity | null {
+  let best: StationEntity | null = null;
+  let bestDistToChef = -1;
+
+  for (const st of state.stations.values()) {
+    if (st.type !== 'meja_kosong' && st.type !== 'conveyor') continue;
+    if (!st.item) continue;
+    // Never permanently steal cookware (pot/pan/grill/simmer_pot/bowl)
+    if (st.item.kind === 'cookware') continue;
+
+    // Measure nearest chef distance (prefer truly unattended items!)
+    let minChefDist = Infinity;
+    for (const chef of state.chefs) {
+      const d = Math.hypot(st.col + 0.5 - chef.x, st.row + 0.5 - chef.y);
+      if (d < minChefDist) minChefDist = d;
+    }
+    if (minChefDist > bestDistToChef) {
+      bestDistToChef = minChefDist;
+      best = st;
+    }
+  }
+  return best;
+}
+
+function stepKucingLewatHazard(
+  state: DapurState,
+  dt: number,
+  freqMult: number,
+  events: DapurSimEvent[],
+): void {
+  const klDef = state.level.hazards?.kucingLewat;
+  if (!klDef?.enabled) return;
+
+  if (!state.cat) {
+    state.catSpawnTimerSec -= dt;
+    if (state.catSpawnTimerSec <= 0) {
+      state.catSpawnTimerSec = klDef.intervalSec / freqMult;
+      const fromLeft = state.rng.next() < 0.5;
+      const laneY = state.rng.next() < 0.5 ? 2.5 : Math.max(2.5, state.level.rows - 2.5);
+      const startX = fromLeft ? -0.6 : state.level.cols + 0.6;
+      const exitX = fromLeft ? state.level.cols + 0.9 : -0.9;
+      const target = findUnattendedStealableTarget(state);
+
+      state.cat = {
+        x: startX,
+        y: laneY,
+        facingX: fromLeft ? 1 : -1,
+        speedTilesPerSec: klDef.speedTilesPerSec * (state.chaosMode ? 1.18 : 1),
+        phase: target ? 'stalking' : 'fleeing',
+        targetKey: target ? tileKey(target.col, target.row) : null,
+        exitX,
+        exitY: laneY,
+        stolenItem: null,
+      };
+      events.push({ type: 'cat_spawned' });
+    }
+    return;
+  }
+
+  const cat = state.cat;
+  if (cat.phase === 'stalking') {
+    // Re-check if target still has a stealable item; else look for another unattended item
+    let targetSt = cat.targetKey ? state.stations.get(cat.targetKey) ?? null : null;
+    if (!targetSt || !targetSt.item || targetSt.item.kind === 'cookware') {
+      targetSt = findUnattendedStealableTarget(state);
+      cat.targetKey = targetSt ? tileKey(targetSt.col, targetSt.row) : null;
+    }
+
+    if (!targetSt) {
+      cat.phase = 'fleeing';
+      return;
+    }
+
+    const tx = targetSt.col + 0.5;
+    const ty = targetSt.row + 0.5;
+    const dx = tx - cat.x;
+    const dy = ty - cat.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist <= 0.72) {
+      // Steal the unattended item!
+      const stolen = targetSt.item!;
+      targetSt.item = null;
+      cat.stolenItem = stolen;
+      // Preserve total plate count if cat swipes a plate
+      if (stolen.kind === 'plate') {
+        state.pendingPlateReturns.push({ remainingSec: state.config.plateReturnDelaySec });
+      }
+      const label = formatHeldItemLabel(stolen, state.recipes).label;
+      events.push({ type: 'cat_stole', itemLabel: label, col: targetSt.col, row: targetSt.row });
+      cat.phase = 'fleeing';
+      cat.exitX = cat.x < state.level.cols * 0.5 ? -0.9 : state.level.cols + 0.9;
+      cat.exitY = cat.y;
+      return;
+    }
+
+    const step = Math.min(dist, cat.speedTilesPerSec * dt);
+    cat.x += (dx / dist) * step;
+    cat.y += (dy / dist) * step;
+    if (Math.abs(dx) > 0.05) cat.facingX = dx > 0 ? 1 : -1;
+    return;
+  }
+
+  // Fleeing off map!
+  const dx = cat.exitX - cat.x;
+  const dy = cat.exitY - cat.y;
+  const dist = Math.hypot(dx, dy);
+  const fleeSpeed = cat.speedTilesPerSec * (cat.stolenItem ? 1.5 : 1.15);
+  if (dist <= 0.25) {
+    state.cat = null;
+    return;
+  }
+  const step = Math.min(dist, fleeSpeed * dt);
+  cat.x += (dx / dist) * step;
+  cat.y += (dy / dist) * step;
+  if (Math.abs(dx) > 0.05) cat.facingX = dx > 0 ? 1 : -1;
+}
+
+function stepMatiLampuHazard(
+  state: DapurState,
+  dt: number,
+  freqMult: number,
+  events: DapurSimEvent[],
+): void {
+  const mlDef = state.level.hazards?.matiLampu;
+  if (!mlDef?.enabled) return;
+
+  if (state.blackoutRemainingSec > 0) {
+    state.blackoutRemainingSec = Math.max(0, state.blackoutRemainingSec - dt);
+    if (state.blackoutRemainingSec <= 0) {
+      state.blackoutCooldownSec = mlDef.intervalSec / freqMult;
+      events.push({ type: 'blackout_end' });
+    }
+    return;
+  }
+
+  state.blackoutCooldownSec -= dt;
+  if (state.blackoutCooldownSec <= 0) {
+    state.blackoutRemainingSec = mlDef.durationSec;
+    events.push({ type: 'blackout_start', durationSec: mlDef.durationSec });
+  }
+}
+
 /**
  * Advances Dapur Rusuh by ONE deterministic fixed timestep (1/60s).
  */
@@ -957,6 +1467,7 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
 
   state.tick += 1;
   const cfg = state.config;
+  const freqMult = state.chaosMode ? cfg.chaosHazardMultiplier : 1;
 
   // 1. Countdown 3-2-1
   if (state.phase === 'countdown') {
@@ -978,7 +1489,20 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
   state.elapsedSec += dt;
   state.timeRemainingSec = Math.max(0, state.timeRemainingSec - dt);
 
-  // Move chefs & process Hold-B actions
+  // Tick Mati Lampu hazard first so station-pause takes effect cleanly on this tick
+  stepMatiLampuHazard(state, dt, freqMult, events);
+  const stationsPaused = state.blackoutRemainingSec > 0;
+
+  // Tick Moving Counter & Conveyor Belt (paused during Mati Lampu)
+  if (!stationsPaused) {
+    stepMovingCounterHazard(state, dt, freqMult);
+    stepConveyorHazard(state, dt, freqMult);
+  }
+
+  // Tick Kucing Lewat hazard (alley cat loves sneaking around even in the dark!)
+  stepKucingLewatHazard(state, dt, freqMult, events);
+
+  // Move chefs
   for (const chef of state.chefs) {
     const alpha = clamp(cfg.inputSmoothing * dt, 0, 1);
     chef.smoothX += (chef.rawInputX - chef.smoothX) * alpha;
@@ -995,8 +1519,7 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
     chef.y += (chef.vy + chef.pushVy) * dt;
     resolveCircleVsSolidTiles(state, chef);
 
-    // Tick cleaning timer even if chef is carrying a burnt-and-emptied cookware
-    if (chef.heldItem?.kind === 'cookware') {
+    if (chef.heldItem?.kind === 'cookware' && !stationsPaused) {
       tickCookware(chef.heldItem, false, Math.floor(chef.x), Math.floor(chef.y), dt, cfg, events);
     }
   }
@@ -1035,42 +1558,62 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
   // Update targeted interaction tile for every chef
   updateAllInteractionTargets(state);
 
-  // Process Hold-B work actions (chop on talenan, wash on wastafel)
-  for (const chef of state.chefs) {
-    if (!chef.actionHeld || chef.targetCol === null || chef.targetRow === null) continue;
-    const st = state.stations.get(tileKey(chef.targetCol, chef.targetRow));
-    if (!st) continue;
+  // Process Hold-B work actions & cooking timers (paused during Mati Lampu!)
+  if (!stationsPaused) {
+    for (const chef of state.chefs) {
+      chef.chopAudioTimerSec = Math.max(0, chef.chopAudioTimerSec - dt);
+      if (!chef.actionHeld || chef.targetCol === null || chef.targetRow === null) continue;
+      const st = state.stations.get(tileKey(chef.targetCol, chef.targetRow));
+      if (!st) continue;
 
-    if (
-      st.type === 'talenan' &&
-      st.item?.kind === 'ingredient' &&
-      st.item.prep === 'raw' &&
-      INGREDIENT_CATALOG[st.item.id].choppable
-    ) {
-      st.workProgress = Math.min(1, st.workProgress + dt / cfg.chopDurationSec);
-      if (st.workProgress >= 1) {
-        st.item.prep = 'chopped';
-        st.workProgress = 0;
-        chef.completedSteps += 1;
-        events.push({ type: 'chop_complete', playerId: chef.playerId, col: st.col, row: st.row });
-      }
-    } else if (st.type === 'wastafel' && st.dirtyPlateCount > 0) {
-      st.workProgress = Math.min(1, st.workProgress + dt / cfg.washDurationSec);
-      if (st.workProgress >= 1) {
-        st.dirtyPlateCount -= 1;
-        st.workProgress = 0;
-        const rack = findStationByType(state, 'rak_piring');
-        if (rack) rack.cleanPlateCount += 1;
-        chef.completedSteps += 1;
-        events.push({ type: 'wash_complete', playerId: chef.playerId, col: st.col, row: st.row });
+      if (
+        st.type === 'talenan' &&
+        st.item?.kind === 'ingredient' &&
+        st.item.prep === 'raw' &&
+        INGREDIENT_CATALOG[st.item.id].choppable
+      ) {
+        st.workProgress = Math.min(1, st.workProgress + dt / cfg.chopDurationSec);
+        if (chef.chopAudioTimerSec <= 0) {
+          chef.chopAudioTimerSec = 0.28;
+          events.push({ type: 'chop_tick', col: st.col, row: st.row });
+        }
+        if (st.workProgress >= 1) {
+          st.item.prep = 'chopped';
+          st.workProgress = 0;
+          chef.completedSteps += 1;
+          events.push({ type: 'chop_complete', playerId: chef.playerId, col: st.col, row: st.row });
+        }
+      } else if (st.type === 'wastafel' && st.dirtyPlateCount > 0) {
+        st.workProgress = Math.min(1, st.workProgress + dt / cfg.washDurationSec);
+        if (st.workProgress >= 1) {
+          st.dirtyPlateCount -= 1;
+          st.workProgress = 0;
+          const rack = findStationByType(state, 'rak_piring');
+          if (rack) rack.cleanPlateCount += 1;
+          chef.completedSteps += 1;
+          events.push({ type: 'wash_complete', playerId: chef.playerId, col: st.col, row: st.row });
+          events.push({ type: 'plate_clink', col: st.col, row: st.row });
+        }
       }
     }
-  }
 
-  // Tick cooking & cleaning timers on all stations
-  for (const st of state.stations.values()) {
-    if (st.item?.kind === 'cookware') {
-      tickCookware(st.item, st.type === 'kompor', st.col, st.row, dt, cfg, events);
+    // Tick cooking & cleaning timers on all static stations
+    for (const st of state.stations.values()) {
+      if (st.item?.kind === 'cookware') {
+        const heated = isCookwareHeatedStation(st.type, st.item.cookware);
+        tickCookware(st.item, heated, st.col, st.row, dt, cfg, events);
+      }
+    }
+
+    // Tick cleaning timers on moving counter items if any cookware sits there
+    if (state.movingCounter) {
+      for (let i = 0; i < state.movingCounter.tiles.length; i += 1) {
+        const tile = state.movingCounter.tiles[i]!;
+        if (tile.item?.kind === 'cookware') {
+          const pos = getMovingTileCoords(state.movingCounter, i);
+          tickCookware(tile.item, false, Math.round(pos.x), Math.round(pos.y), dt, cfg, events);
+        }
+      }
     }
   }
 
@@ -1106,10 +1649,10 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
   state.orderSpawnTimerSec -= dt;
   if (state.orderSpawnTimerSec <= 0) {
     state.orderSpawnTimerSec = cfg.orderSpawnIntervalSec;
-    spawnOrder(state);
+    spawnOrder(state, true, events);
   }
   if (state.orders.length === 0) {
-    spawnOrder(state);
+    spawnOrder(state, true, events);
   }
 
   if (state.timeRemainingSec <= 0) {
@@ -1136,7 +1679,9 @@ export function buildDapurSummary(state: DapurState): DapurMatchSummary {
   }
 
   return {
+    levelId: state.level.id,
     levelName: state.level.name,
+    chaosMode: state.chaosMode,
     teamScore: state.teamScore,
     stars: computeStars(state.teamScore, state.level.starThresholds),
     starThresholds: state.level.starThresholds,
@@ -1151,7 +1696,6 @@ export function buildDapurSummary(state: DapurState): DapurMatchSummary {
 }
 
 export function computeDapurResults(state: DapurState): GameResult[] {
-  // Cooperative mode: everyone shares the team score, ordered by completed steps so MVP sits #1
   const sorted = [...state.chefs].sort((a, b) => {
     if (b.completedSteps !== a.completedSteps) return b.completedSteps - a.completedSteps;
     return a.name.localeCompare(b.name);
@@ -1174,8 +1718,9 @@ export function replayDapurMatch(
   config: Partial<DapurRusuhConfig>,
   inputLog: readonly LoggedDapurInput[],
   totalTicks: number,
+  options: { chaosMode?: boolean } = {},
 ): DapurState {
-  const state = createDapurState(players, level, seed, config);
+  const state = createDapurState(players, level, seed, config, undefined, options);
   let idx = 0;
 
   while (state.tick < totalTicks && state.phase !== 'finished') {

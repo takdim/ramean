@@ -7,6 +7,12 @@ import type {
   PlayerPublic,
 } from '@ramean/shared';
 import { generateMatchSeed } from '../_shared/prng';
+import { DapurAudioEngine } from './audio';
+import {
+  getDapurChaosMode,
+  getSelectedDapurLevelId,
+  recordCampaignResult,
+} from './campaign';
 import { DAPUR_RUSUH_CONFIG, type DapurRusuhConfig } from './config';
 import { getLevelDefinition } from './data';
 import { DapurRusuhRenderer, shouldShowFirstMatchTutorial } from './renderer';
@@ -27,16 +33,16 @@ import {
 } from './simulation';
 
 const HOW_TO_PLAY = [
-  '1. Pakai Joystick untuk jalan, tombol A (AMBIL) untuk ambil/taruh/saji.',
-  '2. Tahan tombol B (AKSI) untuk potong Sawi di Talenan & cuci piring di Wastafel.',
-  '3. Angkat panci/wajan sebelum gosong & layani tiket pesanan bersama!',
+  '1. Pakai Joystick untuk jalan, tombol A (AMBIL) untuk ambil/taruh/tuang/saji.',
+  '2. Tahan tombol B (AKSI) untuk potong bahan di Talenan & cuci piring di Wastafel.',
+  '3. Angkat panci/wajan/panggangan sebelum gosong & waspadai hazard tiap dapur!',
 ].join('\n');
 
 let lastDapurSummary: DapurMatchSummary | null = null;
 
 /**
- * Exposes cooperative results summary (stars, orders served/missed, best tip, MVP)
- * for the Results screen without altering GameResult or GameModule.
+ * Exposes cooperative results summary (stars, orders served/missed, best tip, MVP,
+ * campaign unlock) for the Results screen without altering GameResult or GameModule.
  */
 export function getLastDapurSummary(): DapurMatchSummary | null {
   return lastDapurSummary;
@@ -46,9 +52,9 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'dapur-rusuh',
     name: 'Dapur Rusuh',
-    tagline: 'Masak bareng 2–4 koki di warung sibuk — Es Teh, Mie Rebus, & NasGor!',
+    tagline: 'Masak bareng 2–4 koki di 5 level warung — 6 resep, hazard seru, & Mode Kacau!',
     description:
-      'Game masak kerja sama 2–4 pemain! Potong sawi, rebus mie, goreng nasi, cuci piring, dan antar pesanan sebelum waktunya habis atau gosong!',
+      'Game masak kerja sama 2–4 pemain di 5 level campaign! Bikin Es Teh, Mie Rebus, NasGor, Sate, Bakso, & Gado-gado sambil hadapi meja geser, ban berjalan, kucing lewat, dan mati lampu!',
     howToPlay: HOW_TO_PLAY,
     minPlayers: 2,
     maxPlayers: 4,
@@ -59,8 +65,9 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   };
 
   private readonly config: DapurRusuhConfig;
-  private readonly levelId: string | undefined;
+  private readonly explicitLevelId: string | undefined;
   private readonly renderer = new DapurRusuhRenderer();
+  private readonly audio = new DapurAudioEngine();
 
   private hooks: GameHostHooks | null = null;
   private state: DapurState | null = null;
@@ -73,7 +80,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
 
   constructor(configOverrides: Partial<DapurRusuhConfig> = {}, levelId?: string) {
     this.config = { ...DAPUR_RUSUH_CONFIG, ...configOverrides };
-    this.levelId = levelId;
+    this.explicitLevelId = levelId;
   }
 
   mount(container: HTMLElement, hooks: GameHostHooks): void {
@@ -85,8 +92,11 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
 
   start(players: PlayerPublic[]): void {
     const seed = generateMatchSeed();
-    const level = getLevelDefinition(this.levelId);
-    this.state = createDapurState(players, level, seed, this.config);
+    const chosenLevelId = this.explicitLevelId ?? getSelectedDapurLevelId();
+    const level = getLevelDefinition(chosenLevelId);
+    const chaosMode = getDapurChaosMode();
+
+    this.state = createDapurState(players, level, seed, this.config, undefined, { chaosMode });
     this.inputLog = [];
     this.accumulator = 0;
     this.feedbackTimer = 0;
@@ -95,6 +105,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
     this.lastBurnSfxMs = -9999;
     lastDapurSummary = null;
     this.renderer.resetVisuals();
+    this.audio.stopSizzle();
 
     if (shouldShowFirstMatchTutorial()) {
       this.renderer.showTutorial();
@@ -104,7 +115,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
     this.hooks?.sendFeedback({
       type: 'arena:countdown',
       secondsLeft: Math.ceil(this.config.countdownSec),
-      gameName: `${this.meta.name} · ${level.name}`,
+      gameName: `${this.meta.name} · ${level.name}${chaosMode ? ' (Kacau)' : ''}`,
       instructions: HOW_TO_PLAY,
     });
   }
@@ -112,7 +123,6 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   onInput(playerId: string, data: PlayerInputData): void {
     if (!this.state) return;
 
-    // Allow any player pressing button A on their phone to dismiss the first-match tutorial too!
     if (this.renderer.isTutorialOpen()) {
       if (data.type === 'button' && data.pressed) {
         this.renderer.hideTutorial();
@@ -146,8 +156,8 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
     const clampedDt = Math.min(Math.max(0, rawDt), this.config.maxAccumulatorDt);
     const reduceMotion = this.hooks?.isReduceMotion() ?? false;
 
-    // Pause simulation cleanly while first-ever match tutorial overlay is open
     if (this.renderer.isTutorialOpen()) {
+      this.audio.updateSizzle(0, true);
       this.renderer.stepVisuals(this.state, clampedDt, reduceMotion);
       return;
     }
@@ -174,6 +184,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
 
     this.handleSimEvents(allEvents, reduceMotion);
     this.checkBurnAlerts();
+    this.updateKitchenSizzle();
     this.renderer.stepVisuals(this.state, clampedDt, reduceMotion);
 
     this.feedbackTimer += clampedDt;
@@ -184,8 +195,17 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
 
     if (finishedNow && !this.completedSent) {
       this.completedSent = true;
-      lastDapurSummary = buildDapurSummary(this.state);
-      this.hooks?.playSfx('fanfare');
+      this.audio.stopSizzle();
+      const summary = buildDapurSummary(this.state);
+      const { unlockedNextLevelName } = recordCampaignResult(
+        summary.levelId,
+        summary.stars,
+        summary.teamScore,
+      );
+      lastDapurSummary = {
+        ...summary,
+        unlockedNextLevelName,
+      };
       this.hooks?.onGameComplete(computeDapurResults(this.state));
     }
   }
@@ -197,6 +217,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   }
 
   end(): void {
+    this.audio.dispose();
     this.renderer.unmount();
     this.state = null;
     this.inputLog = [];
@@ -208,11 +229,32 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
     return computeDapurResults(this.state);
   }
 
+  private countActiveCookingBurners(): number {
+    if (!this.state || this.state.phase !== 'playing') return 0;
+    let count = 0;
+    for (const st of this.state.stations.values()) {
+      if (
+        (st.type === 'kompor' || st.type === 'panggangan') &&
+        st.item?.kind === 'cookware' &&
+        (st.item.state === 'cooking' || st.item.state === 'ready' || st.item.state === 'warning')
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private updateKitchenSizzle(): void {
+    if (!this.state) return;
+    const count = this.countActiveCookingBurners();
+    this.audio.updateSizzle(count, this.state.blackoutRemainingSec > 0);
+  }
+
   private hasActiveBurnWarning(): boolean {
     if (!this.state) return false;
     for (const st of this.state.stations.values()) {
       if (
-        st.type === 'kompor' &&
+        (st.type === 'kompor' || st.type === 'panggangan') &&
         st.item?.kind === 'cookware' &&
         (st.item.state === 'warning' || st.item.state === 'burnt')
       ) {
@@ -223,17 +265,18 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   }
 
   private checkBurnAlerts(): void {
-    if (!this.state || !this.hooks || this.state.phase !== 'playing') return;
+    if (!this.state || this.state.phase !== 'playing' || !this.hooks) return;
+    if (this.state.blackoutRemainingSec > 0) return;
     if (!this.hasActiveBurnWarning()) return;
 
     const nowMs = this.state.elapsedSec * 1000;
     if (nowMs - this.lastBurnSfxMs >= this.config.burnSfxCooldownMs) {
       this.lastBurnSfxMs = nowMs;
-      this.hooks.playSfx('buzz');
+      this.audio.playBurnAlarm();
     }
     if (nowMs - this.lastBurnHapticMs >= this.config.burnHapticCooldownMs) {
       this.lastBurnHapticMs = nowMs;
-      this.hooks.sendFeedback({ type: 'haptic', pattern: [65, 35, 65] });
+      this.hooks.sendFeedback({ type: 'haptic', pattern: [60, 40, 60] });
     }
   }
 
@@ -251,80 +294,93 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
             instructions: HOW_TO_PLAY,
           });
           break;
-
         case 'match_go':
           this.hooks.playSfx('go');
-          this.renderer.showBanner('🍳 MULAI MASAK!!', '#48BB78', 1.2);
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 25, 60] });
+          this.renderer.showBanner('🔥 BUKA WARUNG!', '#48BB78', 1.1);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 30, 60] });
           break;
-
         case 'item_picked':
           this.hooks.playSfx('pop');
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [24] }, ev.playerId);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [18] }, ev.playerId);
           break;
-
         case 'item_placed':
-          this.hooks.playSfx('tick');
+          this.hooks.playSfx('pop');
           break;
-
         case 'handover':
           this.hooks.playSfx('pop');
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [25, 15, 25] }, ev.toPlayerId);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [18, 20, 18] }, ev.toPlayerId);
           break;
-
+        case 'chop_tick':
+          this.audio.playChop(false);
+          break;
         case 'chop_complete':
-          this.hooks.playSfx('correct');
-          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#22C55E', 10, reduceMotion);
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 15, 30] }, ev.playerId);
+          this.audio.playChop(true);
+          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#48BB78', 8, reduceMotion);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [22, 20, 32] }, ev.playerId);
           break;
-
         case 'wash_complete':
-          this.hooks.playSfx('correct');
+          this.audio.playPlateClink();
           this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#4CC9F0', 10, reduceMotion);
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 15, 30] }, ev.playerId);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [22, 20, 32] }, ev.playerId);
           break;
-
+        case 'plate_clink':
+          this.audio.playPlateClink();
+          this.renderer.spawnPlateClink(this.state, ev.col, ev.row, reduceMotion);
+          break;
         case 'cook_ready':
-          this.hooks.playSfx('correct');
-          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#48BB78', 10, reduceMotion);
+          this.audio.playServeBell();
+          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#FCD03D', 10, reduceMotion);
           break;
-
         case 'burn_warning':
-          this.hooks.playSfx('buzz');
-          this.renderer.showBanner('🔥 AWAS KOMPOR MAU GOSONG!', '#FF6B4A', 1.4);
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [70, 35, 70] });
+          this.audio.playBurnAlarm();
+          this.renderer.showBanner('⚠️ AWAS GOSONG!', '#FF6B4A', 1.2);
           break;
-
         case 'cook_burnt':
-          this.hooks.playSfx('wrong');
-          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#FF4D36', 14, reduceMotion);
-          this.renderer.showBanner('💨 GOSONG! Buang ke Sampah!', '#FF4D36', 1.6);
+          this.audio.playBurnAlarm();
+          this.renderer.showBanner('🔥 GOSONG! BUANG KE SAMPAH!', '#FF4D36', 1.7);
+          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#2D2926', 14, reduceMotion);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [80, 40, 80] });
           break;
-
-        case 'order_served': {
-          const rec = this.state.recipes.find((r) => r.id === ev.recipeId);
-          this.hooks.playSfx('fanfare');
+        case 'order_arrived':
+          this.audio.playOrderArrival();
+          break;
+        case 'order_served':
+          this.audio.playServeBell();
           this.renderer.showBanner(
-            `🍽️ ${rec?.name ?? 'Pesanan'} +${ev.points}${ev.tip > 0 ? ` (+${ev.tip} Tip!)` : '!'}`,
+            `🛎️ +${ev.points}${ev.tip > 0 ? ` (Tip +${ev.tip}!)` : ''}`,
             '#48BB78',
-            1.5,
+            1.35,
           );
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 20, 60] }, ev.playerId);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 25, 50] }, ev.playerId);
           break;
-        }
-
         case 'serve_rejected':
           this.hooks.playSfx('wrong');
           this.renderer.showBanner(`❌ ${ev.reason}`, '#FF4D36', 1.5);
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [90] }, ev.playerId);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [110] }, ev.playerId);
           break;
-
         case 'order_expired':
           this.hooks.playSfx('wrong');
-          this.renderer.showBanner(`⏰ Pesanan Lewat! -${ev.penalty} poin`, '#FF4D36', 1.5);
+          this.renderer.showBanner(`⏰ PESANAN LEWAT (-${ev.penalty})`, '#FF6B4A', 1.35);
           break;
-
-        default:
+        case 'cat_spawned':
+          this.audio.playCatMeow();
+          this.renderer.showBanner('🐈 KUCING LEWAT! JAGA MEJA!', '#FCD03D', 1.4);
+          break;
+        case 'cat_stole':
+          this.audio.playCatMeow();
+          this.renderer.showBanner(`🐈 ${ev.itemLabel} DIGONDOL KUCING!`, '#FF6B4A', 1.6);
+          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#FF9F1C', 10, reduceMotion);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 30, 40] });
+          break;
+        case 'blackout_start':
+          this.audio.playBlackout(true);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [70, 50, 70] });
+          break;
+        case 'blackout_end':
+          this.audio.playBlackout(false);
+          this.renderer.showBanner('💡 LAMPU NYALA LAGI!', '#48BB78', 1.1);
+          break;
+        case 'match_finished':
           break;
       }
     }

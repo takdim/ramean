@@ -1,0 +1,76 @@
+{
+  "id": "gang-kucing",
+  "order": 4,
+  "name": "Gang Kucing",
+  "badge": "🐈 Level 4",
+  "description": "Awas kucing oren lewat! Racik Gado-gado di Mangkuk & jaga bahan jangan ditinggal di meja.",
+  "cols": 13,
+  "rows": 9,
+  "durationSec": 180,
+  "totalPlates": 4,
+  "starThresholds": [320, 640, 1000],
+  "allowedRecipes": ["gado_gado", "sate", "es_teh"],
+  "hazards": {
+    "kucingLewat": {
+      "enabled": true,
+      "intervalSec": 22,
+      "speedTilesPerSec": 3.0
+    }
+  },
+  "spawns": [
+    { "col": 2.5, "row": 2.5 },
+    { "col": 9.5, "row": 2.5 },
+    { "col": 2.5, "row": 6.5 },
+    { "col": 9.5, "row": 6.5 }
+  ],
+  "stations": [
+    { "col": 0, "row": 0, "type": "wall" },
+    { "col": 1, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 2, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 3, "row": 0, "type": "meja_kosong" },
+    { "col": 4, "row": 0, "type": "talenan" },
+    { "col": 5, "row": 0, "type": "talenan" },
+    { "col": 6, "row": 0, "type": "meja_kosong", "cookware": "bowl" },
+    { "col": 7, "row": 0, "type": "meja_kosong", "cookware": "bowl" },
+    { "col": 8, "row": 0, "type": "talenan" },
+    { "col": 9, "row": 0, "type": "meja_kosong" },
+    { "col": 10, "row": 0, "type": "wastafel" },
+    { "col": 11, "row": 0, "type": "rak_piring" },
+    { "col": 12, "row": 0, "type": "wall" },
+
+    { "col": 0, "row": 1, "type": "meja_kosong" },
+    { "col": 0, "row": 2, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 0, "row": 3, "type": "peti_bahan", "ingredientId": "tahu" },
+    { "col": 0, "row": 4, "type": "peti_bahan", "ingredientId": "kacang" },
+    { "col": 0, "row": 5, "type": "peti_bahan", "ingredientId": "ayam" },
+    { "col": 0, "row": 6, "type": "peti_bahan", "ingredientId": "teh" },
+    { "col": 0, "row": 7, "type": "peti_bahan", "ingredientId": "es" },
+    { "col": 0, "row": 8, "type": "wall" },
+
+    { "col": 12, "row": 1, "type": "meja_kotor" },
+    { "col": 12, "row": 2, "type": "meja_kosong" },
+    { "col": 12, "row": 3, "type": "loket_antar" },
+    { "col": 12, "row": 4, "type": "loket_antar" },
+    { "col": 12, "row": 5, "type": "meja_kosong" },
+    { "col": 12, "row": 6, "type": "tempat_sampah" },
+    { "col": 12, "row": 7, "type": "meja_kosong" },
+    { "col": 12, "row": 8, "type": "wall" },
+
+    { "col": 4, "row": 4, "type": "meja_kosong" },
+    { "col": 5, "row": 4, "type": "meja_kosong" },
+    { "col": 7, "row": 4, "type": "meja_kosong" },
+    { "col": 8, "row": 4, "type": "meja_kosong" },
+
+    { "col": 1, "row": 8, "type": "meja_kosong" },
+    { "col": 2, "row": 8, "type": "peti_bahan", "ingredientId": "tahu" },
+    { "col": 3, "row": 8, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 4, "row": 8, "type": "talenan" },
+    { "col": 5, "row": 8, "type": "meja_kosong" },
+    { "col": 6, "row": 8, "type": "peti_bahan", "ingredientId": "kacang" },
+    { "col": 7, "row": 8, "type": "peti_bahan", "ingredientId": "ayam" },
+    { "col": 8, "row": 8, "type": "meja_kosong" },
+    { "col": 9, "row": 8, "type": "meja_kosong" },
+    { "col": 10, "row": 8, "type": "tempat_sampah" },
+    { "col": 11, "row": 8, "type": "meja_kosong" }
+  ]
+}

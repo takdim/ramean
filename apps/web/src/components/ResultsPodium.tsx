@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import type { GameResult } from '@ramean/shared';
 import { formatRaceTimeMs } from '@games/balap-liar/simulation';
+import { playDapurResultsFanfare } from '@games/dapur-rusuh/audio';
 import { getLastDapurSummary } from '@games/dapur-rusuh/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
+import { useSettings } from '../lib/settings';
 import { BlobAvatar } from './BlobAvatar';
 
 interface ResultsPodiumProps {
@@ -45,11 +48,37 @@ export function ResultsPodium({
   onPlayAgain,
   onChangeGame,
 }: ResultsPodiumProps) {
+  const [settings] = useSettings();
   const sorted = [...results].sort((a, b) => a.rank - b.rank || b.score - a.score);
   const topThree = sorted.slice(0, 3);
   const rest = sorted.slice(3);
   const petakSummary = gameName === 'Rebut Petak' ? getLastPetakSummary() : null;
   const dapurSummary = gameName === 'Dapur Rusuh' ? getLastDapurSummary() : null;
+
+  const targetStars = dapurSummary?.stars ?? 0;
+  const [revealedStars, setRevealedStars] = useState<number>(() =>
+    settings.reduceMotion ? targetStars : 0,
+  );
+
+  // Play short Dapur Rusuh fanfare & animate staggered star pop-in (respects reduceMotion)
+  useEffect(() => {
+    if (!dapurSummary) return;
+    playDapurResultsFanfare(dapurSummary.stars);
+
+    if (settings.reduceMotion || dapurSummary.stars <= 0) {
+      setRevealedStars(dapurSummary.stars);
+      return;
+    }
+
+    setRevealedStars(0);
+    const timers: number[] = [];
+    for (let s = 1; s <= dapurSummary.stars; s += 1) {
+      timers.push(window.setTimeout(() => setRevealedStars(s), s * 280));
+    }
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+    };
+  }, [dapurSummary, settings.reduceMotion]);
 
   // Visual podium order: 2nd, 1st, 3rd (when >= 2 players, except co-op Dapur Rusuh shows team grid)
   const podiumOrder =
@@ -117,18 +146,37 @@ export function ResultsPodium({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-white border-[3px] border-ink rounded-2xl px-5 py-3 shadow-brutal-sm">
-              {[1, 2, 3].map((n) => (
-                <span
-                  key={n}
-                  aria-label={n <= dapurSummary.stars ? `Bintang ${n} diraih` : `Bintang ${n} belum`}
-                  className={`text-4xl sm:text-5xl leading-none ${
-                    n <= dapurSummary.stars ? 'text-[#F5B700] drop-shadow-[2px_2px_0px_#1A1A1A]' : 'text-[#DDD4C2]'
-                  }`}
-                >
-                  ★
-                </span>
-              ))}
+            <div className="flex flex-col items-center sm:items-end gap-2">
+              <div className="flex items-center gap-2 bg-white border-[3px] border-ink rounded-2xl px-5 py-3 shadow-brutal-sm">
+                {[1, 2, 3].map((n) => {
+                  const lit = n <= revealedStars;
+                  return (
+                    <span
+                      key={n}
+                      aria-label={n <= dapurSummary.stars ? `Bintang ${n} diraih` : `Bintang ${n} belum`}
+                      className={`inline-block text-4xl sm:text-5xl leading-none transition-transform duration-300 ${
+                        lit
+                          ? 'text-[#F5B700] drop-shadow-[2px_2px_0px_#1A1A1A] scale-110'
+                          : 'text-[#DDD4C2] scale-90'
+                      }`}
+                    >
+                      ★
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
+                {dapurSummary.chaosMode && (
+                  <span className="brutal-pill bg-coral text-white px-2.5 py-0.5 text-xs">
+                    🌪️ MODE KACAU 2×
+                  </span>
+                )}
+                {dapurSummary.unlockedNextLevelName && (
+                  <span className="brutal-pill bg-mint text-ink px-3 py-0.5 text-xs">
+                    🔓 Level Baru Terbuka: {dapurSummary.unlockedNextLevelName}!
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

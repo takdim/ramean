@@ -5,6 +5,10 @@ import {
   type PrepState,
 } from './config';
 import warungKotaRaw from './levels/warung-kota.json';
+import gerobakTengahRaw from './levels/gerobak-tengah.json';
+import dapurPabrikRaw from './levels/dapur-pabrik.json';
+import gangKucingRaw from './levels/gang-kucing.json';
+import pasarMalamRaw from './levels/pasar-malam.json';
 import recipesRaw from './recipes.json';
 
 export type StationType =
@@ -12,12 +16,50 @@ export type StationType =
   | 'peti_bahan'
   | 'talenan'
   | 'kompor'
+  | 'panggangan'
   | 'rak_piring'
   | 'meja_kotor'
   | 'wastafel'
   | 'meja_kosong'
+  | 'conveyor'
   | 'loket_antar'
   | 'tempat_sampah';
+
+export type ConveyorDir = 'up' | 'down' | 'left' | 'right';
+
+export interface MovingCounterHazardDef {
+  enabled: boolean;
+  axis: 'x' | 'y';
+  minOffset: number;
+  maxOffset: number;
+  periodSec: number;
+  tiles: Array<{ col: number; row: number }>;
+}
+
+export interface ConveyorBeltHazardDef {
+  enabled: boolean;
+  speedTilesPerSec: number;
+  tiles: Array<{ col: number; row: number; dir: ConveyorDir }>;
+}
+
+export interface KucingLewatHazardDef {
+  enabled: boolean;
+  intervalSec: number;
+  speedTilesPerSec: number;
+}
+
+export interface MatiLampuHazardDef {
+  enabled: boolean;
+  intervalSec: number;
+  durationSec: number;
+}
+
+export interface LevelHazardsDef {
+  movingCounter?: MovingCounterHazardDef;
+  conveyorBelt?: ConveyorBeltHazardDef;
+  kucingLewat?: KucingLewatHazardDef;
+  matiLampu?: MatiLampuHazardDef;
+}
 
 export interface RecipeIngredientReq {
   id: IngredientId;
@@ -41,16 +83,22 @@ export interface LevelStationDef {
   type: StationType;
   ingredientId?: IngredientId;
   cookware?: CookwareKind;
+  conveyorDir?: ConveyorDir;
 }
 
 export interface LevelDefinition {
   id: string;
+  order: number;
   name: string;
+  badge: string;
+  description: string;
   cols: number;
   rows: number;
   durationSec: number;
   totalPlates: number;
   starThresholds: [number, number, number];
+  allowedRecipes?: string[];
+  hazards?: LevelHazardsDef;
   spawns: Array<{ col: number; row: number }>;
   stations: LevelStationDef[];
 }
@@ -60,17 +108,21 @@ const VALID_STATION_TYPES = new Set<string>([
   'peti_bahan',
   'talenan',
   'kompor',
+  'panggangan',
   'rak_piring',
   'meja_kotor',
   'wastafel',
   'meja_kosong',
+  'conveyor',
   'loket_antar',
   'tempat_sampah',
 ]);
 
 const VALID_INGREDIENTS = new Set<string>(Object.keys(INGREDIENT_CATALOG));
 const VALID_PREPS = new Set<string>(['raw', 'chopped']);
-const VALID_COOKWARE = new Set<string>(['none', 'pot', 'pan']);
+const VALID_COOKWARE = new Set<string>(['none', 'pot', 'pan', 'grill', 'simmer_pot', 'bowl']);
+const VALID_STOVE_COOKWARE = new Set<string>(['pot', 'pan', 'simmer_pot']);
+const VALID_CONVEYOR_DIRS = new Set<string>(['up', 'down', 'left', 'right']);
 
 /**
  * Validates recipes JSON at load time with readable error messages.
@@ -154,6 +206,147 @@ export function validateRecipesData(raw: unknown): RecipeDefinition[] {
   });
 }
 
+function validateHazards(
+  levelId: string,
+  cols: number,
+  rows: number,
+  rawHazards: unknown,
+  occupied: Set<string>,
+): LevelHazardsDef | undefined {
+  if (rawHazards === undefined || rawHazards === null) return undefined;
+  if (typeof rawHazards !== 'object') {
+    throw new Error(`Level "${levelId}" field "hazards" must be an object.`);
+  }
+  const h = rawHazards as Record<string, unknown>;
+  const out: LevelHazardsDef = {};
+
+  if (h.movingCounter !== undefined) {
+    const mc = h.movingCounter as Record<string, unknown>;
+    if (!mc || typeof mc !== 'object') {
+      throw new Error(`Level "${levelId}" hazards.movingCounter must be an object.`);
+    }
+    if (mc.axis !== 'x' && mc.axis !== 'y') {
+      throw new Error(`Level "${levelId}" movingCounter.axis must be "x" or "y".`);
+    }
+    if (
+      typeof mc.minOffset !== 'number' ||
+      typeof mc.maxOffset !== 'number' ||
+      mc.maxOffset < mc.minOffset
+    ) {
+      throw new Error(`Level "${levelId}" movingCounter needs numeric minOffset <= maxOffset.`);
+    }
+    if (typeof mc.periodSec !== 'number' || mc.periodSec <= 1) {
+      throw new Error(`Level "${levelId}" movingCounter.periodSec must be > 1.`);
+    }
+    if (!Array.isArray(mc.tiles) || mc.tiles.length === 0) {
+      throw new Error(`Level "${levelId}" movingCounter must define at least one tile.`);
+    }
+    const tiles = mc.tiles.map((t, idx) => {
+      const tile = t as Record<string, unknown>;
+      if (
+        typeof tile?.col !== 'number' ||
+        typeof tile?.row !== 'number' ||
+        tile.col < 0 ||
+        tile.col >= cols ||
+        tile.row < 0 ||
+        tile.row >= rows
+      ) {
+        throw new Error(`Level "${levelId}" movingCounter tile #${idx} is out of bounds.`);
+      }
+      return { col: tile.col, row: tile.row };
+    });
+    out.movingCounter = {
+      enabled: mc.enabled !== false,
+      axis: mc.axis,
+      minOffset: mc.minOffset,
+      maxOffset: mc.maxOffset,
+      periodSec: mc.periodSec,
+      tiles,
+    };
+  }
+
+  if (h.conveyorBelt !== undefined) {
+    const cb = h.conveyorBelt as Record<string, unknown>;
+    if (!cb || typeof cb !== 'object') {
+      throw new Error(`Level "${levelId}" hazards.conveyorBelt must be an object.`);
+    }
+    if (typeof cb.speedTilesPerSec !== 'number' || cb.speedTilesPerSec <= 0) {
+      throw new Error(`Level "${levelId}" conveyorBelt.speedTilesPerSec must be > 0.`);
+    }
+    if (!Array.isArray(cb.tiles) || cb.tiles.length === 0) {
+      throw new Error(`Level "${levelId}" conveyorBelt must define at least one tile.`);
+    }
+    const tiles = cb.tiles.map((t, idx) => {
+      const tile = t as Record<string, unknown>;
+      if (
+        typeof tile?.col !== 'number' ||
+        typeof tile?.row !== 'number' ||
+        tile.col < 0 ||
+        tile.col >= cols ||
+        tile.row < 0 ||
+        tile.row >= rows
+      ) {
+        throw new Error(`Level "${levelId}" conveyorBelt tile #${idx} is out of bounds.`);
+      }
+      if (typeof tile.dir !== 'string' || !VALID_CONVEYOR_DIRS.has(tile.dir)) {
+        throw new Error(`Level "${levelId}" conveyorBelt tile #${idx} has invalid dir.`);
+      }
+      const key = `${tile.col},${tile.row}`;
+      if (occupied.has(key)) {
+        throw new Error(
+          `Level "${levelId}" conveyorBelt tile (${tile.col},${tile.row}) overlaps a station.`,
+        );
+      }
+      occupied.add(key);
+      return { col: tile.col, row: tile.row, dir: tile.dir as ConveyorDir };
+    });
+    out.conveyorBelt = {
+      enabled: cb.enabled !== false,
+      speedTilesPerSec: cb.speedTilesPerSec,
+      tiles,
+    };
+  }
+
+  if (h.kucingLewat !== undefined) {
+    const kl = h.kucingLewat as Record<string, unknown>;
+    if (!kl || typeof kl !== 'object') {
+      throw new Error(`Level "${levelId}" hazards.kucingLewat must be an object.`);
+    }
+    if (typeof kl.intervalSec !== 'number' || kl.intervalSec < 4) {
+      throw new Error(`Level "${levelId}" kucingLewat.intervalSec must be >= 4.`);
+    }
+    if (typeof kl.speedTilesPerSec !== 'number' || kl.speedTilesPerSec <= 0) {
+      throw new Error(`Level "${levelId}" kucingLewat.speedTilesPerSec must be > 0.`);
+    }
+    out.kucingLewat = {
+      enabled: kl.enabled !== false,
+      intervalSec: kl.intervalSec,
+      speedTilesPerSec: kl.speedTilesPerSec,
+    };
+  }
+
+  if (h.matiLampu !== undefined) {
+    const ml = h.matiLampu as Record<string, unknown>;
+    if (!ml || typeof ml !== 'object') {
+      throw new Error(`Level "${levelId}" hazards.matiLampu must be an object.`);
+    }
+    if (typeof ml.intervalSec !== 'number' || ml.intervalSec < 8) {
+      throw new Error(`Level "${levelId}" matiLampu.intervalSec must be >= 8.`);
+    }
+    const dur = typeof ml.durationSec === 'number' ? ml.durationSec : 5;
+    if (dur <= 0 || dur >= ml.intervalSec) {
+      throw new Error(`Level "${levelId}" matiLampu.durationSec must be between 0 and intervalSec.`);
+    }
+    out.matiLampu = {
+      enabled: ml.enabled !== false,
+      intervalSec: ml.intervalSec,
+      durationSec: dur,
+    };
+  }
+
+  return out;
+}
+
 /**
  * Validates level JSON at load time with readable error messages.
  */
@@ -230,9 +423,23 @@ export function validateLevelData(raw: unknown): LevelDefinition {
       }
     }
     if (s.type === 'kompor') {
-      if (s.cookware !== 'pot' && s.cookware !== 'pan') {
+      if (typeof s.cookware !== 'string' || !VALID_STOVE_COOKWARE.has(s.cookware)) {
         throw new Error(
-          `Level "${obj.id}" kompor at (${s.col},${s.row}) needs cookware "pot" or "pan".`,
+          `Level "${obj.id}" kompor at (${s.col},${s.row}) needs cookware "pot", "pan", or "simmer_pot".`,
+        );
+      }
+    }
+    if (s.type === 'panggangan') {
+      if (s.cookware !== undefined && s.cookware !== 'grill') {
+        throw new Error(
+          `Level "${obj.id}" panggangan at (${s.col},${s.row}) only supports cookware "grill".`,
+        );
+      }
+    }
+    if (s.type === 'meja_kosong' && s.cookware !== undefined) {
+      if (typeof s.cookware !== 'string' || !VALID_COOKWARE.has(s.cookware) || s.cookware === 'none') {
+        throw new Error(
+          `Level "${obj.id}" meja_kosong at (${s.col},${s.row}) has invalid cookware "${String(s.cookware)}".`,
         );
       }
     }
@@ -242,11 +449,20 @@ export function validateLevelData(raw: unknown): LevelDefinition {
       row: s.row,
       type: s.type as StationType,
       ingredientId: s.ingredientId as IngredientId | undefined,
-      cookware: s.cookware as CookwareKind | undefined,
+      cookware: (s.type === 'panggangan' ? 'grill' : s.cookware) as CookwareKind | undefined,
+      conveyorDir: s.conveyorDir as ConveyorDir | undefined,
     };
   });
 
-  // Verify spawns aren't placed inside solid station tiles
+  const hazards = validateHazards(
+    obj.id,
+    obj.cols as number,
+    obj.rows as number,
+    obj.hazards,
+    occupied,
+  );
+
+  // Verify spawns aren't placed inside solid station/conveyor tiles
   const spawns = obj.spawns.map((sp, idx) => {
     if (!sp || typeof sp !== 'object') {
       throw new Error(`Level "${obj.id}" spawn #${idx} must be an object.`);
@@ -262,14 +478,26 @@ export function validateLevelData(raw: unknown): LevelDefinition {
     return { col: p.col, row: p.row };
   });
 
+  const allowedRecipes = Array.isArray(obj.allowedRecipes)
+    ? obj.allowedRecipes.filter((id): id is string => typeof id === 'string')
+    : undefined;
+
   return {
     id: obj.id,
+    order: typeof obj.order === 'number' ? obj.order : 99,
     name: obj.name,
+    badge: typeof obj.badge === 'string' && obj.badge.trim() ? obj.badge : '🍳 Dapur',
+    description:
+      typeof obj.description === 'string' && obj.description.trim()
+        ? obj.description
+        : 'Masak bareng tim & layani semua pesanan!',
     cols: obj.cols,
     rows: obj.rows,
     durationSec: obj.durationSec,
     totalPlates: obj.totalPlates,
     starThresholds: obj.starThresholds as [number, number, number],
+    allowedRecipes,
+    hazards,
     spawns,
     stations,
   };
@@ -338,8 +566,44 @@ export function canAddIngredientToContainer(
   return false;
 }
 
+/**
+ * Returns the recipes playable in `level` (explicit `allowedRecipes` if provided,
+ * otherwise filtered to recipes whose ingredients & cookware exist on the map).
+ */
+export function getRecipesForLevel(
+  level: LevelDefinition,
+  allRecipes: readonly RecipeDefinition[] = RECIPES,
+): RecipeDefinition[] {
+  if (level.allowedRecipes && level.allowedRecipes.length > 0) {
+    const set = new Set(level.allowedRecipes);
+    const matched = allRecipes.filter((r) => set.has(r.id));
+    if (matched.length > 0) return matched;
+  }
+
+  const availableIngs = new Set<IngredientId>();
+  const availableCookware = new Set<CookwareKind>();
+  for (const st of level.stations) {
+    if (st.type === 'peti_bahan' && st.ingredientId) availableIngs.add(st.ingredientId);
+    if (st.cookware) availableCookware.add(st.cookware);
+  }
+
+  const supported = allRecipes.filter((r) => {
+    if (r.cookware !== 'none' && !availableCookware.has(r.cookware)) return false;
+    return r.ingredients.every((ing) => availableIngs.has(ing.id));
+  });
+  return supported.length > 0 ? supported : [...allRecipes];
+}
+
 // Validate built-in recipes & discover all level JSONs (adding a level = adding a JSON file!)
 export const RECIPES: readonly RecipeDefinition[] = validateRecipesData(recipesRaw);
+
+const builtInRaws: unknown[] = [
+  warungKotaRaw,
+  gerobakTengahRaw,
+  dapurPabrikRaw,
+  gangKucingRaw,
+  pasarMalamRaw,
+];
 
 const discoveredLevels =
   typeof import.meta.glob === 'function'
@@ -347,19 +611,33 @@ const discoveredLevels =
     : {};
 
 const levelMap = new Map<string, LevelDefinition>();
-const defaultLevel = validateLevelData(warungKotaRaw);
-levelMap.set(defaultLevel.id, defaultLevel);
-
+for (const raw of builtInRaws) {
+  const parsed = validateLevelData(raw);
+  levelMap.set(parsed.id, parsed);
+}
 for (const mod of Object.values(discoveredLevels)) {
   const parsed = validateLevelData(mod.default ?? mod);
   levelMap.set(parsed.id, parsed);
 }
 
-export const ALL_LEVELS: readonly LevelDefinition[] = Array.from(levelMap.values());
+const defaultLevel = levelMap.get('warung-kota') ?? Array.from(levelMap.values())[0]!;
+
+export const ALL_LEVELS: readonly LevelDefinition[] = Array.from(levelMap.values()).sort(
+  (a, b) => a.order - b.order || a.name.localeCompare(b.name),
+);
 
 export function getLevelDefinition(levelId?: string): LevelDefinition {
   if (levelId && levelMap.has(levelId)) {
     return levelMap.get(levelId)!;
   }
   return defaultLevel;
+}
+
+export function getLevelHazardBadges(level: LevelDefinition): string[] {
+  const badges: string[] = [];
+  if (level.hazards?.movingCounter?.enabled) badges.push('↔️ Meja Geser');
+  if (level.hazards?.conveyorBelt?.enabled) badges.push('⏩ Ban Berjalan');
+  if (level.hazards?.kucingLewat?.enabled) badges.push('🐈 Kucing Lewat');
+  if (level.hazards?.matiLampu?.enabled) badges.push('⚡ Mati Lampu');
+  return badges;
 }

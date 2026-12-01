@@ -1,0 +1,87 @@
+{
+  "id": "pasar-malam",
+  "order": 5,
+  "name": "Pasar Malam",
+  "badge": "⚡ Level 5 · Finale",
+  "description": "Mati lampu 5 detik, kucing lewat, & ban berjalan! Masak Sate, Bakso, Gado-gado, & NasGor.",
+  "cols": 13,
+  "rows": 9,
+  "durationSec": 180,
+  "totalPlates": 4,
+  "starThresholds": [340, 680, 1050],
+  "allowedRecipes": ["sate", "bakso", "gado_gado", "nasi_goreng"],
+  "hazards": {
+    "matiLampu": {
+      "enabled": true,
+      "intervalSec": 30,
+      "durationSec": 5
+    },
+    "kucingLewat": {
+      "enabled": true,
+      "intervalSec": 34,
+      "speedTilesPerSec": 3.2
+    },
+    "conveyorBelt": {
+      "enabled": true,
+      "speedTilesPerSec": 0.75,
+      "tiles": [
+        { "col": 4, "row": 4, "dir": "right" },
+        { "col": 5, "row": 4, "dir": "right" },
+        { "col": 6, "row": 4, "dir": "right" },
+        { "col": 7, "row": 4, "dir": "right" },
+        { "col": 8, "row": 4, "dir": "right" }
+      ]
+    }
+  },
+  "spawns": [
+    { "col": 2.5, "row": 2.5 },
+    { "col": 9.5, "row": 2.5 },
+    { "col": 2.5, "row": 6.5 },
+    { "col": 9.5, "row": 6.5 }
+  ],
+  "stations": [
+    { "col": 0, "row": 0, "type": "wall" },
+    { "col": 1, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 2, "row": 0, "type": "panggangan", "cookware": "grill" },
+    { "col": 3, "row": 0, "type": "kompor", "cookware": "simmer_pot" },
+    { "col": 4, "row": 0, "type": "kompor", "cookware": "pan" },
+    { "col": 5, "row": 0, "type": "meja_kosong", "cookware": "bowl" },
+    { "col": 6, "row": 0, "type": "talenan" },
+    { "col": 7, "row": 0, "type": "talenan" },
+    { "col": 8, "row": 0, "type": "meja_kosong", "cookware": "bowl" },
+    { "col": 9, "row": 0, "type": "meja_kosong" },
+    { "col": 10, "row": 0, "type": "wastafel" },
+    { "col": 11, "row": 0, "type": "rak_piring" },
+    { "col": 12, "row": 0, "type": "wall" },
+
+    { "col": 0, "row": 1, "type": "peti_bahan", "ingredientId": "ayam" },
+    { "col": 0, "row": 2, "type": "peti_bahan", "ingredientId": "kacang" },
+    { "col": 0, "row": 3, "type": "peti_bahan", "ingredientId": "bakso" },
+    { "col": 0, "row": 4, "type": "peti_bahan", "ingredientId": "mie" },
+    { "col": 0, "row": 5, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 0, "row": 6, "type": "peti_bahan", "ingredientId": "tahu" },
+    { "col": 0, "row": 7, "type": "peti_bahan", "ingredientId": "nasi" },
+    { "col": 0, "row": 8, "type": "wall" },
+
+    { "col": 12, "row": 1, "type": "meja_kotor" },
+    { "col": 12, "row": 2, "type": "meja_kosong" },
+    { "col": 12, "row": 3, "type": "loket_antar" },
+    { "col": 12, "row": 4, "type": "loket_antar" },
+    { "col": 12, "row": 5, "type": "meja_kosong" },
+    { "col": 12, "row": 6, "type": "tempat_sampah" },
+    { "col": 12, "row": 7, "type": "meja_kosong" },
+    { "col": 12, "row": 8, "type": "wall" },
+
+    { "col": 1, "row": 8, "type": "meja_kosong" },
+    { "col": 2, "row": 8, "type": "peti_bahan", "ingredientId": "telur" },
+    { "col": 3, "row": 8, "type": "peti_bahan", "ingredientId": "sawi" },
+    { "col": 4, "row": 8, "type": "talenan" },
+    { "col": 5, "row": 8, "type": "kompor", "cookware": "simmer_pot" },
+    { "col": 6, "row": 8, "type": "kompor", "cookware": "pan" },
+    { "col": 7, "row": 8, "type": "meja_kosong" },
+    { "col": 8, "row": 8, "type": "peti_bahan", "ingredientId": "kacang" },
+    { "col": 9, "row": 8, "type": "meja_kosong" },
+    { "col": 10, "row": 8, "type": "tempat_sampah" },
+    { "col": 11, "row": 8, "type": "meja_kosong" }
+  ]
+}
