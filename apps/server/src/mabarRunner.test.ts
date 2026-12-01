@@ -10,6 +10,7 @@ import type {
   SimpleAck,
 } from '@ramean/shared';
 import { createRameanServer } from './index';
+import type { KartuWarnaView } from '../../../games-mabar/kartu-warna/index';
 import type { TebakAngkaView } from '../../../games-mabar/tebak-angka/index';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -182,5 +183,80 @@ describe('Mabar HP authoritative server runner', () => {
     expect(log[0]!.source).toBe('timeout');
     expect(log[0]!.action).toEqual({ type: 'pass' });
     expect(log[1]!.source).toBe('bot');
+  });
+
+  it('runs Kartu Warna end-to-end over Socket.IO with zero hidden-hand leaks between phones', async () => {
+    const { server, url } = await startServer({ botDelayMs: 40, turnTimeoutOverrideMs: 5000 });
+    const vip = await connectClient(url);
+    const p2 = await connectClient(url);
+    cleanups.push(() => vip.disconnect(), () => p2.disconnect());
+
+    const created = await new Promise<MabarCreateResponse>((resolve) =>
+      vip.emit('mabar:create', { name: 'Ayu', avatar: 'ceria', gameId: 'kartu-warna' }, resolve),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { code } = created;
+
+    const joined2 = await new Promise<PlayerJoinResponse>((resolve) =>
+      p2.emit('player:join', { code, name: 'Budi', avatar: 'centil' }, resolve),
+    );
+    expect(joined2.ok).toBe(true);
+    if (!joined2.ok) return;
+
+    await new Promise<SimpleAck>((resolve) => vip.emit('mabar:add_bot', { code }, resolve));
+
+    const v1Promise = nextView(vip);
+    const v2Promise = nextView(p2);
+    const started = await new Promise<SimpleAck>((resolve) =>
+      vip.emit('mabar:start', { code, gameId: 'kartu-warna' }, resolve),
+    );
+    expect(started.ok).toBe(true);
+
+    const [p1Payload, p2Payload] = await Promise.all([v1Promise, v2Promise]);
+    expect(p1Payload.gameId).toBe('kartu-warna');
+    const view1 = p1Payload.view as KartuWarnaView;
+    const view2 = p2Payload.view as KartuWarnaView;
+
+    expect(view1.myHand).toHaveLength(7);
+    expect(view2.myHand).toHaveLength(7);
+    expect(view1.isYourTurn).toBe(true);
+    expect(view2.isYourTurn).toBe(false);
+
+    // Prove ZERO opponent hand card IDs cross the wire to the other phone
+    const json1 = JSON.stringify(p1Payload);
+    const json2 = JSON.stringify(p2Payload);
+    expect(json1).not.toContain('"hands"');
+    expect(json1).not.toContain('"drawPile"');
+    for (const card of view2.myHand) {
+      expect(json1).not.toContain(`"id":"${card.id}"`);
+    }
+    for (const card of view1.myHand) {
+      expect(json2).not.toContain(`"id":"${card.id}"`);
+    }
+
+    // Illegal attempt by VIP to play a card from p2's hand is rejected
+    const cheatRes = await new Promise<SimpleAck>((resolve) =>
+      vip.emit(
+        'mabar:action',
+        { code, action: { type: 'play_card', cardId: view2.myHand[0]!.id } },
+        resolve,
+      ),
+    );
+    expect(cheatRes.ok).toBe(false);
+
+    // Legal move by VIP (play first legal card, or draw_card if none playable)
+    const playable = view1.myHand.find((c) => c.playable);
+    const action = playable
+      ? playable.color === 'liar'
+        ? { type: 'play_card', cardId: playable.id, chosenColor: 'merah' }
+        : { type: 'play_card', cardId: playable.id }
+      : { type: 'draw_card' };
+
+    const moveRes = await new Promise<SimpleAck>((resolve) =>
+      vip.emit('mabar:action', { code, action }, resolve),
+    );
+    expect(moveRes.ok).toBe(true);
+    expect(server.mabarRunner.getActionLog(code).length).toBeGreaterThanOrEqual(1);
   });
 });
