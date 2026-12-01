@@ -9,9 +9,31 @@ interface ResultsPodiumProps {
 }
 
 const MEDAL_STYLES = [
-  { bg: 'bg-yellow', label: '🥇 JUARA 1', height: 'min-h-[210px]' },
-  { bg: 'bg-sky', label: '🥈 JUARA 2', height: 'min-h-[175px]' },
-  { bg: 'bg-coral text-white', label: '🥉 JUARA 3', height: 'min-h-[155px]' },
+  {
+    bg: 'bg-yellow text-ink',
+    label: '🥇 JUARA 1',
+    height: 'min-h-[230px]',
+    delayMs: 420,
+  },
+  {
+    bg: 'bg-sky text-ink',
+    label: '🥈 JUARA 2',
+    height: 'min-h-[190px]',
+    delayMs: 240,
+  },
+  {
+    bg: 'bg-coral text-ink',
+    label: '🥉 JUARA 3',
+    height: 'min-h-[165px]',
+    delayMs: 90,
+  },
+];
+
+const CONFETTI_SPECS = [
+  { left: '8%', top: '8%', bg: 'bg-coral', size: 'w-5 h-5 rounded-md rotate-12', delay: '0ms' },
+  { left: '22%', top: '4%', bg: 'bg-yellow', size: 'w-4 h-4 rounded-full', delay: '220ms' },
+  { left: '78%', top: '6%', bg: 'bg-sky', size: 'w-5 h-5 rounded-md -rotate-12', delay: '400ms' },
+  { left: '90%', top: '12%', bg: 'bg-mint', size: 'w-4 h-4 rounded-full', delay: '160ms' },
 ];
 
 export function ResultsPodium({
@@ -27,13 +49,24 @@ export function ResultsPodium({
   // Visual podium order: 2nd, 1st, 3rd (when >= 2 players)
   const podiumOrder =
     topThree.length >= 2
-      ? [topThree[1], topThree[0], topThree[2]].filter(Boolean) as GameResult[]
+      ? ([topThree[1], topThree[0], topThree[2]].filter(Boolean) as GameResult[])
       : topThree;
 
   return (
-    <div className="max-w-5xl mx-auto w-full px-4 py-6 flex flex-col gap-6">
+    <div className="relative max-w-5xl mx-auto w-full px-4 py-6 flex flex-col gap-6 animate-stage-enter">
+      {/* Decorative Neo-Brutalist Confetti */}
+      <div className="pointer-events-none hidden sm:block" aria-hidden="true">
+        {CONFETTI_SPECS.map((c, idx) => (
+          <span
+            key={idx}
+            className={`absolute ${c.bg} ${c.size} border-[2.5px] border-ink shadow-brutal-xs animate-confetti-bob`}
+            style={{ left: c.left, top: c.top, animationDelay: c.delay }}
+          />
+        ))}
+      </div>
+
       {/* Banner */}
-      <div className="text-center space-y-2">
+      <div className="text-center space-y-2 animate-brutal-pop">
         <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-sm rotate-[-1deg]">
           🏆 HASIL AKHIR · {gameName.toUpperCase()}
         </span>
@@ -45,7 +78,7 @@ export function ResultsPodium({
         </p>
       </div>
 
-      {/* Top 3 Podium */}
+      {/* Staggered Animated Top 3 Podium */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-4">
         {podiumOrder.map((player) => {
           const medalIndex = Math.min(Math.max(player.rank - 1, 0), 2);
@@ -55,8 +88,9 @@ export function ResultsPodium({
           return (
             <div
               key={player.playerId}
-              className={`border-[4px] border-ink rounded-[24px] p-5 shadow-brutal-xl flex flex-col items-center justify-between text-center ${style.bg} ${style.height} ${
-                isFirst ? 'sm:-translate-y-3' : ''
+              style={{ animationDelay: `${style.delayMs}ms` }}
+              className={`animate-podium-rise border-[4px] border-ink rounded-[24px] p-5 shadow-brutal-xl flex flex-col items-center justify-between text-center ${style.bg} ${style.height} ${
+                isFirst ? 'sm:-translate-y-4 ring-4 ring-ink/15' : ''
               }`}
             >
               <span className="brutal-pill bg-white text-ink px-3 py-0.5 text-xs">
@@ -77,7 +111,7 @@ export function ResultsPodium({
                 </div>
                 {typeof player.correctCount === 'number' &&
                   typeof player.totalQuestions === 'number' && (
-                    <div className="text-sm font-extrabold opacity-90 mt-1">
+                    <div className="text-sm font-extrabold mt-1">
                       ✓ {player.correctCount}/{player.totalQuestions} benar
                     </div>
                   )}
@@ -89,7 +123,10 @@ export function ResultsPodium({
 
       {/* Remaining players (4th - 8th) */}
       {rest.length > 0 && (
-        <div className="brutal-card p-5 space-y-2.5">
+        <div
+          className="brutal-card p-5 space-y-2.5 animate-stage-enter"
+          style={{ animationDelay: '520ms' }}
+        >
           <h2 className="font-display text-2xl text-ink mb-2">Peringkat Lainnya</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {rest.map((player) => (
@@ -116,7 +153,7 @@ export function ResultsPodium({
                       )}
                   </div>
                 </div>
-                <div className="font-display text-2xl text-coral shrink-0">
+                <div className="font-display text-2xl text-ink shrink-0">
                   {player.score.toLocaleString('id-ID')}
                 </div>
               </div>
@@ -126,18 +163,21 @@ export function ResultsPodium({
       )}
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+      <div
+        className="flex flex-wrap items-center justify-center gap-4 pt-2 animate-stage-enter"
+        style={{ animationDelay: '580ms' }}
+      >
         <button
           type="button"
           onClick={onPlayAgain}
-          className="brutal-btn bg-coral hover:bg-coral-dark text-white rounded-full px-9 py-4 text-2xl cursor-pointer"
+          className="brutal-btn bg-coral hover:bg-coral-dark text-white rounded-full px-9 py-4 min-h-[56px] text-2xl cursor-pointer"
         >
           🔁 Main Lagi
         </button>
         <button
           type="button"
           onClick={onChangeGame}
-          className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-full px-9 py-4 text-2xl cursor-pointer"
+          className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-full px-9 py-4 min-h-[56px] text-2xl cursor-pointer"
         >
           🎮 Ganti Game
         </button>

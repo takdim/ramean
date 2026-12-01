@@ -626,9 +626,9 @@ export function JoinPage() {
     const total = results.length || room.players.length;
 
     return (
-      <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6">
+      <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
         <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-5">
-          <div className="brutal-card p-6 text-center space-y-4">
+          <div className="brutal-card p-6 text-center space-y-4 animate-podium-rise">
             <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-sm">
               🏆 PERMAINAN SELESAI
             </span>
@@ -698,7 +698,7 @@ export function JoinPage() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto w-full px-4 py-4 flex flex-col gap-4 flex-1">
+      <main className="animate-stage-enter max-w-md mx-auto w-full px-4 py-4 flex flex-col gap-4 flex-1">
         {disconnected && (
           <div className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl p-3 text-center text-sm font-extrabold text-[#93000A] shadow-brutal-xs">
             📡 Koneksi terputus — mencoba menyambung ulang...

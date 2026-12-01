@@ -467,7 +467,10 @@ export function HostPage() {
 
       {/* STATE 1: LOBBY */}
       {room.state === 'lobby' && (
-        <main className="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-5">
+        <main
+          key="host-lobby"
+          className="animate-stage-enter flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-5"
+        >
           {buzzToast && (
             <div className="bg-yellow border-[3px] border-ink rounded-2xl px-5 py-3 shadow-brutal font-extrabold text-ink text-center text-lg">
               {buzzToast}
@@ -722,7 +725,10 @@ export function HostPage() {
 
       {/* STATE 2: PLAYING (Game Module mounts here) */}
       {room.state === 'playing' && (
-        <main className="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex">
+        <main
+          key="host-playing"
+          className="animate-stage-enter flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex"
+        >
           <div
             ref={gameContainerRef}
             className="w-full flex-1 flex flex-col"
@@ -733,7 +739,10 @@ export function HostPage() {
 
       {/* STATE 3: RESULTS */}
       {room.state === 'results' && (
-        <main className="flex-1 w-full flex items-center justify-center py-4">
+        <main
+          key="host-results"
+          className="animate-stage-enter flex-1 w-full flex items-center justify-center py-4"
+        >
           <ResultsPodium
             gameName={selectedGame?.meta.name ?? 'Ramean'}
             results={results}

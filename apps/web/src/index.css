@@ -15,6 +15,19 @@
   * {
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* High-contrast keyboard focus ring across all interactive elements (WCAG AA) */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid #111111;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px #FFD23F;
+  }
 }
 
 .pb-safe {
@@ -63,11 +76,84 @@
   }
 }
 
-/* Honor both user reduce-motion toggle and OS prefers-reduced-motion */
+/* Spring / bounce stage and podium animations */
+@keyframes brutal-stage-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes brutal-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) rotate(-2deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes podium-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes confetti-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(12deg);
+  }
+}
+
+.animate-stage-enter {
+  animation: brutal-stage-enter 340ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.animate-brutal-pop {
+  animation: brutal-pop-in 300ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.animate-podium-rise {
+  animation: podium-rise 520ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.animate-confetti-bob {
+  animation: confetti-bob 2.4s ease-in-out infinite;
+}
+
+/* Honor BOTH the in-app "Kurangi Animasi" toggle AND OS prefers-reduced-motion */
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
@@ -78,6 +164,7 @@ html.reduce-motion *::after {
   html:not(.allow-motion) *::before,
   html:not(.allow-motion) *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
