@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getRegisteredGames } from '@games/registry';
+import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
 import { TopBar } from '../components/TopBar';
 import { SiteFooter } from '../components/SiteFooter';
 import { BlobAvatar } from '../components/BlobAvatar';
@@ -10,7 +11,9 @@ import { playCue, unlockAudio } from '../lib/audio';
 export function LandingPage() {
   useDocumentTitle('Ramean — Main Bareng, HP Jadi Controller!');
   const games = useMemo(() => getRegisteredGames(), []);
+  const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
+  const [playMode, setPlayMode] = useState<'shared' | 'mabar'>('shared');
 
   return (
     <div className="min-h-screen bg-cream flex flex-col">
@@ -50,37 +53,120 @@ export function LandingPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-4 w-full pt-1">
-                <div className="flex flex-col items-start w-full sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => createRoom()}
-                    disabled={creating}
-                    className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl cursor-pointer"
-                  >
-                    <span>🎮 {creating ? 'Bikin Room...' : 'Bikin Room'}</span>
-                  </button>
-                  <span className="text-sm font-extrabold text-muted mt-2 pl-1">
-                    💻 Pencet ini di laptop atau TV
-                  </span>
-                </div>
-
-                <div className="flex flex-col items-start w-full sm:w-auto">
-                  <Link
-                    to="/join"
-                    onClick={() => {
-                      unlockAudio();
-                      playCue('ui_click');
-                    }}
-                    className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
-                  >
-                    <span>📱 Gabung Room</span>
-                  </Link>
-                  <span className="text-sm font-extrabold text-muted mt-2 pl-1">
-                    📲 Dari HP, ketik kode 4 huruf
-                  </span>
-                </div>
+              {/* Play Mode Switch: Layar Bersama vs Mabar HP */}
+              <div
+                role="group"
+                aria-label="Pilih mode bermain"
+                className="inline-flex bg-cream-dim p-1.5 rounded-2xl border-[3px] border-ink shadow-brutal-xs gap-1.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={playMode === 'shared'}
+                  onClick={() => {
+                    unlockAudio();
+                    playCue('ui_click');
+                    setPlayMode('shared');
+                  }}
+                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm cursor-pointer transition-colors ${
+                    playMode === 'shared'
+                      ? 'bg-yellow text-ink border-[2px] border-ink shadow-brutal-xs'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  📺 Layar Bersama
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={playMode === 'mabar'}
+                  onClick={() => {
+                    unlockAudio();
+                    playCue('ui_click');
+                    setPlayMode('mabar');
+                  }}
+                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm cursor-pointer transition-colors ${
+                    playMode === 'mabar'
+                      ? 'bg-sky text-ink border-[2px] border-ink shadow-brutal-xs'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  📱 Mabar HP
+                </button>
               </div>
+
+              {playMode === 'shared' ? (
+                <div className="flex flex-wrap gap-4 w-full pt-1">
+                  <div className="flex flex-col items-start w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => createRoom()}
+                      disabled={creating}
+                      className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl cursor-pointer"
+                    >
+                      <span>🎮 {creating ? 'Bikin Room...' : 'Bikin Room'}</span>
+                    </button>
+                    <span className="text-sm font-extrabold text-muted mt-2 pl-1">
+                      💻 Pencet ini di laptop atau TV
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col items-start w-full sm:w-auto">
+                    <Link
+                      to="/join"
+                      onClick={() => {
+                        unlockAudio();
+                        playCue('ui_click');
+                      }}
+                      className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
+                    >
+                      <span>📱 Gabung Room</span>
+                    </Link>
+                    <span className="text-sm font-extrabold text-muted mt-2 pl-1">
+                      📲 Dari HP, ketik kode 4 huruf
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 w-full pt-1">
+                  <p className="text-sm font-extrabold text-ink bg-sky/35 border-[2.5px] border-ink rounded-2xl px-4 py-2.5">
+                    📱 <strong>Mabar HP:</strong> Nggak butuh laptop/TV! Main langsung dari HP
+                    masing-masing, satu ruangan atau jarak jauh (VIP bisa tambah bot).
+                  </p>
+                  <div className="flex flex-wrap gap-4 w-full">
+                    <Link
+                      to="/mabar"
+                      onClick={() => {
+                        unlockAudio();
+                        playCue('ui_click');
+                      }}
+                      className="brutal-btn w-full sm:w-auto bg-sky text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
+                    >
+                      ✨ Bikin Room Mabar HP
+                    </Link>
+                    <Link
+                      to="/mabar?tab=join"
+                      onClick={() => {
+                        unlockAudio();
+                        playCue('ui_click');
+                      }}
+                      className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
+                    >
+                      🔑 Gabung Pakai Kode
+                    </Link>
+                  </div>
+                  {mabarGames.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {mabarGames.map((g) => (
+                        <span
+                          key={g.id}
+                          className="brutal-pill bg-white text-ink px-3 py-1 text-xs"
+                        >
+                          {g.badge} · {g.title}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2.5 pt-2">
                 <span className="brutal-pill bg-sky text-ink px-3.5 py-1 text-sm">

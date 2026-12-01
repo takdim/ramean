@@ -409,6 +409,10 @@ export function JoinPage() {
       setRoom(res.room);
       setClosedMessage(null);
       triggerHaptic([35, 25, 35]);
+      if (res.room.mode === 'mabar') {
+        navigate(`/mabar/${res.room.code}`, { replace: true });
+        return;
+      }
       navigate(`/join/${res.room.code}`, { replace: true });
     });
   };

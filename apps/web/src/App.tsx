@@ -7,6 +7,7 @@ import { CaraMainPage } from './pages/CaraMainPage';
 import { FaqPage } from './pages/FaqPage';
 import { PrivasiPage } from './pages/PrivasiPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { MabarPage } from './pages/MabarPage';
 
 export function App() {
   return (
@@ -20,6 +21,8 @@ export function App() {
         <Route path="/host/:code" element={<HostPage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/join/:code" element={<JoinPage />} />
+        <Route path="/mabar" element={<MabarPage />} />
+        <Route path="/mabar/:code" element={<MabarPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
