@@ -8,6 +8,12 @@ import {
   type RoomSnapshot,
 } from '@ramean/shared';
 import { getGameById, getRegisteredGames } from '@games/registry';
+import {
+  ALL_TRACKS as BALAP_TRACKS,
+  getSelectedTrackId as getBalapTrackId,
+  setSelectedTrackId as setBalapTrackId,
+  type TrackSelection as BalapTrackSelection,
+} from '@games/balap-liar/tracks';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -104,6 +110,7 @@ export function HostPage() {
   const lowQualityDismissedRef = useRef(false);
   const [buzzToast, setBuzzToast] = useState<string | null>(null);
   const [results, setResults] = useState<GameResult[]>(persisted?.results ?? []);
+  const [balapTrack, setBalapTrack] = useState<BalapTrackSelection>(() => getBalapTrackId());
 
   const hostTokenRef = useRef<string | null>(locState?.hostToken ?? loadHostToken(code));
 
@@ -828,61 +835,131 @@ export function HostPage() {
                         totalPlayers <= game.meta.maxPlayers;
 
                       return (
-                        <button
-                          key={game.meta.id}
-                          type="button"
-                          onClick={() => handleSelectGame(game)}
-                          className={`w-full text-left rounded-2xl p-4 border-[3px] transition-all cursor-pointer relative ${
-                            isSelected
-                              ? 'border-ink bg-cream shadow-brutal-lg ring-4 ring-coral'
-                              : 'border-ink bg-white hover:bg-cream shadow-brutal-sm'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span
-                              className="brutal-pill px-2.5 py-0.5 text-xs text-ink"
-                              style={{ backgroundColor: game.meta.accentColor }}
-                            >
-                              {game.meta.badge}
-                            </span>
-                            {isSelected && (
-                              <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-xs">
-                                ✓ DIPILIH
+                        <div key={game.meta.id} className="space-y-2.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectGame(game)}
+                            className={`w-full text-left rounded-2xl p-4 border-[3px] transition-all cursor-pointer relative ${
+                              isSelected
+                                ? 'border-ink bg-cream shadow-brutal-lg ring-4 ring-coral'
+                                : 'border-ink bg-white hover:bg-cream shadow-brutal-sm'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span
+                                className="brutal-pill px-2.5 py-0.5 text-xs text-ink"
+                                style={{ backgroundColor: game.meta.accentColor }}
+                              >
+                                {game.meta.badge}
                               </span>
-                            )}
-                          </div>
+                              {isSelected && (
+                                <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-xs">
+                                  ✓ DIPILIH
+                                </span>
+                              )}
+                            </div>
 
-                          <h3 className="font-display text-2xl text-ink mt-2">
-                            {game.meta.name}
-                          </h3>
-                          <p className="text-sm font-bold text-muted mt-1 leading-snug">
-                            {game.meta.description}
-                          </p>
-                          {isSelected && game.meta.howToPlay && (
-                            <div className="mt-2.5 bg-white border-[2px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold text-ink whitespace-pre-line leading-relaxed">
-                              <span className="uppercase text-[10px] text-coral-dark block mb-0.5">
-                                📖 Cara Main
+                            <h3 className="font-display text-2xl text-ink mt-2">
+                              {game.meta.name}
+                            </h3>
+                            <p className="text-sm font-bold text-muted mt-1 leading-snug">
+                              {game.meta.description}
+                            </p>
+                            {isSelected && game.meta.howToPlay && (
+                              <div className="mt-2.5 bg-white border-[2px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold text-ink whitespace-pre-line leading-relaxed">
+                                <span className="uppercase text-[10px] text-coral-dark block mb-0.5">
+                                  📖 Cara Main
+                                </span>
+                                {game.meta.howToPlay}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2 mt-3">
+                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
+                                👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
                               </span>
-                              {game.meta.howToPlay}
+                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
+                                ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} Menit
+                              </span>
+                              {!countValid && (
+                                <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FFDAD6] text-[#93000A] border-[2px] border-ink">
+                                  {connectedPlayers.length < game.meta.minPlayers
+                                    ? `Butuh ${game.meta.minPlayers - connectedPlayers.length} lagi`
+                                    : `Maks. ${game.meta.maxPlayers} pemain`}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+
+                          {isSelected && game.meta.id === 'balap-liar' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih sirkuit Balap Liar"
+                              className="bg-cream-dim border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-display text-base text-ink">
+                                  🗺️ Pilih Sirkuit
+                                </span>
+                                <span className="text-[11px] font-extrabold text-muted">
+                                  {BALAP_TRACKS.length} Sirkuit + Acak
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                {BALAP_TRACKS.map((track) => {
+                                  const activeTrack = balapTrack === track.id;
+                                  const themeIcon =
+                                    track.theme === 'figure-eight'
+                                      ? '♾️'
+                                      : track.theme === 'beach'
+                                        ? '🏖️'
+                                        : track.theme === 'kampung'
+                                          ? '🏘️'
+                                          : '🌃';
+                                  return (
+                                    <button
+                                      key={track.id}
+                                      type="button"
+                                      aria-pressed={activeTrack}
+                                      onClick={() => {
+                                        unlockAudio();
+                                        playCue('ui_click');
+                                        setBalapTrackId(track.id);
+                                        setBalapTrack(track.id);
+                                      }}
+                                      className={`min-h-[48px] px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left text-xs font-extrabold cursor-pointer transition-colors ${
+                                        activeTrack
+                                          ? 'bg-yellow text-ink shadow-brutal-xs'
+                                          : 'bg-white text-ink hover:bg-cream'
+                                      }`}
+                                    >
+                                      <span className="block truncate">
+                                        {themeIcon} {track.name}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                                <button
+                                  type="button"
+                                  aria-pressed={balapTrack === 'random'}
+                                  onClick={() => {
+                                    unlockAudio();
+                                    playCue('ui_click');
+                                    setBalapTrackId('random');
+                                    setBalapTrack('random');
+                                  }}
+                                  className={`col-span-2 min-h-[48px] px-3 py-2 rounded-xl border-[2.5px] border-ink text-xs font-extrabold cursor-pointer transition-colors ${
+                                    balapTrack === 'random'
+                                      ? 'bg-sky text-ink shadow-brutal-xs'
+                                      : 'bg-white text-ink hover:bg-cream'
+                                  }`}
+                                >
+                                  🎲 Acak Sirkuit (Random)
+                                </button>
+                              </div>
                             </div>
                           )}
-
-                          <div className="flex flex-wrap items-center gap-2 mt-3">
-                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
-                              👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
-                            </span>
-                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
-                              ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} Menit
-                            </span>
-                            {!countValid && (
-                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FFDAD6] text-[#93000A] border-[2px] border-ink">
-                                {connectedPlayers.length < game.meta.minPlayers
-                                  ? `Butuh ${game.meta.minPlayers - connectedPlayers.length} lagi`
-                                  : `Maks. ${game.meta.maxPlayers} pemain`}
-                              </span>
-                            )}
-                          </div>
-                        </button>
+                        </div>
                       );
                     })
                   )}

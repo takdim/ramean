@@ -8,7 +8,12 @@ import {
   stepBurstParticles,
   type BurstParticle,
 } from '../_shared/canvas';
-import { formatRaceTimeMs, type BalapState, type CarEntity } from './simulation';
+import {
+  formatRaceTimeMs,
+  type BalapState,
+  type CarEntity,
+  type PickupEntity,
+} from './simulation';
 import { buildTrackBackdropCanvas, type CompiledTrack } from './track';
 
 interface CameraState {
@@ -26,6 +31,24 @@ interface SkidMark {
   alpha: number;
 }
 
+interface SmokePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  age: number;
+  life: number;
+  color: string;
+}
+
+export interface ReplayOverlayInfo {
+  winnerId: string;
+  winnerName: string;
+  finishTimeMs: number | null;
+  progress: number; // [0..1]
+}
+
 export class BalapLiarRenderer {
   private container: HTMLElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -36,6 +59,7 @@ export class BalapLiarRenderer {
   private hudGraceEl: HTMLElement | null = null;
   private hudLeaderboardEl: HTMLElement | null = null;
   private hudBannerEl: HTMLElement | null = null;
+  private hudReplayEl: HTMLElement | null = null;
   private hudDebugEl: HTMLElement | null = null;
 
   private backdrop: {
@@ -49,6 +73,7 @@ export class BalapLiarRenderer {
 
   private camera: CameraState = { x: 0, y: 0, zoom: 0.8, initialized: false };
   private particles: BurstParticle[] = [];
+  private smoke: SmokePuff[] = [];
   private skids: SkidMark[] = [];
   private prevCarPos = new Map<string, { x: number; y: number }>();
 
@@ -99,6 +124,9 @@ export class BalapLiarRenderer {
         <!-- Center Pop Banner (Countdown / GO / Lap / Finish) -->
         <div data-role="banner" class="pointer-events-none hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30"></div>
 
+        <!-- Instant Slow-Motion Replay Broadcast Overlay -->
+        <div data-role="replay" class="pointer-events-none hidden absolute inset-x-0 bottom-5 flex justify-center z-30 px-4"></div>
+
         <!-- Debug Overlay (Toggle with 'D' key) -->
         <pre data-role="debug" class="hidden pointer-events-none absolute top-3 right-3 z-30 bg-[#111111]/90 text-[#5BD5FC] border-[2px] border-[#5BD5FC] rounded-xl p-2.5 text-[11px] leading-snug font-mono max-w-[360px] whitespace-pre"></pre>
 
@@ -116,6 +144,7 @@ export class BalapLiarRenderer {
     this.hudGraceEl = container.querySelector('[data-role="grace"]');
     this.hudLeaderboardEl = container.querySelector('[data-role="leaderboard"]');
     this.hudBannerEl = container.querySelector('[data-role="banner"]');
+    this.hudReplayEl = container.querySelector('[data-role="replay"]');
     this.hudDebugEl = container.querySelector('[data-role="debug"]');
 
     this.resize();
@@ -151,6 +180,7 @@ export class BalapLiarRenderer {
     this.ctx = null;
     this.backdrop = null;
     this.particles = [];
+    this.smoke = [];
     this.skids = [];
     this.prevCarPos.clear();
     this.camera.initialized = false;
@@ -158,12 +188,14 @@ export class BalapLiarRenderer {
 
   resetVisuals(): void {
     this.particles = [];
+    this.smoke = [];
     this.skids = [];
     this.prevCarPos.clear();
     this.camera.initialized = false;
     this.bannerText = '';
     this.bannerTimer = 0;
     this.shakeTimer = 0;
+    if (this.hudReplayEl) this.hudReplayEl.classList.add('hidden');
   }
 
   showBanner(text: string, color = '#FFD23F', durationSec = 1.4): void {
@@ -187,6 +219,12 @@ export class BalapLiarRenderer {
     const backX = car.x - Math.cos(car.heading) * 26;
     const backY = car.y - Math.sin(car.heading) * 26;
     spawnBurstParticles(this.particles, backX, backY, '#4CC9F0', count);
+  }
+
+  triggerPickupFx(x: number, y: number, color: string, reduceMotion: boolean): void {
+    if (reduceMotion) return;
+    const count = isLowQualityMode() ? 4 : 10;
+    spawnBurstParticles(this.particles, x, y, color, count);
   }
 
   private resize(): void {
@@ -217,16 +255,19 @@ export class BalapLiarRenderer {
     };
   }
 
-  stepVisuals(state: BalapState, dt: number, reduceMotion: boolean): void {
+  stepVisuals(
+    state: BalapState,
+    dt: number,
+    reduceMotion: boolean,
+    replayInfo?: ReplayOverlayInfo,
+  ): void {
     if (dt > 0.0001) {
       const instFps = 1 / dt;
       this.fpsSmoothed = this.fpsSmoothed * 0.9 + Math.min(120, instFps) * 0.1;
     }
 
-    // Update shared camera framing all active cars
-    this.updateCamera(state, dt, reduceMotion);
+    this.updateCamera(state, dt, reduceMotion, replayInfo);
 
-    // Banner & shake timers
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
     }
@@ -234,41 +275,79 @@ export class BalapLiarRenderer {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
-    // Step particles & drift skid marks
     stepBurstParticles(this.particles, dt);
 
     const lowQ = isLowQualityMode();
-    const maxSkids = lowQ ? 40 : 140;
+    const maxSkids = lowQ ? 45 : 160;
+    const maxSmoke = lowQ ? 18 : 65;
 
+    // Emit drift/brake/oil skid marks & tire smoke
     for (const car of state.cars) {
       const prev = this.prevCarPos.get(car.playerId);
-      if (!reduceMotion && prev && car.drifting && car.respawnTimerSec <= 0) {
+      const emitDrift =
+        !reduceMotion &&
+        car.respawnTimerSec <= 0 &&
+        (car.drifting || car.oilSpinTimerSec > 0 || (car.rawInput.brake && car.speed > 130));
+
+      if (emitDrift && prev) {
         const dist = Math.hypot(car.x - prev.x, car.y - prev.y);
-        if (dist > 3 && dist < 80) {
+        if (dist > 2 && dist < 80) {
           const rx = -Math.sin(car.heading) * 10;
           const ry = Math.cos(car.heading) * 10;
+          const bx = -Math.cos(car.heading) * 16;
+          const by = -Math.sin(car.heading) * 16;
+
           this.skids.push({
-            x1: prev.x + rx,
-            y1: prev.y + ry,
-            x2: car.x + rx,
-            y2: car.y + ry,
-            alpha: 0.45,
+            x1: prev.x + bx + rx,
+            y1: prev.y + by + ry,
+            x2: car.x + bx + rx,
+            y2: car.y + by + ry,
+            alpha: car.oilSpinTimerSec > 0 ? 0.65 : 0.48,
           });
           this.skids.push({
-            x1: prev.x - rx,
-            y1: prev.y - ry,
-            x2: car.x - rx,
-            y2: car.y - ry,
-            alpha: 0.45,
+            x1: prev.x + bx - rx,
+            y1: prev.y + by - ry,
+            x2: car.x + bx - rx,
+            y2: car.y + by - ry,
+            alpha: car.oilSpinTimerSec > 0 ? 0.65 : 0.48,
           });
+
+          // Tire smoke puffs behind rear wheels
+          const smokeStride = lowQ ? 4 : 2;
+          if (state.tick % smokeStride === 0 && this.smoke.length < maxSmoke) {
+            const side = state.tick % 2 === 0 ? 1 : -1;
+            this.smoke.push({
+              x: car.x + bx + rx * side,
+              y: car.y + by + ry * side,
+              vx: -car.vx * 0.12 + rx * side * 0.8,
+              vy: -car.vy * 0.12 + ry * side * 0.8,
+              radius: 5.5,
+              age: 0,
+              life: 0.45,
+              color: car.oilSpinTimerSec > 0 ? '#2E3640' : '#FFF9EC',
+            });
+          }
         }
       }
       this.prevCarPos.set(car.playerId, { x: car.x, y: car.y });
     }
 
+    // Step tire smoke
+    for (let i = this.smoke.length - 1; i >= 0; i -= 1) {
+      const puff = this.smoke[i]!;
+      puff.age += dt;
+      if (puff.age >= puff.life) {
+        this.smoke.splice(i, 1);
+      } else {
+        puff.x += puff.vx * dt;
+        puff.y += puff.vy * dt;
+        puff.radius += dt * 16;
+      }
+    }
+
     // Fade skid marks
     for (let i = this.skids.length - 1; i >= 0; i -= 1) {
-      this.skids[i]!.alpha -= dt * 0.12;
+      this.skids[i]!.alpha -= dt * 0.11;
       if (this.skids[i]!.alpha <= 0.02) {
         this.skids.splice(i, 1);
       }
@@ -278,14 +357,40 @@ export class BalapLiarRenderer {
     }
 
     this.hudSyncTimer += dt;
-    if (this.hudSyncTimer >= 0.08) {
+    if (this.hudSyncTimer >= 0.08 || replayInfo) {
       this.hudSyncTimer = 0;
-      this.syncDomHud(state);
+      this.syncDomHud(state, replayInfo);
     }
   }
 
-  private updateCamera(state: BalapState, dt: number, reduceMotion: boolean): void {
+  private updateCamera(
+    state: BalapState,
+    dt: number,
+    reduceMotion: boolean,
+    replayInfo?: ReplayOverlayInfo,
+  ): void {
     const cfg = state.config;
+
+    // During slow-motion instant replay, lock camera closely onto the winner!
+    if (replayInfo) {
+      const winner = state.cars.find((c) => c.playerId === replayInfo.winnerId);
+      if (winner) {
+        const targetZoom = Math.min(cfg.cameraMaxZoom, 1.08);
+        const alpha = !this.camera.initialized || reduceMotion ? 1 : 1 - Math.exp(-8 * dt);
+        this.camera.x = this.camera.initialized
+          ? this.camera.x + (winner.x - this.camera.x) * alpha
+          : winner.x;
+        this.camera.y = this.camera.initialized
+          ? this.camera.y + (winner.y - this.camera.y) * alpha
+          : winner.y;
+        this.camera.zoom = this.camera.initialized
+          ? this.camera.zoom + (targetZoom - this.camera.zoom) * alpha
+          : targetZoom;
+        this.camera.initialized = true;
+        return;
+      }
+    }
+
     const activeCars = state.cars.filter((c) => !c.dnf);
     const list = activeCars.length > 0 ? activeCars : state.cars;
     if (list.length === 0) return;
@@ -327,9 +432,8 @@ export class BalapLiarRenderer {
     this.camera.zoom += (targetZoom - this.camera.zoom) * alpha;
   }
 
-  render(state: BalapState, reduceMotion: boolean): void {
+  render(state: BalapState, reduceMotion: boolean, replayInfo?: ReplayOverlayInfo): void {
     if (!this.ctx || !this.canvas) return;
-    // Keep canvas DPR synced if user toggles Low Quality mid-race
     const desiredDpr = getCanvasRenderScale();
     if (Math.abs(desiredDpr - this.dpr) > 0.05) {
       this.resize();
@@ -341,14 +445,12 @@ export class BalapLiarRenderer {
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // Night backdrop fill
     ctx.fillStyle = '#12161B';
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Camera transform
     let shakeX = 0;
     let shakeY = 0;
-    if (!reduceMotion && this.shakeTimer > 0) {
+    if (!reduceMotion && !replayInfo && this.shakeTimer > 0) {
       const mag = this.shakeTimer * 28;
       shakeX = Math.sin(state.tick * 1.9) * mag;
       shakeY = Math.cos(state.tick * 2.3) * mag;
@@ -370,7 +472,12 @@ export class BalapLiarRenderer {
       );
     }
 
-    // 2. Drift skid marks
+    // 2. Track pickups (boost pads, oil slicks, short shields)
+    for (const pickup of state.pickups) {
+      this.drawPickup(ctx, pickup, state.tick, reduceMotion);
+    }
+
+    // 3. Skid marks
     if (this.skids.length > 0) {
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
@@ -383,7 +490,18 @@ export class BalapLiarRenderer {
       }
     }
 
-    // 3. Optional debug checkpoint gates on track
+    // 4. Tire smoke puffs
+    for (const puff of this.smoke) {
+      const alpha = Math.max(0, (1 - puff.age / puff.life) * 0.55);
+      ctx.fillStyle = puff.color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 5. Debug checkpoint gates
     if (this.debugEnabled) {
       for (const cp of state.track.checkpoints) {
         ctx.strokeStyle = cp.isStartFinish ? '#FFD23F' : '#5BD5FC';
@@ -402,10 +520,10 @@ export class BalapLiarRenderer {
       }
     }
 
-    // 4. Particles (nitro sparks & collision bursts)
+    // 6. Sparks & burst particles
     drawBurstParticles(ctx, this.particles);
 
-    // 5. Original tinted car sprites (draw back-to-front so P1 leader stands crisp on top)
+    // 7. Original tinted car sprites
     const drawOrder = [...state.cars].sort((a, b) => b.position - a.position);
     for (const car of drawOrder) {
       this.drawCarSprite(ctx, car, state.tick, reduceMotion);
@@ -413,8 +531,88 @@ export class BalapLiarRenderer {
 
     ctx.restore();
 
-    // 6. Bottom-Right Radar Mini-Map (screen-space overlay)
+    // 8. Slow-mo cinematic border frame during instant replay
+    if (replayInfo) {
+      ctx.strokeStyle = '#FFD23F';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, this.width - 10, this.height - 10);
+    }
+
+    // 9. Bottom-Right Radar Mini-Map
     this.drawMiniMap(ctx, state);
+
+    ctx.restore();
+  }
+
+  private drawPickup(
+    ctx: CanvasRenderingContext2D,
+    pickup: PickupEntity,
+    tick: number,
+    reduceMotion: boolean,
+  ): void {
+    const onCooldown = pickup.cooldownSec > 0;
+    ctx.save();
+    ctx.translate(pickup.x, pickup.y);
+    if (onCooldown) {
+      ctx.globalAlpha = 0.25;
+    }
+
+    if (pickup.kind === 'boost') {
+      ctx.rotate(pickup.heading);
+      const pulse = reduceMotion || onCooldown ? 1 : 0.94 + 0.08 * Math.sin(tick * 0.25);
+      ctx.scale(pulse, pulse);
+
+      // Glowing dual chevron speed strip
+      for (let i = -1; i <= 0; i += 1) {
+        const ox = i * 18;
+        ctx.fillStyle = i === -1 ? '#FFD23F' : '#FF6B4A';
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ox - 6, -18);
+        ctx.lineTo(ox + 12, 0);
+        ctx.lineTo(ox - 6, 18);
+        ctx.lineTo(ox - 14, 12);
+        ctx.lineTo(ox - 2, 0);
+        ctx.lineTo(ox - 14, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (pickup.kind === 'oil') {
+      ctx.rotate(pickup.heading);
+      // Dark glossy iridescent oil puddle
+      ctx.fillStyle = '#0D1014';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 26, 17, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(46, 196, 182, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(4, -3, 13, 6, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Short shield glowing cyan/mint orb
+      const bob = reduceMotion || onCooldown ? 1 : 0.92 + 0.1 * Math.sin(tick * 0.2);
+      ctx.scale(bob, bob);
+
+      ctx.fillStyle = '#4CC9F0';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFF9EC';
+      ctx.font = '900 15px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🛡️', 0, 1);
+    }
 
     ctx.restore();
   }
@@ -436,7 +634,7 @@ export class BalapLiarRenderer {
     ctx.save();
     ctx.rotate(car.heading);
 
-    // Subtle night headlight cones
+    // Night headlight cones
     if (!isRespawning && !isLowQualityMode()) {
       const grad = ctx.createLinearGradient(22, 0, 95, 0);
       grad.addColorStop(0, 'rgba(255, 249, 220, 0.32)');
@@ -451,31 +649,31 @@ export class BalapLiarRenderer {
       ctx.fill();
     }
 
-    // Nitro flame jet behind rear bumper
-    if (car.nitroActive && !isRespawning) {
-      const flicker = reduceMotion ? 1 : 0.85 + 0.3 * Math.sin(tick * 1.4);
-      const flameLen = 36 * flicker;
-      ctx.fillStyle = '#FF6B4A';
+    // Nitro or Boost Pad twin-layer flame jet
+    if ((car.nitroActive || car.boostPadTimerSec > 0) && !isRespawning) {
+      const flicker = reduceMotion ? 1 : 0.84 + 0.32 * Math.sin(tick * 1.4);
+      const flameLen = (car.boostPadTimerSec > 0 ? 46 : 36) * flicker;
+      ctx.fillStyle = car.boostPadTimerSec > 0 ? '#4CC9F0' : '#FF6B4A';
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-26, -8);
+      ctx.moveTo(-26, -9);
       ctx.lineTo(-26 - flameLen, 0);
-      ctx.lineTo(-26, 8);
+      ctx.lineTo(-26, 9);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#FFD23F';
       ctx.beginPath();
-      ctx.moveTo(-26, -4.5);
+      ctx.moveTo(-26, -5);
       ctx.lineTo(-26 - flameLen * 0.65, 0);
-      ctx.lineTo(-26, 4.5);
+      ctx.lineTo(-26, 5);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Hard neo-brutalism ground shadow
+    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     drawRoundRectPath(ctx, -23, -12, 50, 28, 8);
     ctx.fill();
@@ -491,7 +689,7 @@ export class BalapLiarRenderer {
     drawRoundRectPath(ctx, 10, 13, 12, 5, 2);
     ctx.fill();
 
-    // Main car body (tinted with player color)
+    // Car body tinted per player
     ctx.fillStyle = car.color;
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 3;
@@ -503,12 +701,12 @@ export class BalapLiarRenderer {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.fillRect(-18, -3, 38, 6);
 
-    // Dark cockpit windshield
+    // Windshield
     ctx.fillStyle = '#111111';
     drawRoundRectPath(ctx, -6, -10.5, 18, 21, 4);
     ctx.fill();
 
-    // Rear spoiler
+    // Spoiler
     ctx.fillStyle = car.position === 1 ? '#FFD23F' : '#111111';
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 2;
@@ -516,14 +714,39 @@ export class BalapLiarRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Headlight dots
+    // Headlights
     ctx.fillStyle = '#FFF9EC';
     ctx.fillRect(22, -10, 3, 5);
     ctx.fillRect(22, 5, 3, 5);
 
     ctx.restore();
 
-    // Leader crown above P1
+    // Protective shield aura
+    if (car.shieldTimerSec > 0 && !isRespawning) {
+      ctx.save();
+      ctx.strokeStyle = '#4CC9F0';
+      ctx.fillStyle = 'rgba(76, 201, 240, 0.18)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 33, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Oil slick dizzy spin indicator
+    if (car.oilSpinTimerSec > 0 && !isRespawning) {
+      ctx.save();
+      ctx.strokeStyle = '#FFD23F';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, tick * 0.2, tick * 0.2 + Math.PI * 1.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Leader crown
     if (car.position === 1 && !car.dnf) {
       ctx.save();
       ctx.translate(0, -34);
@@ -544,7 +767,7 @@ export class BalapLiarRenderer {
       ctx.restore();
     }
 
-    // Crisp upright driver tag pill below car
+    // Driver tag pill
     const label = isRespawning
       ? `RESPAWN ${car.respawnTimerSec.toFixed(1)}s`
       : `${car.name.slice(0, 8).toUpperCase()} #${car.position}`;
@@ -576,7 +799,6 @@ export class BalapLiarRenderer {
 
     ctx.save();
 
-    // Neo-brutalist card frame
     ctx.fillStyle = '#111111';
     drawRoundRectPath(ctx, x0 + 5, y0 + 5, mapW, mapH, 16);
     ctx.fill();
@@ -588,14 +810,12 @@ export class BalapLiarRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Header text
     ctx.fillStyle = '#111111';
     ctx.font = '900 10px Nunito, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('🗺️ RADAR SIRKUIT', x0 + 10, y0 + 7);
+    ctx.fillText(`🗺️ ${state.track.def.name.slice(0, 18).toUpperCase()}`, x0 + 10, y0 + 7);
 
-    // Inner dark radar viewport
     const innerX = x0 + 8;
     const innerY = y0 + 23;
     const innerW = mapW - 16;
@@ -621,7 +841,6 @@ export class BalapLiarRenderer {
       my: wy * scale + offsetY,
     });
 
-    // Track loop outline
     ctx.beginPath();
     for (let i = 0; i < samples.length; i += 3) {
       const p = toMini(samples[i]!.x, samples[i]!.y);
@@ -636,7 +855,6 @@ export class BalapLiarRenderer {
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Start/finish marker dot
     const startCp = checkpoints[0];
     if (startCp) {
       const sp = toMini(startCp.x, startCp.y);
@@ -649,7 +867,6 @@ export class BalapLiarRenderer {
       ctx.stroke();
     }
 
-    // Live car dots
     for (const car of state.cars) {
       const cp = toMini(car.x, car.y);
       ctx.fillStyle = car.color;
@@ -664,13 +881,15 @@ export class BalapLiarRenderer {
     ctx.restore();
   }
 
-  private syncDomHud(state: BalapState): void {
+  private syncDomHud(state: BalapState, replayInfo?: ReplayOverlayInfo): void {
     const sorted = [...state.cars].sort((a, b) => a.position - b.position);
     const leader = sorted[0];
 
     if (this.hudLapEl && leader) {
       const displayLap = Math.min(state.config.totalLaps, leader.completedLaps + 1);
-      this.hudLapEl.textContent = `🏁 LAP ${displayLap} / ${state.config.totalLaps}`;
+      this.hudLapEl.textContent = replayInfo
+        ? '🎥 INSTANT REPLAY'
+        : `🏁 LAP ${displayLap} / ${state.config.totalLaps}`;
     }
 
     if (this.hudTimerEl) {
@@ -678,7 +897,7 @@ export class BalapLiarRenderer {
     }
 
     if (this.hudGraceEl) {
-      if (state.phase === 'grace') {
+      if (state.phase === 'grace' && !replayInfo) {
         this.hudGraceEl.classList.remove('hidden');
         this.hudGraceEl.textContent = `⏳ SISA ${Math.ceil(state.graceRemainingSec)}d`;
       } else {
@@ -698,9 +917,8 @@ export class BalapLiarRenderer {
                 ? `<span class="bg-[#FFD23F] text-[#111111] px-1.5 py-0.5 rounded-full border border-[#111111] text-[10px] font-black">LEADER</span>`
                 : `<span class="bg-[#EEE8D7] text-[#111111] px-1.5 py-0.5 rounded-full border border-[#111111] text-[10px] font-black">L${Math.min(state.config.totalLaps, car.completedLaps + 1)}</span>`;
 
-          const sub = car.respawnTimerSec > 0
-            ? 'RESPAWN...'
-            : `${kmh} KM/H${car.nitroActive ? ' 🔥' : car.offRoad ? ' 🌿' : ''}`;
+          const icons = `${car.nitroActive || car.boostPadTimerSec > 0 ? ' 🔥' : ''}${car.shieldTimerSec > 0 ? ' 🛡️' : ''}${car.oilSpinTimerSec > 0 ? ' 💫' : car.offRoad ? ' 🌿' : ''}`;
+          const sub = car.respawnTimerSec > 0 ? 'RESPAWN...' : `${kmh} KM/H${icons}`;
 
           return `
             <div class="flex items-center justify-between gap-1.5 bg-white border-[2px] border-[#111111] rounded-xl px-2 py-1">
@@ -719,14 +937,32 @@ export class BalapLiarRenderer {
         .join('');
     }
 
+    // Slow-motion instant replay banner
+    if (this.hudReplayEl) {
+      if (replayInfo) {
+        this.hudReplayEl.classList.remove('hidden');
+        this.hudReplayEl.innerHTML = `
+          <div class="bg-[#FFD23F] text-[#111111] border-[4px] border-[#111111] shadow-[7px_7px_0px_#111111] rounded-2xl px-6 py-2.5 flex items-center gap-3">
+            <span class="bg-[#FF6B4A] text-[#111111] border-[2px] border-[#111111] rounded-full px-2.5 py-0.5 text-xs font-black">● SLOW-MO 0.35x</span>
+            <span class="font-display text-2xl">🏆 ${escapeHtml(replayInfo.winnerName)} FINISH #1!</span>
+            <span class="font-mono text-sm font-black bg-white px-2.5 py-0.5 rounded-lg border-[2px] border-[#111111]">${formatRaceTimeMs(replayInfo.finishTimeMs)}</span>
+          </div>
+        `;
+      } else {
+        this.hudReplayEl.classList.add('hidden');
+      }
+    }
+
     // Countdown / Pop Banner overlay
     if (this.hudBannerEl) {
-      if (state.phase === 'countdown') {
+      if (replayInfo) {
+        this.hudBannerEl.classList.add('hidden');
+      } else if (state.phase === 'countdown') {
         const count = Math.max(1, Math.ceil(state.countdownRemainingSec));
         this.hudBannerEl.classList.remove('hidden');
         this.hudBannerEl.innerHTML = `
           <div class="bg-[#FFD23F] text-[#111111] border-[5px] border-[#111111] shadow-[10px_10px_0px_#111111] rounded-[28px] px-12 py-6 text-center -rotate-2">
-            <div class="text-xs font-black uppercase tracking-widest">SIAP-SIAP...</div>
+            <div class="text-xs font-black uppercase tracking-widest">${escapeHtml(state.track.def.name)}</div>
             <div class="font-display text-8xl leading-none mt-1">${count}</div>
           </div>
         `;
@@ -745,8 +981,8 @@ export class BalapLiarRenderer {
     // Debug overlay
     if (this.debugEnabled && this.hudDebugEl) {
       const lines = [
-        `DEBUG [D] | FPS:${Math.round(this.fpsSmoothed)} | Zoom:${this.camera.zoom.toFixed(2)} | Tick:${state.tick} | Phase:${state.phase}`,
-        `Track:${state.track.def.id} (${Math.round(state.track.totalLength)}px) | LowQ:${isLowQualityMode()}`,
+        `DEBUG [D] | FPS:${Math.round(this.fpsSmoothed)} | Zoom:${this.camera.zoom.toFixed(2)} | Tick:${state.tick} | Phase:${replayInfo ? 'REPLAY' : state.phase}`,
+        `Track:${state.track.def.id} (${Math.round(state.track.totalLength)}px) | Pickups:${state.pickups.length} | LowQ:${isLowQualityMode()}`,
         '------------------------------------------------',
         ...sorted.map((c) => {
           const kmh = Math.round(c.speed * state.config.speedToKmhFactor);
@@ -754,7 +990,7 @@ export class BalapLiarRenderer {
             `#${c.position} ${c.name.slice(0, 6).padEnd(6)} ` +
             `${String(kmh).padStart(3)}kmh L${c.completedLaps} CP${c.lastCheckpointIndex}->${c.nextCheckpointIndex} ` +
             `S:${c.rawInput.steer.toFixed(2)}/${c.smoothedSteer.toFixed(2)} ` +
-            `${c.rawInput.brake ? 'B' : '-'}${c.nitroActive ? 'N' : '-'} ` +
+            `${c.rawInput.brake ? 'B' : '-'}${c.nitroActive ? 'N' : '-'}${c.shieldTimerSec > 0 ? 'S' : '-'} ` +
             `rb:${c.rubberBandMult.toFixed(2)}${c.offRoad ? ' OFF' : ''}`
           );
         }),
