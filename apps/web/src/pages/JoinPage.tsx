@@ -571,6 +571,7 @@ export function JoinPage() {
         player={currentPlayer}
         hud={arenaHud}
         pingMs={pingMs}
+        showActionButton={room.controllerType === 'joystick+button'}
         onInput={handleSendInput}
       />
     ) : (

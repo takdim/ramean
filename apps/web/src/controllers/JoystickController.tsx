@@ -22,13 +22,17 @@ export interface ArenaHudState {
   pushCooldownMs: number;
   pushCooldownTotalMs: number;
   knockouts: number;
+  coins: number | null;
+  rank: number | null;
+  isRush: boolean;
+  stunned: boolean;
   lastEvent: string | null;
 }
 
 export const INITIAL_ARENA_HUD: ArenaHudState = {
   phase: 'waiting',
-  gameName: 'Dorong-dorongan',
-  instructions: 'Arahkan stik ke lawan dan pencet DORONG pas nempel!',
+  gameName: 'Arena',
+  instructions: 'Gerakkan joystick di HP kamu!',
   countdownSeconds: 3,
   alive: true,
   aliveCount: 0,
@@ -38,6 +42,10 @@ export const INITIAL_ARENA_HUD: ArenaHudState = {
   pushCooldownMs: 0,
   pushCooldownTotalMs: 1500,
   knockouts: 0,
+  coins: null,
+  rank: null,
+  isRush: false,
+  stunned: false,
   lastEvent: null,
 };
 
@@ -55,6 +63,10 @@ export function reduceArenaHud(
         countdownSeconds: payload.secondsLeft,
         alive: true,
         pushCooldownMs: 0,
+        coins: null,
+        rank: null,
+        isRush: false,
+        stunned: false,
         lastEvent: null,
       };
     case 'arena:state':
@@ -69,6 +81,10 @@ export function reduceArenaHud(
         pushCooldownMs: payload.pushCooldownMs,
         pushCooldownTotalMs: payload.pushCooldownTotalMs,
         knockouts: payload.knockouts,
+        coins: typeof payload.coins === 'number' ? payload.coins : prev.coins,
+        rank: typeof payload.rank === 'number' ? payload.rank : prev.rank,
+        isRush: Boolean(payload.isRush),
+        stunned: Boolean(payload.stunned),
         lastEvent: payload.lastEvent ?? prev.lastEvent,
       };
     case 'toast':
@@ -86,6 +102,7 @@ interface JoystickControllerProps {
   player: PlayerPublic;
   hud: ArenaHudState;
   pingMs: number | null;
+  showActionButton?: boolean;
   onInput: (data: PlayerInputData) => void;
 }
 
@@ -94,6 +111,7 @@ export function JoystickController({
   player,
   hud,
   pingMs,
+  showActionButton = true,
   onInput,
 }: JoystickControllerProps) {
   const zoneRef = useRef<HTMLDivElement | null>(null);
@@ -138,7 +156,7 @@ export function JoystickController({
       mode: 'static',
       position: { left: '50%', top: '50%' },
       color: '#4CC9F0',
-      size: 132,
+      size: showActionButton ? 132 : 168,
       restOpacity: 0.95,
       dynamicPage: true,
     });
@@ -169,7 +187,7 @@ export function JoystickController({
     return () => {
       manager.destroy();
     };
-  }, []);
+  }, [showActionButton]);
 
   // Optional keyboard fallback (WASD / Arrow keys + Space) for desktop browser testing
   useEffect(() => {
@@ -198,7 +216,7 @@ export function JoystickController({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.code === 'Space' && controlsEnabledRef.current) {
+      if (e.code === 'Space' && showActionButton && controlsEnabledRef.current) {
         e.preventDefault();
         triggerPush();
         return;
@@ -261,7 +279,9 @@ export function JoystickController({
           <div className="min-w-0">
             <div className="font-extrabold text-sm leading-none truncate">{player.name}</div>
             <div className="text-xs font-extrabold text-coral leading-tight">
-              💥 {hud.knockouts} KO
+              {showActionButton
+                ? `💥 ${hud.knockouts} KO`
+                : `🪙 ${hud.coins ?? 0} Koin${hud.rank ? ` · #${hud.rank}` : ''}`}
             </div>
           </div>
         </div>
@@ -305,22 +325,38 @@ export function JoystickController({
               Sisa {hud.aliveCount} pemain bertahan · Nonton seru-seruannya di TV!
             </p>
           </div>
+        ) : hud.stunned ? (
+          <div className="bg-[#FFDAD6] text-[#93000A] border-[3px] border-ink rounded-2xl px-3.5 py-2.5 shadow-brutal flex items-center justify-between gap-2">
+            <div className="font-display text-xl">💣 KENA BOM! Koin berhamburan!</div>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 font-display text-base shrink-0">
+              ⏱ {Math.ceil(hud.timeLeftSec)}d
+            </span>
+          </div>
         ) : (
           <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2.5 shadow-brutal-sm flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xl shrink-0">🌋</span>
+              <span className="text-xl shrink-0">
+                {showActionButton ? '🌋' : hud.isRush ? '⚡' : '🪙'}
+              </span>
               <div className="min-w-0">
                 <div className="text-xs font-black uppercase text-coral leading-tight">
-                  Arena {hud.arenaScalePct}% · Sisa {hud.aliveCount}/{hud.totalPlayers}
+                  {showActionButton
+                    ? `Arena ${hud.arenaScalePct}% · Sisa ${hud.aliveCount}/${hud.totalPlayers}`
+                    : hud.isRush
+                      ? `HUJAN RECEH! · ${hud.coins ?? 0} Koin`
+                      : `Koin: ${hud.coins ?? 0}${hud.rank ? ` · Peringkat #${hud.rank}` : ''}`}
                 </div>
                 <div className="text-xs font-bold text-muted truncate">
-                  {localToast ?? 'Arahkan stik & pencet DORONG pas nempel!'}
+                  {localToast ??
+                    (showActionButton
+                      ? 'Arahkan stik & pencet DORONG pas nempel!'
+                      : 'Ambil koin sebanyak-banyaknya, hindari bom!')}
                 </div>
               </div>
             </div>
             <span
               className={`brutal-pill px-3 py-1 font-display text-base shrink-0 ${
-                hud.timeLeftSec <= 15 ? 'bg-coral text-white' : 'bg-cream text-ink'
+                hud.timeLeftSec <= 12 ? 'bg-coral text-white' : 'bg-cream text-ink'
               }`}
             >
               ⏱ {Math.ceil(hud.timeLeftSec)}d
@@ -329,38 +365,46 @@ export function JoystickController({
         )}
       </div>
 
-      {/* Main Dual-Thumb Controller Surface */}
+      {/* Main Controller Surface */}
       <main
-        className={`flex-1 flex items-center justify-around gap-3 px-4 pb-5 control-surface ${
+        className={`flex-1 flex items-center ${
+          showActionButton ? 'justify-around' : 'justify-center'
+        } gap-3 px-4 pb-5 control-surface ${
           !controlsEnabled ? 'opacity-45 pointer-events-none' : ''
         }`}
       >
-        {/* LEFT THUMB: Joystick */}
+        {/* Joystick */}
         <div className="flex flex-col items-center gap-2">
-          <span className="brutal-pill bg-cream-dim text-ink px-2.5 py-0.5 text-[11px] uppercase">
-            Gerak
+          <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-[11px] uppercase">
+            {showActionButton ? 'Gerak' : 'Joystick Gerak'}
           </span>
-          <div className="relative w-[166px] h-[166px] sm:w-[184px] sm:h-[184px] rounded-full bg-white border-[3.5px] border-ink shadow-brutal-lg flex items-center justify-center control-surface">
+          <div
+            className={`relative rounded-full bg-white border-[3.5px] border-ink shadow-brutal-lg flex items-center justify-center control-surface ${
+              showActionButton
+                ? 'w-[166px] h-[166px] sm:w-[184px] sm:h-[184px]'
+                : 'w-[224px] h-[224px] sm:w-[248px] sm:h-[248px]'
+            }`}
+          >
             <span
-              className="absolute top-2 font-black text-xs text-muted/60 pointer-events-none"
+              className="absolute top-2.5 font-black text-xs text-muted/60 pointer-events-none"
               aria-hidden="true"
             >
               ▲
             </span>
             <span
-              className="absolute bottom-2 font-black text-xs text-muted/60 pointer-events-none"
+              className="absolute bottom-2.5 font-black text-xs text-muted/60 pointer-events-none"
               aria-hidden="true"
             >
               ▼
             </span>
             <span
-              className="absolute left-2.5 font-black text-xs text-muted/60 pointer-events-none"
+              className="absolute left-3 font-black text-xs text-muted/60 pointer-events-none"
               aria-hidden="true"
             >
               ◀
             </span>
             <span
-              className="absolute right-2.5 font-black text-xs text-muted/60 pointer-events-none"
+              className="absolute right-3 font-black text-xs text-muted/60 pointer-events-none"
               aria-hidden="true"
             >
               ▶
@@ -373,49 +417,53 @@ export function JoystickController({
           </div>
         </div>
 
-        {/* RIGHT THUMB: Giant DORONG Button */}
-        <div className="flex flex-col items-center gap-2">
-          <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-[11px] uppercase">
-            {pushReady ? 'SIAP 100%' : `ISI ${(localCooldownMs / 1000).toFixed(1)}d`}
-          </span>
-          <button
-            type="button"
-            disabled={!pushReady}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerPush();
-            }}
-            aria-label="Dorong lawan"
-            className={`control-surface relative overflow-hidden w-[150px] h-[150px] sm:w-[168px] sm:h-[168px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform ${
-              pushReady
-                ? 'bg-coral text-white shadow-brutal-lg active:translate-x-[5px] active:translate-y-[5px] active:shadow-none cursor-pointer'
-                : 'bg-cream-high text-muted shadow-brutal-xs cursor-not-allowed'
-            }`}
-          >
-            {/* Cooldown fill overlay */}
-            {!pushReady && cooldownPct > 0 && (
-              <div
-                className="absolute bottom-0 left-0 right-0 bg-yellow/60 pointer-events-none"
-                style={{ height: `${100 - cooldownPct}%` }}
-              />
-            )}
-            <span className="relative z-10 text-4xl leading-none" aria-hidden="true">
-              💥
+        {/* Optional Action Button (DORONG!) */}
+        {showActionButton && (
+          <div className="flex flex-col items-center gap-2">
+            <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-[11px] uppercase">
+              {pushReady ? 'SIAP 100%' : `ISI ${(localCooldownMs / 1000).toFixed(1)}d`}
             </span>
-            <span className="relative z-10 font-display text-3xl tracking-wide leading-tight mt-1">
-              DORONG!
-            </span>
-            <span className="relative z-10 text-[11px] font-black uppercase tracking-wider opacity-90">
-              {pushReady ? 'Tabrak lawan' : `${(localCooldownMs / 1000).toFixed(1)}d`}
-            </span>
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={!pushReady}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                triggerPush();
+              }}
+              aria-label="Dorong lawan"
+              className={`control-surface relative overflow-hidden w-[150px] h-[150px] sm:w-[168px] sm:h-[168px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform ${
+                pushReady
+                  ? 'bg-coral text-white shadow-brutal-lg active:translate-x-[5px] active:translate-y-[5px] active:shadow-none cursor-pointer'
+                  : 'bg-cream-high text-muted shadow-brutal-xs cursor-not-allowed'
+              }`}
+            >
+              {/* Cooldown fill overlay */}
+              {!pushReady && cooldownPct > 0 && (
+                <div
+                  className="absolute bottom-0 left-0 right-0 bg-yellow/60 pointer-events-none"
+                  style={{ height: `${100 - cooldownPct}%` }}
+                />
+              )}
+              <span className="relative z-10 text-4xl leading-none" aria-hidden="true">
+                💥
+              </span>
+              <span className="relative z-10 font-display text-3xl tracking-wide leading-tight mt-1">
+                DORONG!
+              </span>
+              <span className="relative z-10 text-[11px] font-black uppercase tracking-wider opacity-90">
+                {pushReady ? 'Tabrak lawan' : `${(localCooldownMs / 1000).toFixed(1)}d`}
+              </span>
+            </button>
+          </div>
+        )}
       </main>
 
       {/* Bottom Eyes-Up Tip */}
       <footer className="px-4 pb-3 shrink-0">
         <div className="bg-cream-dim border-[2.5px] border-ink rounded-2xl px-3.5 py-2 text-center text-xs font-extrabold text-muted">
-          👀 Pantau arena &amp; tepi pulau di layar TV!
+          {showActionButton
+            ? '👀 Pantau arena & tepi pulau di layar TV!'
+            : '👀 Pantau koin emas (+3) & hindari bom di layar TV!'}
         </div>
       </footer>
     </div>

@@ -147,6 +147,10 @@ export type HostFeedbackPayload =
       pushCooldownMs: number;
       pushCooldownTotalMs: number;
       knockouts: number;
+      coins?: number;
+      rank?: number;
+      isRush?: boolean;
+      stunned?: boolean;
       lastEvent?: string;
     }
   | {
