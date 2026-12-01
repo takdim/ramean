@@ -3,6 +3,7 @@ import type { GameResult } from '@ramean/shared';
 import { formatRaceTimeMs } from '@games/balap-liar/simulation';
 import { playDapurResultsFanfare } from '@games/dapur-rusuh/audio';
 import { getLastDapurSummary } from '@games/dapur-rusuh/index';
+import { getLastGiringSummary } from '@games/giring-bebek/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
 import { useSettings } from '../lib/settings';
 import { BlobAvatar } from './BlobAvatar';
@@ -54,6 +55,7 @@ export function ResultsPodium({
   const rest = sorted.slice(3);
   const petakSummary = gameName === 'Rebut Petak' ? getLastPetakSummary() : null;
   const dapurSummary = gameName === 'Dapur Rusuh' ? getLastDapurSummary() : null;
+  const giringSummary = gameName === 'Giring Bebek' ? getLastGiringSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -115,11 +117,13 @@ export function ResultsPodium({
                 : dapurSummary.stars === 1
                   ? '⭐ Lumayan! Warung Tetap Jalan!'
                   : '🔥 Dapur Rusuh Banget! Coba Lagi!'
-            : petakSummary?.sharedWin
-              ? '🤝 Seri! Juara Bersama!'
-              : sorted[0]
-                ? `${sorted[0].name} Juaranya!`
-                : 'Permainan Selesai!'}
+            : giringSummary?.mode === 'kerja-bareng'
+              ? `🦆 Kerja Bareng · ${'★'.repeat(giringSummary.coopBestStars)}${'☆'.repeat(3 - giringSummary.coopBestStars)}`
+              : petakSummary?.sharedWin || giringSummary?.sharedWin
+                ? '🤝 Seri! Juara Bersama!'
+                : sorted[0]
+                  ? `${sorted[0].name} Juaranya!`
+                  : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
           {dapurSummary
@@ -209,6 +213,79 @@ export function ResultsPodium({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Giring Bebek Match Summary: Penggiring Terbaik, Duck Saved, & Round-by-Round */}
+      {giringSummary && (
+        <div className="brutal-card p-5 bg-[#FFF9EC] space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-ink">🦆 Penggiring Terbaik</div>
+              <div className="font-display text-2xl text-ink truncate mt-0.5">
+                {giringSummary.bestHerderName ?? '-'}
+              </div>
+              <div className="text-xs font-extrabold text-ink/80">
+                {giringSummary.bestHerderCount} bebek masuk kandang
+              </div>
+            </div>
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-muted">🛡️ Duck Saved</div>
+              <div className="font-display text-2xl text-ink mt-0.5">
+                {giringSummary.totalDucksSaved} Bebek
+              </div>
+              <div className="text-xs font-extrabold text-muted">
+                {giringSummary.topSaverName
+                  ? `Pahlawan: ${giringSummary.topSaverName} (${giringSummary.topSaverCount})`
+                  : 'Belum ada yang diculik'}
+              </div>
+            </div>
+            <div className="bg-sky/40 border-[3px] border-ink rounded-2xl p-3.5 text-center shadow-brutal-xs">
+              <div className="text-xs font-black uppercase text-ink">⚙️ Mode &amp; Preset</div>
+              <div className="font-display text-xl text-ink mt-0.5">
+                {giringSummary.mode === 'kerja-bareng'
+                  ? 'Kerja Bareng'
+                  : giringSummary.mode === 'si-kucing'
+                    ? 'Si Kucing'
+                    : 'Rebutan Kandang'}
+              </div>
+              <div className="text-xs font-extrabold text-ink/80 uppercase">
+                Preset: {giringSummary.preset}
+              </div>
+            </div>
+          </div>
+
+          {giringSummary.rounds.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-xs font-black uppercase text-muted">📋 Ringkasan Per Ronde</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {giringSummary.rounds.map((rd) => (
+                  <div
+                    key={rd.round}
+                    className="bg-white border-[2.5px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold shadow-brutal-xs"
+                  >
+                    <div className="font-display text-sm text-ink">Ronde {rd.round}</div>
+                    {rd.coopStars !== undefined ? (
+                      <div className="text-muted mt-0.5">
+                        {'★'.repeat(rd.coopStars)}
+                        {'☆'.repeat(3 - rd.coopStars)} ({rd.coopPenned}/{rd.coopGoal} bebek)
+                      </div>
+                    ) : (
+                      <div className="text-muted mt-0.5">
+                        {rd.sharedWin ? '🤝 Seri: ' : '🏆 '}
+                        {rd.winnerNames.join(', ') || '-'}
+                      </div>
+                    )}
+                    {rd.catPlayerName && (
+                      <div className="text-[11px] text-coral-dark mt-0.5">
+                        🐈 Kucing: {rd.catPlayerName}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -334,6 +411,11 @@ export function ResultsPodium({
                       🎨 {petakSummary.playerStats[player.playerId]!.totalClaimed} klaim · 🔥{' '}
                       {petakSummary.playerStats[player.playerId]!.bestStreak} streak
                     </div>
+                  </div>
+                )}
+                {giringSummary && (
+                  <div className="text-xs font-extrabold mt-1">
+                    🦆 {giringSummary.penCountsByPlayer[player.playerId] ?? 0} bebek kandang
                   </div>
                 )}
               </div>

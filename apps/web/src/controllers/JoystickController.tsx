@@ -121,6 +121,8 @@ export function JoystickController({
   onInput,
 }: JoystickControllerProps) {
   const isRebutPetak = gameId === 'rebut-petak';
+  const isGiringBebek = gameId === 'giring-bebek';
+  const isCatPlayer = isGiringBebek && hud.stunned;
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
@@ -292,10 +294,18 @@ export function JoystickController({
     setLocalCooldownMs(hud.pushCooldownTotalMs);
     onInput({
       type: 'button',
-      buttonId: isRebutPetak ? 'dash' : 'push',
+      buttonId: isGiringBebek ? 'kwek' : isRebutPetak ? 'dash' : 'push',
       pressed: true,
     });
-    setLocalToast(isRebutPetak ? '⚡ DASH!' : '💥 DORONG!');
+    setLocalToast(
+      isGiringBebek
+        ? isCatPlayer
+          ? '🐾 TERKAM!'
+          : '📣 KWEK!'
+        : isRebutPetak
+          ? '⚡ DASH!'
+          : '💥 DORONG!',
+    );
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setLocalToast(null), 900);
   };
@@ -328,16 +338,20 @@ export function JoystickController({
               {player.name}
             </div>
             <div className="text-xs font-extrabold text-coral leading-tight">
-              {isRebutPetak
-                ? `🎨 ${hud.arenaScalePct}% · #${hud.rank ?? '-'}/${hud.totalPlayers || '-'}`
-                : showActionButton
-                  ? `💥 ${hud.knockouts} KO`
-                  : `🪙 ${hud.coins ?? 0} Koin${hud.rank ? ` · #${hud.rank}` : ''}`}
+              {isGiringBebek
+                ? isCatPlayer
+                  ? `🐈 SI KUCING · Skor ${hud.coins ?? 0}`
+                  : `🦆 Kandang: ${hud.coins ?? 0} Bebek`
+                : isRebutPetak
+                  ? `🎨 ${hud.arenaScalePct}% · #${hud.rank ?? '-'}/${hud.totalPlayers || '-'}`
+                  : showActionButton
+                    ? `💥 ${hud.knockouts} KO`
+                    : `🪙 ${hud.coins ?? 0} Koin${hud.rank ? ` · #${hud.rank}` : ''}`}
             </div>
           </div>
         </div>
 
-        {/* Center Territory Pill for Rebut Petak */}
+        {/* Center Pill for Rebut Petak / Giring Bebek */}
         {isRebutPetak && (
           <div
             className="border-[2.5px] border-ink rounded-full px-3 py-1 shadow-brutal-xs flex items-center gap-2"
@@ -355,14 +369,39 @@ export function JoystickController({
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="brutal-pill bg-yellow text-ink px-2.5 py-1 text-xs font-display tracking-wider">
-            {roomCode}
-          </span>
-          {pingMs !== null && (
-            <span className="hidden sm:inline-flex items-center px-2 py-1 rounded-full bg-cream-high border-[2px] border-ink text-[11px] font-extrabold text-ink">
-              {pingMs}ms
+        {isGiringBebek && (
+          <div className="border-[2.5px] border-ink rounded-full px-3 py-1 bg-white shadow-brutal-xs flex items-center gap-1.5">
+            <span className="text-sm">{isCatPlayer ? '🐈' : '🦆'}</span>
+            <span className="font-display text-sm text-ink leading-none">
+              {isCatPlayer ? `${hud.coins ?? 0} Kaget` : `${hud.coins ?? 0} Bebek`}
             </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isGiringBebek ? (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-[2px] border-ink text-[11px] font-extrabold text-ink shadow-brutal-xs"
+              title={pingMs !== null ? `Ping ${pingMs}ms` : 'Tersambung'}
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full border border-ink ${
+                  pingMs === null ? 'bg-yellow' : pingMs < 180 ? 'bg-mint' : 'bg-coral'
+                }`}
+              />
+              <span>{pingMs !== null ? `${pingMs}ms` : roomCode}</span>
+            </span>
+          ) : (
+            <>
+              <span className="brutal-pill bg-yellow text-ink px-2.5 py-1 text-xs font-display tracking-wider">
+                {roomCode}
+              </span>
+              {pingMs !== null && (
+                <span className="hidden sm:inline-flex items-center px-2 py-1 rounded-full bg-cream-high border-[2px] border-ink text-[11px] font-extrabold text-ink">
+                  {pingMs}ms
+                </span>
+              )}
+            </>
           )}
           <SettingsToggles compact />
         </div>
@@ -400,9 +439,29 @@ export function JoystickController({
               Sisa {hud.aliveCount} pemain bertahan · Nonton seru-seruannya di TV!
             </p>
           </div>
-        ) : hud.stunned ? (
+        ) : !isGiringBebek && hud.stunned ? (
           <div className="bg-[#FFDAD6] text-[#93000A] border-[3px] border-ink rounded-2xl px-3.5 py-2.5 shadow-brutal flex items-center justify-between gap-2">
             <div className="font-display text-xl">💣 KENA BOM! Koin berhamburan!</div>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 font-display text-base shrink-0">
+              ⏱ {Math.ceil(hud.timeLeftSec)}d
+            </span>
+          </div>
+        ) : isGiringBebek && hud.isRush ? (
+          <div
+            role="alert"
+            className="bg-[#BA1A1A] text-white border-[3px] border-ink rounded-2xl px-3.5 py-2 shadow-brutal flex items-center justify-between gap-2 animate-pulse"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xl shrink-0">⚠️</span>
+              <div className="min-w-0">
+                <div className="font-display text-base leading-tight truncate">
+                  {hud.lastEvent || 'AWAS PREDATOR!'}
+                </div>
+                <div className="text-[11px] font-extrabold opacity-95 truncate">
+                  {hud.arenaScalePct} bebek liar · KWEK! buat selamatkan bebek!
+                </div>
+              </div>
+            </div>
             <span className="brutal-pill bg-white text-ink px-3 py-1 font-display text-base shrink-0">
               ⏱ {Math.ceil(hud.timeLeftSec)}d
             </span>
@@ -411,35 +470,48 @@ export function JoystickController({
           <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2.5 shadow-brutal-sm flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xl shrink-0">
-                {isRebutPetak
-                  ? hud.isRush
-                    ? '🔥'
-                    : '🎨'
-                  : showActionButton
-                    ? '🌋'
-                    : hud.isRush
-                      ? '⚡'
-                      : '🪙'}
+                {isGiringBebek
+                  ? isCatPlayer
+                    ? '🐈'
+                    : '🦆'
+                  : isRebutPetak
+                    ? hud.isRush
+                      ? '🔥'
+                      : '🎨'
+                    : showActionButton
+                      ? '🌋'
+                      : hud.isRush
+                        ? '⚡'
+                        : '🪙'}
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-black uppercase text-coral leading-tight">
-                  {isRebutPetak
-                    ? hud.isRush
-                      ? `OVERTIME 2×! · Peringkat #${hud.rank ?? '-'} (${hud.arenaScalePct}%)`
-                      : `Wilayah ${hud.arenaScalePct}% · Skor ${hud.coins ?? 0} · #${hud.rank ?? '-'}`
-                    : showActionButton
-                      ? `Arena ${hud.arenaScalePct}% · Sisa ${hud.aliveCount}/${hud.totalPlayers}`
-                      : hud.isRush
-                        ? `HUJAN RECEH! · ${hud.coins ?? 0} Koin`
-                        : `Koin: ${hud.coins ?? 0}${hud.rank ? ` · Peringkat #${hud.rank}` : ''}`}
+                  {isGiringBebek
+                    ? isCatPlayer
+                      ? `SI KUCING · Skor ${hud.coins ?? 0} · ${hud.arenaScalePct} Bebek Liar`
+                      : `Kandang: ${hud.coins ?? 0} Bebek · ${hud.arenaScalePct} Bebek Liar`
+                    : isRebutPetak
+                      ? hud.isRush
+                        ? `OVERTIME 2×! · Peringkat #${hud.rank ?? '-'} (${hud.arenaScalePct}%)`
+                        : `Wilayah ${hud.arenaScalePct}% · Skor ${hud.coins ?? 0} · #${hud.rank ?? '-'}`
+                      : showActionButton
+                        ? `Arena ${hud.arenaScalePct}% · Sisa ${hud.aliveCount}/${hud.totalPlayers}`
+                        : hud.isRush
+                          ? `HUJAN RECEH! · ${hud.coins ?? 0} Koin`
+                          : `Koin: ${hud.coins ?? 0}${hud.rank ? ` · Peringkat #${hud.rank}` : ''}`}
                 </div>
                 <div className="text-xs font-bold text-muted truncate">
                   {localToast ??
-                    (isRebutPetak
-                      ? hud.lastEvent || 'Gerakkan stik & tekan DASH untuk klaim jalur!'
-                      : showActionButton
-                        ? 'Arahkan stik & pencet DORONG pas nempel!'
-                        : 'Ambil koin sebanyak-banyaknya, hindari bom!')}
+                    (isGiringBebek
+                      ? hud.lastEvent ||
+                        (isCatPlayer
+                          ? 'Kejar bebek dekat gerbang & pencet TERKAM!'
+                          : 'Giring bebek dari belakang, pencet KWEK! buat halau!')
+                      : isRebutPetak
+                        ? hud.lastEvent || 'Gerakkan stik & tekan DASH untuk klaim jalur!'
+                        : showActionButton
+                          ? 'Arahkan stik & pencet DORONG pas nempel!'
+                          : 'Ambil koin sebanyak-banyaknya, hindari bom!')}
                 </div>
               </div>
             </div>
@@ -510,7 +582,7 @@ export function JoystickController({
           </div>
         </div>
 
-        {/* Optional Action Button (DASH! for Rebut Petak / DORONG! for Dorong-dorongan) */}
+        {/* Optional Action Button (KWEK!/TERKAM! for Giring Bebek / DASH! for Rebut Petak / DORONG! for Dorong-dorongan) */}
         {showActionButton && (
           <div className="flex flex-col items-center gap-2">
             <span
@@ -518,11 +590,17 @@ export function JoystickController({
                 pushReady ? 'bg-mint text-ink' : 'bg-yellow text-ink'
               }`}
             >
-              {pushReady ? 'SIAP GAS!' : `ISI ${(localCooldownMs / 1000).toFixed(1)}d`}
+              {pushReady
+                ? isGiringBebek
+                  ? isCatPlayer
+                    ? 'SIAP TERKAM!'
+                    : 'SIAP TERIAK!'
+                  : 'SIAP GAS!'
+                : `ISI ${(localCooldownMs / 1000).toFixed(1)}d`}
             </span>
             <div className="relative flex items-center justify-center w-[166px] h-[166px] sm:w-[182px] sm:h-[182px]">
-              {/* Circular SVG Cooldown Ring (Stitch Rebut Petak DASH design) */}
-              {isRebutPetak && (
+              {/* Circular SVG Cooldown Ring (Stitch Rebut Petak & Giring Bebek design) */}
+              {(isRebutPetak || isGiringBebek) && (
                 <svg
                   className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
                   viewBox="0 0 166 166"
@@ -532,7 +610,7 @@ export function JoystickController({
                     cy="83"
                     r="76"
                     fill="none"
-                    stroke="#2A2A33"
+                    stroke={isGiringBebek ? '#E0DAC9' : '#2A2A33'}
                     strokeWidth="7"
                     strokeDasharray="6 6"
                   />
@@ -541,7 +619,17 @@ export function JoystickController({
                     cy="83"
                     r="76"
                     fill="none"
-                    stroke={pushReady ? '#FFD23F' : '#4CC9F0'}
+                    stroke={
+                      isGiringBebek
+                        ? pushReady
+                          ? isCatPlayer
+                            ? '#FF6B4A'
+                            : '#AE3115'
+                          : '#4CC9F0'
+                        : pushReady
+                          ? '#FFD23F'
+                          : '#4CC9F0'
+                    }
                     strokeWidth="7"
                     strokeLinecap="round"
                     strokeDasharray={dashRingCirc}
@@ -557,32 +645,54 @@ export function JoystickController({
                   e.preventDefault();
                   triggerPush();
                 }}
-                aria-label={isRebutPetak ? 'Dash cepat klaim jalur' : 'Dorong lawan'}
+                aria-label={
+                  isGiringBebek
+                    ? isCatPlayer
+                      ? 'Terkam dan kagetin bebek'
+                      : 'Kwek untuk halau bebek'
+                    : isRebutPetak
+                      ? 'Dash cepat klaim jalur'
+                      : 'Dorong lawan'
+                }
                 className={`control-surface relative overflow-hidden w-[144px] h-[144px] sm:w-[158px] sm:h-[158px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform ${
                   pushReady
-                    ? isRebutPetak
-                      ? 'bg-yellow text-ink shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer'
-                      : 'bg-coral text-white shadow-brutal-lg active:translate-x-[5px] active:translate-y-[5px] active:shadow-none cursor-pointer'
+                    ? isGiringBebek
+                      ? isCatPlayer
+                        ? 'bg-coral text-white shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer'
+                        : 'bg-yellow text-ink shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer'
+                      : isRebutPetak
+                        ? 'bg-yellow text-ink shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer'
+                        : 'bg-coral text-white shadow-brutal-lg active:translate-x-[5px] active:translate-y-[5px] active:shadow-none cursor-pointer'
                     : 'bg-cream-high text-muted shadow-brutal-xs cursor-not-allowed'
                 }`}
               >
-                {!isRebutPetak && !pushReady && cooldownPct > 0 && (
+                {!isRebutPetak && !isGiringBebek && !pushReady && cooldownPct > 0 && (
                   <div
                     className="absolute bottom-0 left-0 right-0 bg-yellow/60 pointer-events-none"
                     style={{ height: `${100 - cooldownPct}%` }}
                   />
                 )}
                 <span className="relative z-10 text-4xl leading-none" aria-hidden="true">
-                  {isRebutPetak ? '⚡' : '💥'}
+                  {isGiringBebek ? (isCatPlayer ? '🐾' : '📣') : isRebutPetak ? '⚡' : '💥'}
                 </span>
                 <span className="relative z-10 font-display text-3xl tracking-wide leading-tight mt-0.5">
-                  {isRebutPetak ? 'DASH!' : 'DORONG!'}
+                  {isGiringBebek
+                    ? isCatPlayer
+                      ? 'TERKAM!'
+                      : 'KWEK!'
+                    : isRebutPetak
+                      ? 'DASH!'
+                      : 'DORONG!'}
                 </span>
                 <span className="relative z-10 text-[11px] font-black uppercase tracking-wider opacity-90">
                   {pushReady
-                    ? isRebutPetak
-                      ? 'Melesat 0,35d'
-                      : 'Tabrak lawan'
+                    ? isGiringBebek
+                      ? isCatPlayer
+                        ? 'Dash Kagetin'
+                        : 'Halau Bebek'
+                      : isRebutPetak
+                        ? 'Melesat 0,35d'
+                        : 'Tabrak lawan'
                     : `${(localCooldownMs / 1000).toFixed(1)}d`}
                 </span>
               </button>
@@ -594,11 +704,15 @@ export function JoystickController({
       {/* Bottom Eyes-Up Tip */}
       <footer className="px-4 pb-3 shrink-0">
         <div className="bg-cream-dim border-[2.5px] border-ink rounded-2xl px-3.5 py-2 text-center text-xs font-extrabold text-muted">
-          {isRebutPetak
-            ? '👀 Mata ke TV! Rebut Petak Emas (3×), Bom Cat (3×3), & Perisai!'
-            : showActionButton
-              ? '👀 Pantau arena & tepi pulau di layar TV!'
-              : '👀 Pantau koin emas (+3) & hindari bom di layar TV!'}
+          {isGiringBebek
+            ? isCatPlayer
+              ? '🐈 Kamu Si Kucing! Kejar bebek dekat gerbang & pencet TERKAM!'
+              : '👀 Dekati bebek dari belakang, giring masuk kandang & pencet KWEK!'
+            : isRebutPetak
+              ? '👀 Mata ke TV! Rebut Petak Emas (3×), Bom Cat (3×3), & Perisai!'
+              : showActionButton
+                ? '👀 Pantau arena & tepi pulau di layar TV!'
+                : '👀 Pantau koin emas (+3) & hindari bom di layar TV!'}
         </div>
       </footer>
     </div>

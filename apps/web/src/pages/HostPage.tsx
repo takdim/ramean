@@ -27,6 +27,15 @@ import {
   setSelectedDapurLevelId,
   type DapurCampaignProgress,
 } from '@games/dapur-rusuh/campaign';
+import {
+  GIRING_BEBEK_PRESETS,
+  getSelectedGiringMode,
+  getSelectedGiringPreset,
+  setSelectedGiringMode,
+  setSelectedGiringPreset,
+  type GiringModeId,
+  type GiringPresetId,
+} from '@games/giring-bebek/config';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -129,6 +138,8 @@ export function HostPage() {
   const [dapurProgress, setDapurProgress] = useState<DapurCampaignProgress>(() =>
     loadCampaignProgress(),
   );
+  const [giringMode, setGiringMode] = useState<GiringModeId>(() => getSelectedGiringMode());
+  const [giringPreset, setGiringPreset] = useState<GiringPresetId>(() => getSelectedGiringPreset());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -1099,6 +1110,110 @@ export function HostPage() {
                                     </button>
                                   );
                                 })}
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'giring-bebek' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih mode dan preset Giring Bebek"
+                              className="bg-cream-dim border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight">
+                                  🦆 Mode Permainan
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5 mt-1.5">
+                                  {(
+                                    [
+                                      {
+                                        id: 'rebutan' as GiringModeId,
+                                        label: '🦆 Rebutan Kandang',
+                                        desc: 'Tiap pemain punya kandang sendiri (2–8P)',
+                                        minP: 2,
+                                      },
+                                      {
+                                        id: 'kerja-bareng' as GiringModeId,
+                                        label: '🤝 Kerja Bareng',
+                                        desc: '1 kandang bersama, kejar target 1–3 bintang',
+                                        minP: 2,
+                                      },
+                                      {
+                                        id: 'si-kucing' as GiringModeId,
+                                        label: '🐈 Si Kucing (4–8P)',
+                                        desc: '1 pemain bergilir jadi Kucing TERKAM!',
+                                        minP: 4,
+                                      },
+                                    ] as const
+                                  ).map((m) => {
+                                    const locked = connectedPlayers.length < m.minP;
+                                    const active = giringMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        disabled={locked}
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedGiringMode(m.id);
+                                          setGiringMode(m.id);
+                                        }}
+                                        className={`min-h-[46px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left transition-colors ${
+                                          locked
+                                            ? 'bg-cream-high/80 text-muted opacity-65 cursor-not-allowed'
+                                            : active
+                                              ? 'bg-yellow text-ink shadow-brutal-xs cursor-pointer'
+                                              : 'bg-white text-ink hover:bg-cream cursor-pointer'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.label}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {locked ? `Butuh min. ${m.minP} pemain` : m.desc}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  ⚙️ Preset Kecepatan &amp; Predator
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {(['santai', 'normal', 'rusuh'] as GiringPresetId[]).map((pid) => {
+                                    const pMeta = GIRING_BEBEK_PRESETS[pid];
+                                    const active = giringPreset === pid;
+                                    return (
+                                      <button
+                                        key={pid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedGiringPreset(pid);
+                                          setGiringPreset(pid);
+                                        }}
+                                        className={`min-h-[42px] px-2 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? pid === 'rusuh'
+                                              ? 'bg-coral text-white shadow-brutal-xs'
+                                              : 'bg-sky text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={pMeta.description}
+                                      >
+                                        {pMeta.badge}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             </div>
                           )}
