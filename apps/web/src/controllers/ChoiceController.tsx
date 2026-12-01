@@ -112,7 +112,7 @@ export function reduceQuizHud(
 }
 
 const CHOICE_META = [
-  { label: 'A', symbol: '▲', bg: 'bg-coral', text: 'text-white', colorName: 'MERAH' },
+  { label: 'A', symbol: '▲', bg: 'bg-coral', text: 'text-ink', colorName: 'MERAH' },
   { label: 'B', symbol: '●', bg: 'bg-sky', text: 'text-ink', colorName: 'BIRU' },
   { label: 'C', symbol: '■', bg: 'bg-yellow', text: 'text-ink', colorName: 'KUNING' },
   { label: 'D', symbol: '★', bg: 'bg-mint', text: 'text-ink', colorName: 'HIJAU' },

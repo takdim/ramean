@@ -27,6 +27,21 @@ export interface BurstParticle {
   life: number;
 }
 
+export function isLowQualityMode(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.dataset.lowQuality === 'true';
+}
+
+/**
+ * Returns the Canvas 2D backing pixel ratio. Caps to 0.75 in Low Quality mode
+ * so weak TVs and streaming sticks stay smoothly above 40 FPS.
+ */
+export function getCanvasRenderScale(): number {
+  if (typeof window === 'undefined') return 1;
+  if (isLowQualityMode()) return 0.75;
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -199,8 +214,12 @@ export function spawnBurstParticles(
   count: number,
   accentColor = '#FFD23F',
 ): void {
-  for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.22;
+  const effectiveCount = isLowQualityMode()
+    ? Math.max(2, Math.floor(count * 0.35))
+    : count;
+
+  for (let i = 0; i < effectiveCount; i += 1) {
+    const angle = (i / effectiveCount) * Math.PI * 2 + (i % 3) * 0.22;
     const speed = 95 + ((i * 53) % 180);
     list.push({
       x,

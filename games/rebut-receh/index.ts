@@ -11,6 +11,8 @@ import {
   drawBurstParticles,
   drawRoundRectPath,
   escapeHtml,
+  getCanvasRenderScale,
+  isLowQualityMode,
   spawnBurstParticles,
   stepBurstParticles,
   type BurstParticle,
@@ -282,7 +284,7 @@ export class RebutRecehGame implements GameModule<HTMLElement> {
     if (!this.canvas || !this.ctx || !this.state) return;
 
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getCanvasRenderScale();
     const targetW = Math.max(1, Math.round(rect.width * dpr));
     const targetH = Math.max(1, Math.round(rect.height * dpr));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -335,13 +337,15 @@ export class RebutRecehGame implements GameModule<HTMLElement> {
     ctx.fill();
     ctx.stroke();
 
-    // Playful inner tile dots
-    ctx.fillStyle = 'rgba(17, 17, 17, 0.08)';
-    for (let gx = 64; gx < cfg.arenaWidth - 40; gx += 64) {
-      for (let gy = 64; gy < cfg.arenaHeight - 40; gy += 64) {
-        ctx.beginPath();
-        ctx.arc(gx, gy, 3, 0, Math.PI * 2);
-        ctx.fill();
+    // Playful inner tile dots (skipped in Low Quality mode)
+    if (!isLowQualityMode()) {
+      ctx.fillStyle = 'rgba(17, 17, 17, 0.08)';
+      for (let gx = 64; gx < cfg.arenaWidth - 40; gx += 64) {
+        for (let gy = 64; gy < cfg.arenaHeight - 40; gy += 64) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 

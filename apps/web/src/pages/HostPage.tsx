@@ -18,7 +18,7 @@ import {
   unlockAudio,
   type MusicTrackId,
 } from '../lib/audio';
-import { getSettings } from '../lib/settings';
+import { getSettings, useSettings } from '../lib/settings';
 import { SettingsToggles } from '../components/TopBar';
 import { QrCodeBox } from '../components/QrCodeBox';
 import { BlobAvatar } from '../components/BlobAvatar';
@@ -99,6 +99,9 @@ export function HostPage() {
   const [copied, setCopied] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [lanIp, setLanIp] = useState<string | null>(null);
+  const [settings, { setLowQuality }] = useSettings();
+  const [suggestLowQuality, setSuggestLowQuality] = useState(false);
+  const lowQualityDismissedRef = useRef(false);
   const [buzzToast, setBuzzToast] = useState<string | null>(null);
   const [results, setResults] = useState<GameResult[]>(persisted?.results ?? []);
 
@@ -386,12 +389,35 @@ export function HostPage() {
     game.render();
 
     let lastTime = performance.now();
+    let fpsWindowStart = lastTime;
+    let fpsFrames = 0;
+    let lowFpsSeconds = 0;
+
     const tick = (now: number) => {
       if (!activeGameRef.current) return;
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
       activeGameRef.current.update(dt);
       activeGameRef.current.render();
+
+      // Auto-suggest Low Quality mode if FPS stays below 40 for 5 consecutive seconds
+      fpsFrames += 1;
+      const elapsedWindow = now - fpsWindowStart;
+      if (elapsedWindow >= 1000) {
+        const fps = (fpsFrames * 1000) / elapsedWindow;
+        fpsFrames = 0;
+        fpsWindowStart = now;
+
+        if (fps < 40 && !getSettings().lowQuality && !lowQualityDismissedRef.current) {
+          lowFpsSeconds += 1;
+          if (lowFpsSeconds >= 5) {
+            setSuggestLowQuality(true);
+          }
+        } else {
+          lowFpsSeconds = 0;
+        }
+      }
+
       rafIdRef.current = requestAnimationFrame(tick);
     };
     rafIdRef.current = requestAnimationFrame(tick);
@@ -542,11 +568,11 @@ export function HostPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <SettingsToggles />
+            <SettingsToggles showLowQuality />
             <button
               type="button"
               onClick={handleFullscreen}
-              className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full border-[2.5px] border-ink bg-cream-dim font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[48px] px-3.5 py-1.5 rounded-full border-[2.5px] border-ink bg-cream-dim font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
             >
               ⛶ Layar Penuh
             </button>
@@ -554,7 +580,7 @@ export function HostPage() {
               <button
                 type="button"
                 onClick={handleReturnLobby}
-                className="inline-flex items-center gap-1 min-h-[44px] px-3.5 py-1.5 rounded-full border-[2.5px] border-ink bg-white hover:bg-cream-dim font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[48px] px-3.5 py-1.5 rounded-full border-[2.5px] border-ink bg-white hover:bg-cream-dim font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
               >
                 ← Lobby
               </button>
@@ -562,6 +588,42 @@ export function HostPage() {
           </div>
         </div>
       </header>
+
+      {suggestLowQuality && !settings.lowQuality && (
+        <div
+          role="status"
+          className="max-w-[1520px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2"
+        >
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl px-4 py-2.5 shadow-brutal-sm flex flex-wrap items-center justify-between gap-3 text-sm font-extrabold text-ink">
+            <span>
+              🐢 Layar terdeteksi di bawah 40 FPS. Aktifkan <strong>Mode Ringan</strong> biar
+              animasi lebih mulus?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLowQuality(true);
+                  setSuggestLowQuality(false);
+                }}
+                className="brutal-pill bg-mint text-ink px-3.5 py-1.5 min-h-[44px] text-xs cursor-pointer"
+              >
+                ⚡ Aktifkan Mode Ringan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  lowQualityDismissedRef.current = true;
+                  setSuggestLowQuality(false);
+                }}
+                className="brutal-pill bg-white text-ink px-3 py-1.5 min-h-[44px] text-xs cursor-pointer"
+              >
+                Nanti Saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Closed or invalid host room state */}
       {hostDisconnected && (

@@ -949,7 +949,8 @@ export function JoinPage() {
               <button
                 type="button"
                 onClick={() => setShowAvatarModal(false)}
-                className="w-10 h-10 rounded-full bg-cream-dim border-[2.5px] border-ink font-black"
+                aria-label="Tutup pilihan avatar"
+                className="min-w-[48px] min-h-[48px] rounded-full bg-cream-dim border-[2.5px] border-ink font-black cursor-pointer"
               >
                 ✕
               </button>

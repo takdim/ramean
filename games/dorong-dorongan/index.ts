@@ -11,6 +11,8 @@ import {
   drawBurstParticles,
   drawRoundRectPath,
   escapeHtml,
+  getCanvasRenderScale,
+  isLowQualityMode,
   spawnBurstParticles,
   stepBurstParticles,
   type BurstParticle,
@@ -270,9 +272,9 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
   render(): void {
     if (!this.canvas || !this.ctx || !this.state) return;
 
-    // Resize backing buffer cleanly for sharp HiDPI rendering
+    // Resize backing buffer cleanly for sharp HiDPI (or 0.75x in Low Quality mode)
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getCanvasRenderScale();
     const targetW = Math.max(1, Math.round(rect.width * dpr));
     const targetH = Math.max(1, Math.round(rect.height * dpr));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -315,20 +317,22 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
     ctx.fillStyle = '#FF6B4A';
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle playful wave rings in the outer hazard zone
-    ctx.strokeStyle = 'rgba(17, 17, 17, 0.14)';
-    ctx.lineWidth = 3;
-    const pulse = (performance.now() * 0.025) % 42;
-    for (let ring = 1; ring <= 4; ring += 1) {
-      ctx.beginPath();
-      ctx.arc(
-        centerX,
-        centerY,
-        (frame.arenaRadius + ring * 42 + (this.hooks?.isReduceMotion() ? 0 : pulse)) * scale,
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
+    // Subtle playful wave rings in the outer hazard zone (skipped in Low Quality mode)
+    if (!isLowQualityMode()) {
+      ctx.strokeStyle = 'rgba(17, 17, 17, 0.14)';
+      ctx.lineWidth = 3;
+      const pulse = (performance.now() * 0.025) % 42;
+      for (let ring = 1; ring <= 4; ring += 1) {
+        ctx.beginPath();
+        ctx.arc(
+          centerX,
+          centerY,
+          (frame.arenaRadius + ring * 42 + (this.hooks?.isReduceMotion() ? 0 : pulse)) * scale,
+          0,
+          Math.PI * 2,
+        );
+        ctx.stroke();
+      }
     }
 
     ctx.save();
