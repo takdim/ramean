@@ -11,7 +11,8 @@
     "dev": "concurrently -n server,web -c cyan,yellow \"npm run dev --workspace=@ramean/server\" \"npm run dev --workspace=@ramean/web\"",
     "build": "npm run typecheck && npm run build --workspace=@ramean/web",
     "typecheck": "npm run typecheck --workspace=@ramean/shared && npm run typecheck --workspace=@ramean/server && npm run typecheck --workspace=@ramean/web",
-    "test": "vitest run"
+    "test": "vitest run",
+    "simulate": "tsx scripts/simulate.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

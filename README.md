@@ -26,9 +26,10 @@ This starts both apps concurrently:
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Starts `apps/server` and `apps/web` together (Vite proxies `/socket.io` and `/api` to the server) |
-| `npm test` | Runs Vitest room manager, Socket.IO relay, and Kuis Cepat tests |
+| `npm test` | Runs Vitest room manager, reliability, Socket.IO relay, and game tests |
 | `npm run typecheck` | Runs strict TypeScript checks across `shared`, `server`, and `web` |
 | `npm run build` | Runs `typecheck` and builds the production frontend bundle (`apps/web/dist`) |
+| `npm run simulate -- --players 8` | Spawns fake Socket.IO phone clients (`--code XXXX`, `--duration 10`, `--mode joystick\|choice`) for load testing without phones |
 
 ---
 
