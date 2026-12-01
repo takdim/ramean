@@ -4,7 +4,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 import { playCue, unlockAudio } from '../lib/audio';
 
-const FAQ_ITEMS = [
+export const FAQ_ITEMS = [
   {
     q: 'Apakah harus install aplikasi atau daftar akun?',
     a: 'Tidak sama sekali! Ramean jalan 100% di browser (Chrome, Safari, Firefox, Edge). Cukup buka situsnya, scan QR, isi nama panggilan, langsung main.',

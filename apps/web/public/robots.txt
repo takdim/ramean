@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /host/
+Disallow: /join
+Disallow: /mabar/
+Disallow: /api/
+
+Sitemap: https://ramean.aaaiiimmm.dev/sitemap.xml

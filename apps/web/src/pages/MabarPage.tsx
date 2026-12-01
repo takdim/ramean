@@ -65,7 +65,7 @@ function clearSession(code: string): void {
 }
 
 export function MabarPage() {
-  useDocumentTitle('Mabar HP — Ramean');
+  useDocumentTitle('Mabar HP — Main Bareng Tanpa Layar TV | Ramean');
   const { code: paramCode } = useParams<{ code?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();

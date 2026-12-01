@@ -4,7 +4,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 
 export function CaraMainPage() {
-  useDocumentTitle('Cara Main — Ramean');
+  useDocumentTitle('Cara Main Ramean — Scan QR & HP Jadi Controller');
   const { createRoom, creating, error } = useCreateRoom();
 
   return (

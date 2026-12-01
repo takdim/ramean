@@ -39,7 +39,7 @@ function controllerLabel(type: ControllerType): string {
 }
 
 export function GamesPage() {
-  useDocumentTitle('Katalog Games — Ramean');
+  useDocumentTitle('Katalog 10 Party Game Browser Gratis — Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();

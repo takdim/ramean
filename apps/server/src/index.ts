@@ -101,9 +101,33 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
   // Serve built frontend in production if present
   const webDistDir = path.resolve(import.meta.dirname, '../../web/dist');
   if (process.env.NODE_ENV === 'production' && fs.existsSync(webDistDir)) {
-    app.use(express.static(webDistDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(webDistDir, 'index.html'));
+    const prerenderedRoutes = new Set(['/', '/games', '/cara-main', '/faq', '/privasi', '/mabar']);
+    const spaFallbackPath = fs.existsSync(path.join(webDistDir, 'spa-fallback.html'))
+      ? path.join(webDistDir, 'spa-fallback.html')
+      : path.join(webDistDir, 'index.html');
+
+    app.use(express.static(webDistDir, { redirect: false }));
+
+    app.get('*', (req, res) => {
+      const cleanPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+      if (prerenderedRoutes.has(cleanPath)) {
+        const htmlPath =
+          cleanPath === '/'
+            ? path.join(webDistDir, 'index.html')
+            : path.join(webDistDir, cleanPath.slice(1), 'index.html');
+        if (fs.existsSync(htmlPath)) {
+          res.sendFile(htmlPath);
+          return;
+        }
+      }
+
+      const isKnownSpaRoute =
+        /^\/host\/[A-Za-z0-9]{2,12}$/.test(cleanPath) ||
+        cleanPath === '/join' ||
+        /^\/join\/[A-Za-z0-9]{2,12}$/.test(cleanPath) ||
+        /^\/mabar\/[A-Za-z0-9]{2,12}$/.test(cleanPath);
+
+      res.status(isKnownSpaRoute ? 200 : 404).sendFile(spaFallbackPath);
     });
   }
 
