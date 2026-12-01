@@ -1,0 +1,46 @@
+{
+  "id": "jakarta-malam",
+  "name": "Sirkuit Malam Kota",
+  "theme": "night-city",
+  "roadWidth": 176,
+  "maxOffRoadDist": 120,
+  "centerline": [
+    { "x": 760, "y": 240 },
+    { "x": 1260, "y": 230 },
+    { "x": 1680, "y": 290 },
+    { "x": 1820, "y": 540 },
+    { "x": 1710, "y": 860 },
+    { "x": 1440, "y": 1030 },
+    { "x": 1130, "y": 930 },
+    { "x": 920, "y": 1040 },
+    { "x": 540, "y": 1020 },
+    { "x": 280, "y": 830 },
+    { "x": 240, "y": 510 },
+    { "x": 410, "y": 290 }
+  ],
+  "checkpoints": [
+    { "index": 0, "sampleRatio": 0.0, "isStartFinish": true },
+    { "index": 1, "sampleRatio": 0.25 },
+    { "index": 2, "sampleRatio": 0.5 },
+    { "index": 3, "sampleRatio": 0.75 }
+  ],
+  "startGrid": [
+    { "lateralOffset": -36, "backOffset": 52 },
+    { "lateralOffset": 36, "backOffset": 86 },
+    { "lateralOffset": -36, "backOffset": 124 },
+    { "lateralOffset": 36, "backOffset": 158 },
+    { "lateralOffset": -36, "backOffset": 196 },
+    { "lateralOffset": 36, "backOffset": 230 },
+    { "lateralOffset": -36, "backOffset": 268 },
+    { "lateralOffset": 36, "backOffset": 302 }
+  ],
+  "buildings": [
+    { "x": 40, "y": 40, "w": 190, "h": 140, "windowColors": ["#FFD23F", "#4CC9F0", "#FFF9EC", "#FF6B4A"] },
+    { "x": 1860, "y": 50, "w": 200, "h": 150, "windowColors": ["#4CC9F0", "#FFD23F", "#FF6B4A"] },
+    { "x": 1890, "y": 930, "w": 180, "h": 190, "windowColors": ["#FFD23F", "#4CC9F0", "#FFF9EC"] },
+    { "x": 30, "y": 980, "w": 190, "h": 160, "windowColors": ["#FF6B4A", "#FFD23F", "#4CC9F0"] },
+    { "x": 640, "y": 490, "w": 220, "h": 145, "windowColors": ["#4CC9F0", "#FFD23F", "#FFF9EC"] },
+    { "x": 1160, "y": 460, "w": 210, "h": 160, "windowColors": ["#FF6B4A", "#FFD23F", "#4CC9F0"] },
+    { "x": 920, "y": 670, "w": 165, "h": 120, "windowColors": ["#2EC4B6", "#FFD23F", "#FFF9EC"] }
+  ]
+}

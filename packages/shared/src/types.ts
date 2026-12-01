@@ -6,6 +6,7 @@ export type ControllerType =
   | 'choice'
   | 'joystick'
   | 'joystick+button'
+  | 'racing'
   | 'button'
   | 'text';
 
@@ -52,6 +53,7 @@ export interface GameMeta {
   name: string;
   tagline: string;
   description: string;
+  howToPlay?: string;
   minPlayers: number;
   maxPlayers: number;
   estimatedSeconds: number;
@@ -69,6 +71,9 @@ export interface GameResult {
   rank: number;
   correctCount?: number;
   totalQuestions?: number;
+  bestLapMs?: number;
+  finishTimeMs?: number;
+  dnf?: boolean;
 }
 
 export type PlayerInputData =
@@ -157,6 +162,24 @@ export type HostFeedbackPayload =
       isRush?: boolean;
       stunned?: boolean;
       lastEvent?: string;
+    }
+  | {
+      type: 'race:state';
+      phase: 'countdown' | 'racing' | 'grace' | 'finished';
+      lap: number;
+      totalLaps: number;
+      position: number;
+      totalPlayers: number;
+      speedKmh: number;
+      nitroPct: number;
+      nitroActive: boolean;
+      respawning: boolean;
+      offRoad: boolean;
+      finished: boolean;
+      dnf: boolean;
+      graceLeftSec: number;
+      bestLapMs: number | null;
+      gapText: string;
     }
   | {
       type: 'haptic';
