@@ -10,6 +10,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@games': path.resolve(__dirname, '../../games'),
+      '@games-mabar': path.resolve(__dirname, '../../games-mabar'),
     },
   },
   server: {

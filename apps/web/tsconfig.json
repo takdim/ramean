@@ -6,9 +6,10 @@
     "types": ["vite/client"],
     "baseUrl": ".",
     "paths": {
-      "@games/*": ["../../games/*"]
+      "@games/*": ["../../games/*"],
+      "@games-mabar/*": ["../../games-mabar/*"]
     },
     "noEmit": true
   },
-  "include": ["src", "../../games"]
+  "include": ["src", "../../games", "../../games-mabar"]
 }
