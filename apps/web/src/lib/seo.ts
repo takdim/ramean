@@ -28,7 +28,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
     path: '/',
     title: 'Ramean — Main Bareng, HP Jadi Controller!',
     description:
-      'Platform party game browser gratis dengan 12 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main mode Mabar HP. Tanpa install, tanpa akun!',
+      'Platform party game browser gratis dengan 14 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main mode Mabar HP. Tanpa install, tanpa akun!',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',
@@ -36,9 +36,9 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/games': {
     path: '/games',
-    title: 'Katalog 12 Party Game Browser Gratis — Ramean',
+    title: 'Katalog 14 Party Game Browser Gratis — Ramean',
     description:
-      'Jelajahi 12 game lokal Ramean: 10 game Layar Bersama (Tali Jodoh, Coret Cepat, Balap Liar, Dapur Rusuh, Giring Bebek, Pancing Rusuh, Kuis Cepat, Dorong-dorongan, Rebut Receh, Rebut Petak) dan 2 game Mabar HP (Kartu Warna, Tebak Angka).',
+      'Jelajahi 14 game lokal Ramean: 12 game Layar Bersama (Arung Jeram, Maling Kosan, Tali Jodoh, Coret Cepat, Balap Liar, Dapur Rusuh, Giring Bebek, Pancing Rusuh, Kuis Cepat, Dorong-dorongan, Rebut Receh, Rebut Petak) dan 2 game Mabar HP (Kartu Warna, Tebak Angka).',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',
@@ -281,7 +281,7 @@ export function buildJsonLd(pathname: string, baseUrl: string): Record<string, u
           '@type': 'HowToStep',
           position: 3,
           name: 'Pilih Game dan Main Bareng',
-          text: 'Pilih salah satu dari 10 game Layar Bersama atau coba mode Mabar HP untuk bermain Kartu Warna dan Tebak Angka dari mana saja.',
+          text: 'Pilih salah satu dari 12 game Layar Bersama atau coba mode Mabar HP untuk bermain Kartu Warna dan Tebak Angka dari mana saja.',
         },
       ],
     };

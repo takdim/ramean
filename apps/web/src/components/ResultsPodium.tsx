@@ -8,6 +8,8 @@ import { getLastPancingSummary } from '@games/pancing-rusuh/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
 import { getLastCoretSummary } from '@games/coret-cepat/index';
 import { getLastTaliSummary } from '@games/tali-jodoh/index';
+import { getLastMalingSummary } from '@games/maling-kosan/index';
+import { getLastArungSummary } from '@games/arung-jeram/index';
 import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
 import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
@@ -97,6 +99,8 @@ export function ResultsPodium({
   const pancingSummary = gameName === 'Pancing Rusuh' ? getLastPancingSummary() : null;
   const coretSummary = gameName === 'Coret Cepat' ? getLastCoretSummary() : null;
   const taliSummary = gameName === 'Tali Jodoh' ? getLastTaliSummary() : null;
+  const malingSummary = gameName === 'Maling Kosan' ? getLastMalingSummary() : null;
+  const arungSummary = gameName === 'Arung Jeram' ? getLastArungSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -162,11 +166,19 @@ export function ResultsPodium({
               ? `🦆 Kerja Bareng · ${'★'.repeat(giringSummary.coopBestStars)}${'☆'.repeat(3 - giringSummary.coopBestStars)}`
               : pancingSummary?.mode === 'kuota'
                 ? `🎣 Kuota Bareng · ${'★'.repeat(pancingSummary.coopBestStars)}${'☆'.repeat(3 - pancingSummary.coopBestStars)}`
-                : petakSummary?.sharedWin || giringSummary?.sharedWin || pancingSummary?.sharedWin
+                : petakSummary?.sharedWin ||
+                    giringSummary?.sharedWin ||
+                    pancingSummary?.sharedWin ||
+                    malingSummary?.sharedWin ||
+                    arungSummary?.sharedWin
                   ? '🤝 Seri! Juara Bersama!'
-                  : sorted[0]
-                    ? `${sorted[0].name} Juaranya!`
-                    : 'Permainan Selesai!'}
+                  : malingSummary?.mode === 'komplotan'
+                    ? `🕵️ Komplotan · ${'★'.repeat(malingSummary.stars)}${'☆'.repeat(3 - malingSummary.stars)}`
+                    : arungSummary?.mode === 'kompak'
+                      ? `🚣 Ekspedisi ${arungSummary.riverName} · ${'★'.repeat(arungSummary.stars)}${'☆'.repeat(3 - arungSummary.stars)}`
+                      : sorted[0]
+                        ? `${sorted[0].name} Juaranya!`
+                        : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
           {dapurSummary
@@ -727,6 +739,143 @@ export function ResultsPodium({
               🦸 Pahlawan Penyelamat: <strong>{taliSummary.heroRescuerName}</strong>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Heist Report Card for Maling Kosan */}
+      {malingSummary && (
+        <div
+          className="brutal-card bg-[#EFE6FF] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🕵️ LAPORAN OPERASI · {malingSummary.mapName.toUpperCase()} ({malingSummary.modeLabel.toUpperCase()})
+          </span>
+          {malingSummary.mode === 'komplotan' && (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <span className="brutal-pill bg-yellow text-ink px-4 py-1.5 font-display text-2xl">
+                {'★'.repeat(malingSummary.stars)}
+                {'☆'.repeat(3 - malingSummary.stars)}
+              </span>
+              <span className="brutal-pill bg-mint text-ink px-4 py-1.5 font-display text-2xl">
+                💰 Tim: {malingSummary.teamScore.toLocaleString('id-ID')}
+              </span>
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">👑 Raja Maling</div>
+              <div className="font-display text-xl text-ink truncate">
+                {malingSummary.kingThiefName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {malingSummary.totalItemsBanked} jarahan disetor
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">😈 Penghianat Licik</div>
+              <div className="font-display text-xl text-coral truncate">
+                {malingSummary.topBetrayerName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {malingSummary.totalBetrayals} khianat sukses
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🚨 Langganan Ciduk</div>
+              <div className="font-display text-xl text-ink truncate">
+                {malingSummary.mostBustedName ?? 'Aman!'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {malingSummary.totalBusts}× terciduk
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🥫 Tukang Pancing</div>
+              <div className="font-display text-xl text-ink truncate">
+                {malingSummary.canMasterName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {malingSummary.totalCansThrown} kaleng dilempar
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Expedition Report Card for Arung Jeram */}
+      {arungSummary && (
+        <div
+          className="brutal-card bg-[#E0F7FA] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🌊 LAPORAN EKSPEDISI · {arungSummary.riverName.toUpperCase()} ({arungSummary.modeLabel.toUpperCase()})
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="brutal-pill bg-yellow text-ink px-4 py-1.5 font-display text-2xl">
+              {'★'.repeat(arungSummary.stars)}
+              {'☆'.repeat(3 - arungSummary.stars)}
+            </span>
+            <span className="brutal-pill bg-mint text-ink px-4 py-1.5 font-display text-2xl">
+              🚣 {arungSummary.finishedRiver ? 'FINISH!' : `${arungSummary.progressPct}% Sungai`}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-4 py-1.5 font-display text-2xl">
+              🏆 {arungSummary.teamScore.toLocaleString('id-ID')} pts
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">⚡ Mesin Dayung</div>
+              <div className="font-display text-xl text-ink truncate">
+                {arungSummary.paddleEngineName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {arungSummary.paddleEngineCount} kayuhan
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🛟 Pahlawan Penyelamat</div>
+              <div className="font-display text-xl text-ink truncate">
+                {arungSummary.heroRescuerName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {arungSummary.heroRescuerCount} penyelamatan
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🪣 Penjaga Perahu</div>
+              <div className="font-display text-xl text-ink truncate">
+                {arungSummary.guardianName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {arungSummary.guardianCount} timba &amp; usir buaya
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🐟 Langganan Nyebur</div>
+              <div className="font-display text-xl text-coral truncate">
+                {arungSummary.mostSplashName ?? 'Kering!'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {arungSummary.mostSplashCount}× nyebur
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⚡ Dayung Kompak: {arungSummary.totalSyncBoosts}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🌊 Air Terjun: {arungSummary.totalWaterfallsCleared}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💰 Harta Sungai: {arungSummary.totalTreasures}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💦 Perahu Terbalik: {arungSummary.totalCapsizes}
+            </span>
+          </div>
         </div>
       )}
 

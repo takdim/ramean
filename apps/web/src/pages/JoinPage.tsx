@@ -780,6 +780,8 @@ export function JoinPage() {
     const total = results.length || room.players.length;
     const isCoopKitchen = room.currentGameId === 'dapur-rusuh';
     const isCoopTali = room.currentGameId === 'tali-jodoh';
+    const isMalingKosan = room.currentGameId === 'maling-kosan';
+    const isArungJeram = room.currentGameId === 'arung-jeram';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
@@ -790,7 +792,11 @@ export function JoinPage() {
                 ? '🍳 DAPUR SELESAI!'
                 : isCoopTali
                   ? '💕 TALI JODOH SELESAI!'
-                  : '🏆 PERMAINAN SELESAI'}
+                  : isMalingKosan
+                    ? '🕵️ OPERASI MALING SELESAI!'
+                    : isArungJeram
+                      ? '🚣 EKSPEDISI SUNGAI SELESAI!'
+                      : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div

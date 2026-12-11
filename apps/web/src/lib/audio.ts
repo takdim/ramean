@@ -19,7 +19,9 @@ export type MusicTrackId =
   | 'dorong-dorongan'
   | 'rebut-receh'
   | 'coret-cepat'
-  | 'tali-jodoh';
+  | 'tali-jodoh'
+  | 'maling-kosan'
+  | 'arung-jeram';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -95,6 +97,24 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.038,
     melody: [440, 554.37, 659.25, null, 880, 739.99, 659.25, null, 554.37, 659.25, 739.99, null, 659.25, 554.37, 493.88, null],
     bass: [220, null, 220, null, 185, null, 185, null, 146.83, null, 146.83, null, 164.81, null, 164.81, null],
+  },
+  // Sneaky midnight heist groove (E minor chromatic tiptoe)
+  'maling-kosan': {
+    bpm: 118,
+    wave: 'triangle',
+    bassWave: 'triangle',
+    gain: 0.038,
+    melody: [329.63, null, 349.23, 392, null, 493.88, 466.16, null, 392, null, 349.23, 329.63, null, 293.66, 311.13, null],
+    bass: [164.81, null, 196, null, 146.83, null, 164.81, null, 130.81, null, 146.83, null, 123.47, null, 155.56, null],
+  },
+  // High-energy tropical white-water rafting adventure (D major)
+  'arung-jeram': {
+    bpm: 138,
+    wave: 'triangle',
+    bassWave: 'triangle',
+    gain: 0.04,
+    melody: [587.33, 739.99, 880, null, 987.77, 880, 739.99, null, 659.25, 739.99, 880, 1174.66, 987.77, null, 880, null],
+    bass: [146.83, null, 220, null, 196, null, 220, null, 164.81, null, 220, null, 146.83, null, 164.81, null],
   },
 };
 
