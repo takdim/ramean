@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameResult } from '@ramean/shared';
 import { formatRaceTimeMs } from '@games/balap-liar/simulation';
 import { playDapurResultsFanfare } from '@games/dapur-rusuh/audio';
@@ -6,8 +6,45 @@ import { getLastDapurSummary } from '@games/dapur-rusuh/index';
 import { getLastGiringSummary } from '@games/giring-bebek/index';
 import { getLastPancingSummary } from '@games/pancing-rusuh/index';
 import { getLastPetakSummary } from '@games/rebut-petak/index';
+import { getLastCoretSummary } from '@games/coret-cepat/index';
+import { getLastTaliSummary } from '@games/tali-jodoh/index';
+import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
+import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
 import { BlobAvatar } from './BlobAvatar';
+
+function CoretThumb({ piece }: { piece: GalleryPiece }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    drawStrokesOnCanvas(ctx, canvas.width, canvas.height, piece.strokes);
+  }, [piece]);
+
+  return (
+    <div className="bg-white border-[2.5px] border-ink rounded-2xl p-2.5 shadow-brutal-xs flex flex-col gap-2">
+      <canvas
+        ref={ref}
+        width={400}
+        height={300}
+        className="w-full aspect-[4/3] rounded-xl border-[2px] border-ink/20 bg-white block"
+      />
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="min-w-0">
+          <div className="font-display text-lg text-ink leading-tight truncate">{piece.word}</div>
+          <div className="text-xs font-extrabold text-muted truncate">
+            🖌️ {piece.drawerName}
+          </div>
+        </div>
+        <span className="brutal-pill bg-mint text-ink px-2 py-0.5 text-[11px] shrink-0">
+          ✓ {piece.guessedCount}/{piece.totalGuessers}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 interface ResultsPodiumProps {
   gameName: string;
@@ -58,6 +95,8 @@ export function ResultsPodium({
   const dapurSummary = gameName === 'Dapur Rusuh' ? getLastDapurSummary() : null;
   const giringSummary = gameName === 'Giring Bebek' ? getLastGiringSummary() : null;
   const pancingSummary = gameName === 'Pancing Rusuh' ? getLastPancingSummary() : null;
+  const coretSummary = gameName === 'Coret Cepat' ? getLastCoretSummary() : null;
+  const taliSummary = gameName === 'Tali Jodoh' ? getLastTaliSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -217,6 +256,26 @@ export function ResultsPodium({
               </div>
             </div>
           </div>
+
+          {((dapurSummary.throwsCompleted ?? 0) > 0 ||
+            (dapurSummary.dunkThrows ?? 0) > 0 ||
+            (dapurSummary.catsChased ?? 0) > 0 ||
+            (dapurSummary.dashesUsed ?? 0) > 0) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="brutal-pill bg-[#E0F7FA] text-ink px-3 py-1 text-xs">
+                🎯 Lemparan Mulus: {dapurSummary.throwsCompleted ?? 0}
+              </span>
+              <span className="brutal-pill bg-[#DCFCE7] text-ink px-3 py-1 text-xs">
+                🔥 Slam Dunk Panci: {dapurSummary.dunkThrows ?? 0}
+              </span>
+              <span className="brutal-pill bg-[#FFEDD5] text-ink px-3 py-1 text-xs">
+                🐈 Kucing Diusir: {dapurSummary.catsChased ?? 0}
+              </span>
+              <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+                💨 Dash Koki: {dapurSummary.dashesUsed ?? 0}
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -574,6 +633,100 @@ export function ResultsPodium({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Masterpiece Gallery for Coret Cepat */}
+      {coretSummary && coretSummary.gallery.length > 0 && (
+        <div
+          className="brutal-card p-5 space-y-4 animate-stage-enter"
+          style={{ animationDelay: '540ms' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                🎨 Galeri Coretan Ronde Ini
+              </h2>
+              <p className="text-xs sm:text-sm font-extrabold text-muted">
+                {coretSummary.totalWordsDrawn} karya · {coretSummary.totalCorrectGuesses} tebakan
+                benar
+                {coretSummary.fastestGuesserName && coretSummary.fastestGuessMs !== null
+                  ? ` · ⚡ Tercepat: ${coretSummary.fastestGuesserName} (${(
+                      coretSummary.fastestGuessMs / 1000
+                    ).toFixed(1)}d)`
+                  : ''}
+              </p>
+            </div>
+            {coretSummary.bestDrawerName && (
+              <span className="brutal-pill bg-yellow text-ink px-3 py-1 text-xs">
+                🖌️ Pelukis Terbaik: {coretSummary.bestDrawerName}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {coretSummary.gallery.map((piece, idx) => (
+              <CoretThumb key={`${piece.word}-${idx}`} piece={piece} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Couple Compatibility Card for Tali Jodoh */}
+      {taliSummary && (
+        <div
+          className="brutal-card bg-[#FFE4EC] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            💕 LAPORAN KEKOMPAKAN · {taliSummary.modeLabel.toUpperCase()}
+          </span>
+          <div className="font-display text-4xl sm:text-5xl text-ink">
+            {taliSummary.coupleTitle}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="brutal-pill bg-yellow text-ink px-4 py-1.5 font-display text-2xl">
+              {'★'.repeat(taliSummary.stars)}
+              {'☆'.repeat(3 - taliSummary.stars)}
+            </span>
+            <span className="brutal-pill bg-coral text-white px-4 py-1.5 font-display text-2xl">
+              ❤️ {taliSummary.compatibilityPct}% Sehati
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Stage Lolos</div>
+              <div className="font-display text-2xl text-ink">
+                {taliSummary.stagesCleared}/{taliSummary.totalStages}
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Ketepel 3D</div>
+              <div className="font-display text-2xl text-ink">🚀 {taliSummary.totalSlingshots}</div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Tarik &amp; Gendong</div>
+              <div className="font-display text-2xl text-ink">
+                🧲 {taliSummary.totalRescues + taliSummary.totalVaults}
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Tangkis Awan</div>
+              <div className="font-display text-2xl text-ink">⚡ {taliSummary.totalDeflects}</div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Tembok Dobrak</div>
+              <div className="font-display text-2xl text-ink">💥 {taliSummary.totalWallsBroken}</div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">Jatuh Bareng</div>
+              <div className="font-display text-2xl text-ink">😅 {taliSummary.totalFalls}</div>
+            </div>
+          </div>
+          {taliSummary.heroRescuerName && (
+            <div className="text-sm font-extrabold text-ink">
+              🦸 Pahlawan Penyelamat: <strong>{taliSummary.heroRescuerName}</strong>
+            </div>
+          )}
         </div>
       )}
 

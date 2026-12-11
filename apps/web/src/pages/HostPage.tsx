@@ -45,6 +45,22 @@ import {
   type PancingModeId,
   type PancingPresetId,
 } from '@games/pancing-rusuh/config';
+import {
+  CORET_CATEGORIES,
+  CORET_SPEEDS,
+  getSelectedCoretCategory,
+  getSelectedCoretSpeed,
+  setSelectedCoretCategory,
+  setSelectedCoretSpeed,
+  type CoretCategoryId,
+  type CoretSpeedId,
+} from '@games/coret-cepat/config';
+import {
+  TALI_MODES,
+  getSelectedTaliMode,
+  setSelectedTaliMode,
+  type TaliModeId,
+} from '@games/tali-jodoh/config';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -153,6 +169,11 @@ export function HostPage() {
   const [pancingPreset, setPancingPreset] = useState<PancingPresetId>(() =>
     getSelectedPancingPreset(),
   );
+  const [coretCategory, setCoretCategory] = useState<CoretCategoryId>(() =>
+    getSelectedCoretCategory(),
+  );
+  const [coretSpeed, setCoretSpeed] = useState<CoretSpeedId>(() => getSelectedCoretSpeed());
+  const [taliMode, setTaliMode] = useState<TaliModeId>(() => getSelectedTaliMode());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -210,7 +231,13 @@ export function HostPage() {
     }
     if (room.state === 'playing') {
       const id = room.currentGameId ?? selectedGameId;
-      if (id === 'kuis-cepat' || id === 'dorong-dorongan' || id === 'rebut-receh') {
+      if (
+        id === 'kuis-cepat' ||
+        id === 'dorong-dorongan' ||
+        id === 'rebut-receh' ||
+        id === 'coret-cepat' ||
+        id === 'tali-jodoh'
+      ) {
         setMusicTrack(id as MusicTrackId);
       } else {
         setMusicTrack('lobby');
@@ -1324,6 +1351,143 @@ export function HostPage() {
                                     );
                                   })}
                                 </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'coret-cepat' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih kategori kata dan kecepatan Coret Cepat"
+                              className="bg-cream-dim border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight">
+                                  🎨 Kategori Kata
+                                </span>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mt-1.5">
+                                  {(
+                                    [
+                                      'campuran',
+                                      'kuliner',
+                                      'hewan',
+                                      'tongkrongan',
+                                      'aktivitas',
+                                    ] as CoretCategoryId[]
+                                  ).map((cid) => {
+                                    const cMeta = CORET_CATEGORIES[cid];
+                                    const active = coretCategory === cid;
+                                    return (
+                                      <button
+                                        key={cid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedCoretCategory(cid);
+                                          setCoretCategory(cid);
+                                        }}
+                                        className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={cMeta.description}
+                                      >
+                                        {cMeta.badge}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  ⏱️ Waktu Menggambar per Giliran
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {(['kilat', 'normal', 'santai'] as CoretSpeedId[]).map((sid) => {
+                                    const sMeta = CORET_SPEEDS[sid];
+                                    const active = coretSpeed === sid;
+                                    return (
+                                      <button
+                                        key={sid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedCoretSpeed(sid);
+                                          setCoretSpeed(sid);
+                                        }}
+                                        className={`min-h-[42px] px-2 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? sid === 'kilat'
+                                              ? 'bg-coral text-white shadow-brutal-xs'
+                                              : 'bg-sky text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={sMeta.description}
+                                      >
+                                        {sMeta.badge}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'tali-jodoh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih mode Tali Jodoh"
+                              className="bg-[#FFE4EC] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2"
+                            >
+                              <span className="font-display text-base text-ink block leading-tight">
+                                💕 Pilih Mode Tali Jodoh
+                              </span>
+                              <div className="grid grid-cols-1 gap-1.5">
+                                {(
+                                  ['petualangan', 'romantis', 'chaos'] as TaliModeId[]
+                                ).map((mid) => {
+                                  const mMeta = TALI_MODES[mid];
+                                  const active = taliMode === mid;
+                                  return (
+                                    <button
+                                      key={mid}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() => {
+                                        unlockAudio();
+                                        playCue('ui_click');
+                                        setSelectedTaliMode(mid);
+                                        setTaliMode(mid);
+                                      }}
+                                      className={`min-h-[46px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                        active
+                                          ? mid === 'chaos'
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-yellow text-ink shadow-brutal-xs'
+                                          : 'bg-white text-ink hover:bg-cream'
+                                      }`}
+                                    >
+                                      <div className="font-display text-sm leading-tight">
+                                        {mMeta.badge}
+                                      </div>
+                                      <div
+                                        className={`text-[11px] font-bold leading-tight ${
+                                          active && mid === 'chaos'
+                                            ? 'text-white/90'
+                                            : 'text-muted'
+                                        }`}
+                                      >
+                                        {mMeta.description}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}

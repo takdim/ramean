@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_blank" name="shell-type"/><title>KumpulMain TV Fullscreen HUD</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800;900&family=Nunito+Sans:wght@700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@100..900&family=Nunito+Sans:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"on-tertiary-fixed":"#001f28","inverse-surface":"#333025","surface-container-lowest":"#ffffff","on-error-container":"#93000a","on-secondary":"#ffffff","secondary-fixed-dim":"#edc22e","primary-fixed-dim":"#ffb4a3","tertiary-container":"#0ba7cd","on-surface-variant":"#59413c","primary-container":"#ff6b4a","on-primary":"#ffffff","outline":"#8d716a","on-secondary-fixed-variant":"#574500","surface-bright":"#fff9ec","primary-fixed":"#ffdad2","on-primary-container":"#661000","tertiary-fixed":"#b7eaff","secondary-fixed":"#ffe089","surface-container-high":"#eee8d7","surface":"#fff9ec","on-primary-fixed-variant":"#8c1900","outline-variant":"#e1bfb8","inverse-primary":"#ffb4a3","surface-dim":"#e0dac9","tertiary-fixed-dim":"#5bd5fc","surface-container":"#f4eddd","primary":"#ae3115","error":"#ba1a1a","on-secondary-fixed":"#241a00","on-tertiary-container":"#003745","secondary":"#745c00","on-tertiary-fixed-variant":"#004e61","surface-container-low":"#faf3e2","surface-container-highest":"#e9e2d2","on-primary-fixed":"#3d0600","surface-variant":"#e9e2d2","error-container":"#ffdad6","on-tertiary":"#ffffff","on-background":"#1e1c12","on-error":"#ffffff","tertiary":"#006780","inverse-on-surface":"#f7f0df","background":"#fff9ec","on-secondary-container":"#705900","secondary-container":"#fcd03d","surface-tint":"#ae3115","on-surface":"#1e1c12"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin":"1rem","margin-tv":"3.5rem","gutter-tv":"2rem","gutter":"1.25rem","space-sm":"0.5rem","space-md":"1rem","space-xl":"2.5rem","space-lg":"1.5rem","space-xs":"0.25rem"},"fontFamily":{"label-lg":["Epilogue"],"body-sm":["Nunito Sans"],"headline-lg-mobile":["Epilogue"],"label-md":["Epilogue"],"display-tv":["Epilogue"],"body-lg":["Nunito Sans"],"headline-lg":["Epilogue"],"label-sm":["Epilogue"],"headline-md":["Epilogue"],"headline-sm":["Epilogue"],"body-md":["Nunito Sans"]},"fontSize":{"label-lg":["18px",{"lineHeight":"24px","letterSpacing":"0.02em","fontWeight":"800"}],"body-sm":["14px",{"lineHeight":"20px","fontWeight":"700"}],"headline-lg-mobile":["32px",{"lineHeight":"38px","letterSpacing":"-0.01em","fontWeight":"800"}],"label-md":["14px",{"lineHeight":"18px","letterSpacing":"0.04em","fontWeight":"800"}],"display-tv":["72px",{"lineHeight":"80px","letterSpacing":"-0.03em","fontWeight":"900"}],"body-lg":["18px",{"lineHeight":"26px","fontWeight":"800"}],"headline-lg":["48px",{"lineHeight":"56px","letterSpacing":"-0.02em","fontWeight":"800"}],"label-sm":["12px",{"lineHeight":"16px","letterSpacing":"0.05em","fontWeight":"800"}],"headline-md":["28px",{"lineHeight":"36px","fontWeight":"800"}],"headline-sm":["22px",{"lineHeight":"30px","fontWeight":"800"}],"body-md":["16px",{"lineHeight":"24px","fontWeight":"700"}]}}}};</script></head><body class="bg-[#111111] font-body-md text-on-surface antialiased overflow-x-hidden p-space-md"><div class="min-h-[calc(100vh-2rem)] w-full rounded-[24px] border-[4px] border-[#111111] bg-background shadow-[8px_8px_0px_#000000] relative overflow-hidden flex flex-col justify-between"><main class="w-full flex-1 flex flex-col"><div class="flex flex-col w-full select-none text-on-surface">
+<!-- Top HUD Bar -->
+<header class="w-full flex items-center justify-between gap-gutter-tv mb-space-lg px-space-md pt-space-xs">
+<!-- Left: Brand + Room Code -->
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-space-xs bg-surface-container-lowest px-space-md py-space-xs rounded-full shadow-[5px_5px_0px_#111111] border-[3px] border-[#111111]">
+<span class="w-3 h-3 rounded-full bg-primary-container animate-ping"></span>
+<span class="font-headline-sm text-headline-sm uppercase tracking-wider text-primary">KUMPULMAIN</span>
+</div>
+<div class="flex items-center gap-space-sm bg-secondary-container px-space-md py-space-xs rounded-full shadow-[5px_5px_0px_#111111] border-[3px] border-[#111111]">
+<span class="font-label-sm text-label-sm text-on-secondary-container">ROOM</span>
+<span class="font-headline-md text-headline-md tracking-widest text-on-secondary-container font-black">KXTP</span>
+<div class="flex items-center gap-1 bg-surface-container-lowest/80 px-2 py-0.5 rounded-full border border-[#111111]">
+<span class="material-symbols-outlined text-[16px] text-tertiary">wifi</span>
+<span class="font-label-sm text-label-sm text-on-surface">12ms</span>
+</div>
+</div>
+</div>
+<!-- Center: Lap & Live Race Timer -->
+<div class="flex items-center gap-space-md -rotate-1">
+<div class="flex items-center gap-space-sm bg-primary-container px-space-lg py-space-xs rounded-full shadow-[6px_6px_0px_#111111] border-[4px] border-[#111111] text-on-primary">
+<span class="material-symbols-outlined text-[24px] animate-bounce">flag</span>
+<span class="font-headline-sm text-headline-sm tracking-wider uppercase">LAP 2 / 3</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-lowest px-space-lg py-space-xs rounded-full shadow-[6px_6px_0px_#111111] border-[4px] border-[#111111]">
+<span class="material-symbols-outlined text-[22px] text-primary">timer</span>
+<span class="font-headline-md text-headline-md tracking-tight font-black text-on-surface" id="race-timer">01:14.82</span>
+</div>
+</div>
+<!-- Right: Broadcast Status & Spectator -->
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-space-xs bg-surface-container-lowest hover:bg-surface-container px-space-md py-space-xs rounded-full shadow-[4px_4px_0px_#111111] border-[3px] border-[#111111] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all">
+<span class="material-symbols-outlined text-[20px] text-primary">volume_up</span>
+<span class="font-label-md text-label-md">AUDIO ON</span>
+</button>
+<div class="flex items-center gap-space-xs bg-tertiary-fixed px-space-md py-space-xs rounded-full shadow-[4px_4px_0px_#111111] border-[3px] border-[#111111] text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-[20px]">tv</span>
+<span class="font-label-md text-label-md tracking-wide">TV HOST</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-lowest px-space-sm py-space-xs rounded-full shadow-[4px_4px_0px_#111111] border-[3px] border-[#111111]">
+<span class="material-symbols-outlined text-[18px] text-secondary">group</span>
+<span class="font-label-sm text-label-sm">4/8</span>
+</div>
+</div>
+</header>
+<!-- Main Game Stage: 16:9 Arena Box -->
+<div class="relative w-full aspect-[16/9] max-h-[74vh] bg-[#1E232A] rounded-[24px] border-[4px] border-[#111111] shadow-[8px_8px_0px_#111111] overflow-hidden">
+<!-- SVG Isometric Circuit Canvas -->
+<svg class="absolute inset-0 w-full h-full" fill="none" viewbox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Speed booster gradient -->
+<lineargradient id="boostGlow" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#FFD23F"></stop>
+<stop offset="100%" stop-color="#FF6B4A"></stop>
+</lineargradient>
+<!-- Nitro fire gradient -->
+<lineargradient id="nitroFire" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#5BD5FC"></stop>
+<stop offset="50%" stop-color="#FFD23F"></stop>
+<stop offset="100%" stop-color="#FF6B4A"></stop>
+</lineargradient>
+<pattern height="20" id="curbPattern" patterntransform="rotate(45)" patternunits="userSpaceOnUse" width="40">
+<rect fill="#FF6B4A" height="20" width="20"></rect>
+<rect fill="#FFFFFF" height="20" width="20" x="20"></rect>
+</pattern>
+<pattern height="20" id="cyanCurbPattern" patterntransform="rotate(-45)" patternunits="userSpaceOnUse" width="40">
+<rect fill="#0BA7CD" height="20" width="20"></rect>
+<rect fill="#FFF8E7" height="20" width="20" x="20"></rect>
+</pattern>
+<pattern height="24" id="finishCheck" patternunits="userSpaceOnUse" width="24">
+<rect fill="#FFFFFF" height="12" width="12"></rect>
+<rect fill="#111111" height="12" width="12" x="12"></rect>
+<rect fill="#111111" height="12" width="12" y="12"></rect>
+<rect fill="#FFFFFF" height="12" width="12" x="12" y="12"></rect>
+</pattern>
+</defs>
+<!-- Background: Night City Grid & Ambient Buildings -->
+<rect fill="#161A20" height="720" width="1280"></rect>
+<!-- Ambient Building Blocks (Neo-Brutalist Isometric Backdrop) -->
+<g opacity="0.35">
+<rect fill="#242B35" height="110" rx="10" stroke="#111111" stroke-width="3" width="130" x="60" y="30"></rect>
+<rect fill="#FFD23F" height="20" rx="3" width="20" x="80" y="45"></rect>
+<rect fill="#5BD5FC" height="20" rx="3" width="20" x="115" y="45"></rect>
+<rect fill="#FFF9EC" height="20" rx="3" width="20" x="80" y="75"></rect>
+<rect fill="#FF6B4A" height="20" rx="3" width="20" x="115" y="75"></rect>
+<rect fill="#242B35" height="130" rx="12" stroke="#111111" stroke-width="3" width="180" x="940" y="40"></rect>
+<rect fill="#5BD5FC" height="25" rx="4" width="25" x="965" y="60"></rect>
+<rect fill="#FFD23F" height="25" rx="4" width="25" x="1005" y="60"></rect>
+<rect fill="#FFD23F" height="25" rx="4" width="25" x="1045" y="60"></rect>
+<rect fill="#FFF9EC" height="25" rx="4" width="25" x="965" y="95"></rect>
+<rect fill="#FF6B4A" height="25" rx="4" width="25" x="1005" y="95"></rect>
+<rect fill="#242B35" height="150" rx="12" stroke="#111111" stroke-width="3" width="160" x="1040" y="490"></rect>
+<rect fill="#FFD23F" height="30" rx="4" width="30" x="1070" y="520"></rect>
+<rect fill="#5BD5FC" height="30" rx="4" width="30" x="1115" y="520"></rect>
+<rect fill="#FFF9EC" height="30" rx="4" width="30" x="1070" y="565"></rect>
+</g>
+<!-- Main Outer Track Curb (Neon Red/White) -->
+<path d="M 230 190 C 420 100, 860 90, 1070 190 C 1190 250, 1200 480, 1050 560 C 880 650, 480 640, 260 570 C 130 520, 100 260, 230 190 Z" fill="none" stroke="url(#curbPattern)" stroke-linejoin="round" stroke-width="168"></path>
+<!-- Asphalt Main Surface -->
+<path d="M 230 190 C 420 100, 860 90, 1070 190 C 1190 250, 1200 480, 1050 560 C 880 650, 480 640, 260 570 C 130 520, 100 260, 230 190 Z" fill="none" stroke="#20252D" stroke-linejoin="round" stroke-width="144"></path>
+<!-- Inner Island Curb (Neon Cyan/White) -->
+<path d="M 330 250 C 480 180, 780 180, 940 250 C 1030 300, 1030 430, 930 480 C 780 540, 490 530, 360 480 C 270 440, 260 300, 330 250 Z" fill="none" stroke="url(#cyanCurbPattern)" stroke-linejoin="round" stroke-width="20"></path>
+<!-- Infield Island Base -->
+<path d="M 330 250 C 480 180, 780 180, 940 250 C 1030 300, 1030 430, 930 480 C 780 540, 490 530, 360 480 C 270 440, 260 300, 330 250 Z" fill="#12161B"></path>
+<!-- Track Center Broken Line -->
+<path d="M 230 190 C 420 100, 860 90, 1070 190 C 1190 250, 1200 480, 1050 560 C 880 650, 480 640, 260 570 C 130 520, 100 260, 230 190 Z" fill="none" opacity="0.6" stroke="#FFD23F" stroke-dasharray="24 24" stroke-width="5"></path>
+<!-- Finish / Start Line -->
+<line stroke="url(#finishCheck)" stroke-width="26" x1="610" x2="610" y1="90" y2="234"></line>
+<line stroke="#111111" stroke-width="4" x1="597" x2="597" y1="90" y2="234"></line>
+<line stroke="#111111" stroke-width="4" x1="623" x2="623" y1="90" y2="234"></line>
+<!-- Track Skid Marks -->
+<path d="M 870 160 C 930 180, 980 220, 1010 270" fill="none" stroke="#101317" stroke-dasharray="35 15" stroke-width="8"></path>
+<path d="M 878 172 C 938 192, 988 232, 1018 282" fill="none" stroke="#101317" stroke-dasharray="35 15" stroke-width="8"></path>
+<!-- Speed Boost Pad (Yellow Neon Chevrons) -->
+<g transform="translate(710, 125) rotate(9)">
+<polygon fill="#FFD23F" points="0,0 20,-14 20,-6 40,-20 40,20 20,6 20,14" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#FF6B4A" points="25,0 45,-14 45,-6 65,-20 65,20 45,6 45,14" stroke="#111111" stroke-width="2"></polygon>
+</g>
+<!-- Hazard: Oil Slick -->
+<ellipse cx="440" cy="580" fill="#0C0F12" rx="34" ry="16" stroke="#111111" stroke-width="3"></ellipse>
+<ellipse cx="445" cy="578" fill="#2EC4B6" opacity="0.3" rx="20" ry="8"></ellipse>
+<!-- Hazard: Banana Peel (Near Sasa) -->
+<g transform="translate(850, 570) rotate(-25)">
+<path d="M 0 0 C 8 -12, 22 -10, 24 2 C 16 0, 8 10, -4 8 Z" fill="#FFD23F" stroke="#111111" stroke-width="2.5"></path>
+<circle cx="10" cy="-2" fill="#8C1900" r="2.5"></circle>
+</g>
+<!-- RACING CAR 4: Kiki (#3DDC84 Mint Green) -->
+<g transform="translate(340, 575) rotate(-165)">
+<rect fill="#3DDC84" height="36" rx="10" stroke="#111111" stroke-width="3.5" width="64" x="-32" y="-18"></rect>
+<!-- Windshield -->
+<rect fill="#111111" height="26" rx="4" width="22" x="-10" y="-13"></rect>
+<!-- Spoiler -->
+<rect fill="#111111" height="32" rx="2" width="7" x="-36" y="-16"></rect>
+<!-- Wheels -->
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="16"></rect>
+<!-- Driver Pill Label -->
+<rect fill="#FFFFFF" height="12" rx="6" width="28" x="-14" y="-6"></rect>
+<text fill="#111111" font-size="8" font-weight="900" text-anchor="middle" x="0" y="3">KIKI</text>
+</g>
+<!-- RACING CAR 3: Sasa (#FFD23F Yellow - Spinning Hazard) -->
+<g transform="translate(890, 560) rotate(58)">
+<!-- Spin visual trail -->
+<circle cx="0" cy="0" fill="none" opacity="0.6" r="32" stroke="#FFD23F" stroke-dasharray="10 8" stroke-width="2"></circle>
+<rect fill="#FFD23F" height="36" rx="10" stroke="#111111" stroke-width="3.5" width="64" x="-32" y="-18"></rect>
+<rect fill="#111111" height="26" rx="4" width="22" x="-10" y="-13"></rect>
+<rect fill="#111111" height="32" rx="2" width="7" x="-36" y="-16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="16"></rect>
+<text fill="#111111" font-size="8" font-weight="900" text-anchor="middle" x="0" y="4">SASA</text>
+<!-- Dizzy sweat drop -->
+<path d="M 28 -20 C 28 -26, 34 -26, 34 -20 C 34 -17, 28 -17, 28 -20 Z" fill="#5BD5FC" stroke="#111111" stroke-width="1.5"></path>
+</g>
+<!-- RACING CAR 2: Bimo (#4CC9F0 Sky Blue - Nitro Active!) -->
+<g transform="translate(880, 160) rotate(22)">
+<!-- Nitro Flames! -->
+<path d="M -34 -6 L -74 -12 L -56 0 L -86 6 L -34 6 Z" fill="url(#nitroFire)" stroke="#111111" stroke-width="2"></path>
+<circle cx="-55" cy="0" fill="#FFD23F" opacity="0.8" r="8"></circle>
+<!-- Car Body -->
+<rect fill="#4CC9F0" height="36" rx="10" stroke="#111111" stroke-width="3.5" width="64" x="-32" y="-18"></rect>
+<rect fill="#111111" height="26" rx="4" width="22" x="-10" y="-13"></rect>
+<rect fill="#FF6B4A" height="32" rx="2" width="7" x="-36" y="-16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="16"></rect>
+<!-- Badge -->
+<rect fill="#111111" height="12" rx="6" width="36" x="-18" y="-6"></rect>
+<text fill="#FFFFFF" font-size="8" font-weight="900" text-anchor="middle" x="0" y="3.5">BIMO (P2)</text>
+</g>
+<!-- RACING CAR 1: Udin (#FF6B4A Coral/Red - P1 Leader) -->
+<g transform="translate(1010, 240) rotate(52)">
+<!-- Smoke Puff -->
+<circle cx="-42" cy="-4" fill="#FFF9EC" opacity="0.4" r="8"></circle>
+<circle cx="-52" cy="8" fill="#FFF9EC" opacity="0.3" r="6"></circle>
+<!-- Car Body -->
+<rect fill="#FF6B4A" height="36" rx="10" stroke="#111111" stroke-width="3.5" width="64" x="-32" y="-18"></rect>
+<rect fill="#111111" height="26" rx="4" width="22" x="-10" y="-13"></rect>
+<rect fill="#FFD23F" height="32" rx="2" width="7" x="-36" y="-16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="-22"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="-24" y="16"></rect>
+<rect fill="#111111" height="6" rx="2" width="14" x="12" y="16"></rect>
+<!-- Leader Crown -->
+<g transform="translate(2, -26) scale(0.9)">
+<polygon fill="#FFD23F" points="0,0 6,-10 12,-3 18,-10 24,0" stroke="#111111" stroke-width="2"></polygon>
+</g>
+<rect fill="#FFFFFF" height="12" rx="6" width="36" x="-18" y="-6"></rect>
+<text fill="#111111" font-size="8" font-weight="900" text-anchor="middle" x="0" y="3.5">UDIN (1ST)</text>
+</g>
+</svg>
+<!-- Center Giant Pop Banner: 'GASPOLL!!' -->
+<div class="absolute top-6 left-1/2 -translate-x-1/2 pointer-events-none z-10 flex flex-col items-center">
+<div class="relative bg-secondary-container px-space-xl py-space-sm rounded-full border-[4px] border-[#111111] shadow-[8px_8px_0px_#111111] rotate-2 transform transition-transform hover:scale-105">
+<span class="font-headline-lg text-headline-lg tracking-tighter uppercase text-on-surface font-black drop-shadow-sm flex items-center gap-2">
+          ⚡ GASPOLL NITRO! 🚀
+        </span>
+<!-- Corner Pop Decor -->
+<div class="absolute -top-3 -right-3 bg-primary-container text-on-primary px-3 py-1 rounded-full border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] font-label-sm text-label-sm uppercase font-black -rotate-12">
+          LAP 2!
+        </div>
+</div>
+</div>
+<!-- Left Side: Neo-Brutalist Live Leaderboard Panel -->
+<div class="absolute top-5 left-5 w-84 max-w-[340px] bg-surface-container-lowest rounded-[20px] border-[4px] border-[#111111] shadow-[8px_8px_0px_#111111] p-space-md z-20">
+<div class="flex items-center justify-between border-b-[3px] border-[#111111] pb-space-xs mb-space-sm">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[22px] text-primary">sports_score</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-black uppercase">KLASEMEN</span>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-container px-2 py-0.5 rounded-full border border-[#111111] font-black">LIVE</span>
+</div>
+<!-- Leaderboard Rows -->
+<div class="flex flex-col gap-2">
+<!-- Row 1: Udin -->
+<div class="flex items-center justify-between bg-surface-container-low px-space-sm py-1.5 rounded-xl border-[2px] border-[#111111]">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container flex items-center justify-center font-label-md text-label-md border border-[#111111] font-black">1</span>
+<div class="w-3.5 h-3.5 rounded-full bg-primary-container border border-[#111111]"></div>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg leading-tight flex items-center gap-1 text-on-surface">
+                Udin <span class="text-[10px] bg-surface-container-high px-1 rounded border border-[#111111]">HOST</span>
+</span>
+<span class="font-body-sm text-body-sm text-outline">142 KM/H</span>
+</div>
+</div>
+<span class="font-label-md text-label-md bg-secondary-fixed text-on-secondary-fixed px-2 py-0.5 rounded-full border border-[#111111]">LEADER</span>
+</div>
+<!-- Row 2: Bimo (Player) -->
+<div class="flex items-center justify-between bg-tertiary-fixed px-space-sm py-1.5 rounded-xl border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] scale-[1.02]">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-lowest flex items-center justify-center font-label-md text-label-md border border-[#111111] font-black">2</span>
+<div class="w-3.5 h-3.5 rounded-full bg-tertiary-container border border-[#111111]"></div>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg leading-tight text-on-tertiary-fixed font-black">Bimo (Kamu)</span>
+<span class="font-body-sm text-body-sm text-primary font-black animate-pulse">156 KM/H 🔥</span>
+</div>
+</div>
+<span class="font-label-md text-label-md bg-primary-container text-on-primary px-2 py-0.5 rounded-full border border-[#111111]">+0.82s</span>
+</div>
+<!-- Row 3: Sasa -->
+<div class="flex items-center justify-between bg-surface-container-low px-space-sm py-1.5 rounded-xl border-[2px] border-[#111111]">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center font-label-md text-label-md border border-[#111111] font-black">3</span>
+<div class="w-3.5 h-3.5 rounded-full bg-secondary-fixed-dim border border-[#111111]"></div>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg leading-tight text-on-surface">Sasa</span>
+<span class="font-body-sm text-body-sm text-outline">128 KM/H (SPIN!)</span>
+</div>
+</div>
+<span class="font-label-md text-label-md bg-surface-container-highest text-on-surface px-2 py-0.5 rounded-full border border-[#111111]">+2.14s</span>
+</div>
+<!-- Row 4: Kiki -->
+<div class="flex items-center justify-between bg-surface-container-low px-space-sm py-1.5 rounded-xl border-[2px] border-[#111111]">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center font-label-md text-label-md border border-[#111111] font-black">4</span>
+<div class="w-3.5 h-3.5 rounded-full bg-tertiary-fixed-dim border border-[#111111]"></div>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg leading-tight text-on-surface">Kiki</span>
+<span class="font-body-sm text-body-sm text-outline">115 KM/H</span>
+</div>
+</div>
+<span class="font-label-md text-label-md bg-surface-container-highest text-on-surface px-2 py-0.5 rounded-full border border-[#111111]">+4.90s</span>
+</div>
+</div>
+<!-- Action Snippet -->
+<div class="mt-space-sm pt-space-xs border-t-[2px] border-[#111111] flex items-center gap-1.5 text-primary font-label-sm text-label-sm font-black">
+<span class="material-symbols-outlined text-[16px]">local_fire_department</span>
+<span>Bimo lagi mepet Udin pakai Super Nitro!</span>
+</div>
+</div>
+<!-- Right Side: Mini-Map Radar -->
+<div class="absolute bottom-5 right-5 w-60 bg-surface-container-lowest rounded-[20px] border-[4px] border-[#111111] shadow-[8px_8px_0px_#111111] p-space-sm z-20 flex flex-col items-center">
+<div class="w-full flex items-center justify-between pb-1 mb-1 border-b border-[#111111]">
+<span class="font-label-sm text-label-sm font-black text-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-primary">map</span> RADAR
+        </span>
+<span class="font-label-sm text-label-sm bg-primary-fixed px-2 py-0.5 rounded-full border border-[#111111] text-on-primary-fixed font-black">SEKTOR 2</span>
+</div>
+<!-- Mini circuit preview -->
+<div class="relative w-full h-32 bg-[#12161B] rounded-xl border-[2px] border-[#111111] overflow-hidden flex items-center justify-center">
+<svg class="w-full h-full p-2" fill="none" viewbox="0 0 200 120">
+<!-- Simplified Mini Track -->
+<path d="M 40 30 C 80 15, 130 15, 160 30 C 185 45, 185 75, 160 90 C 130 105, 70 105, 40 90 C 15 75, 15 45, 40 30 Z" fill="none" opacity="0.8" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"></path>
+<path d="M 40 30 C 80 15, 130 15, 160 30 C 185 45, 185 75, 160 90 C 130 105, 70 105, 40 90 C 15 75, 15 45, 40 30 Z" fill="none" stroke="#242B35" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+<!-- Finish Flag on Mini -->
+<circle cx="100" cy="22" fill="#FFFFFF" r="3" stroke="#111111" stroke-width="1.5"></circle>
+<!-- Player 1 Dot (Udin) -->
+<circle cx="152" cy="40" fill="#FF6B4A" r="5" stroke="#111111" stroke-width="1.5"></circle>
+<!-- Player 2 Dot (Bimo) -->
+<circle class="animate-ping" cx="138" cy="28" fill="#4CC9F0" r="5" stroke="#111111" stroke-width="1.5"></circle>
+<circle cx="138" cy="28" fill="#4CC9F0" r="5" stroke="#111111" stroke-width="1.5"></circle>
+<!-- Player 3 Dot (Sasa) -->
+<circle cx="140" cy="94" fill="#FFD23F" r="4.5" stroke="#111111" stroke-width="1.5"></circle>
+<!-- Player 4 Dot (Kiki) -->
+<circle cx="65" cy="98" fill="#3DDC84" r="4.5" stroke="#111111" stroke-width="1.5"></circle>
+</svg>
+<!-- Current Player Tag -->
+<div class="absolute bottom-1.5 left-2 flex items-center gap-1 bg-[#111111]/80 px-2 py-0.5 rounded text-[10px] text-surface-bright font-black">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed-dim"></span> Kamu (P2)
+        </div>
+</div>
+</div>
+</div>
+<!-- Bottom Real-time Party News Ticker -->
+<footer class="w-full mt-space-md px-space-sm">
+<div class="w-full bg-surface-container-lowest rounded-full border-[3px] border-[#111111] shadow-[5px_5px_0px_#111111] px-space-md py-2.5 flex items-center justify-between gap-space-md overflow-hidden">
+<!-- Tag -->
+<div class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-md py-1 rounded-full border-[2px] border-[#111111] shrink-0 font-label-md text-label-md font-black">
+<span class="material-symbols-outlined text-[18px] animate-spin">campaign</span>
+<span>SIARAN BALAP</span>
+</div>
+<!-- Scrolling Marquee Text -->
+<div class="flex-1 overflow-hidden whitespace-nowrap">
+<div class="inline-flex items-center gap-space-lg font-body-lg text-body-lg text-on-surface font-black">
+<span class="flex items-center gap-1.5 text-primary">
+            ⚡ <span>Bimo baru aja aktifin <strong>SUPER NITRO!</strong> Kecepatan tembus 156 km/h!</span>
+</span>
+<span class="text-outline-variant">•</span>
+<span class="flex items-center gap-1.5 text-secondary">
+            🍌 <span>Apes banget! Sasa nginjek kulit pisang di tikungan Sektor 3!</span>
+</span>
+<span class="text-outline-variant">•</span>
+<span class="flex items-center gap-1.5 text-tertiary">
+            🎮 <span>Tips HP: Tekan tombol merah pas tikungan biar ngedrift mantap!</span>
+</span>
+</div>
+</div>
+<!-- Mobile QR Instructions Pill -->
+<div class="shrink-0 flex items-center gap-space-xs bg-secondary-container text-on-secondary-container px-space-md py-1 rounded-full border-[2px] border-[#111111] font-label-sm text-label-sm font-black">
+<span class="material-symbols-outlined text-[16px]">smartphone</span>
+<span>kumpulmain.id • KODE: KXTP</span>
+</div>
+</div>
+</footer>
+<!-- Micro-interaction Script for Live HUD Feel -->
+<script>
+    // Live milliseconds timer tick effect
+    let seconds = 74.82;
+    const timerElem = document.getElementById('race-timer');
+    if (timerElem) {
+      setInterval(() => {
+        seconds += 0.05;
+        const mins = Math.floor(seconds / 60);
+        const secs = (seconds % 60).toFixed(2);
+        timerElem.innerText = `0${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      }, 50);
+    }
+  </script>
+</div></main></div></body></html>

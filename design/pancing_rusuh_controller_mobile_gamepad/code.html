@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800;900&amp;family=Nunito+Sans:wght@700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;min-height:100dvh;margin:0;padding:0;background-color:#fff9ec;color:#1e1c12;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}.pl-safe{padding-left:env(safe-area-inset-left,0px);}.pr-safe{padding-right:env(safe-area-inset-right,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "on-secondary-container": "#705900", "inverse-surface": "#333025", "error-container": "#ffdad6", "outline-variant": "#e1bfb8", "primary": "#ae3115", "surface-container-lowest": "#ffffff", "on-secondary-fixed": "#241a00", "primary-fixed-dim": "#ffb4a3", "surface-bright": "#fff9ec", "on-secondary-fixed-variant": "#574500", "outline": "#8d716a", "on-tertiary-container": "#003745", "surface-tint": "#ae3115", "on-tertiary": "#ffffff", "error": "#ba1a1a", "inverse-primary": "#ffb4a3", "secondary": "#745c00", "secondary-container": "#fcd03d", "primary-fixed": "#ffdad2", "on-primary": "#ffffff", "on-surface-variant": "#59413c", "on-tertiary-fixed-variant": "#004e61", "tertiary-fixed-dim": "#5bd5fc", "on-secondary": "#ffffff", "surface-dim": "#e0dac9", "surface-container-high": "#eee8d7", "on-tertiary-fixed": "#001f28", "on-error": "#ffffff", "surface-variant": "#e9e2d2", "background": "#fff9ec", "inverse-on-surface": "#f7f0df", "on-primary-fixed-variant": "#8c1900", "on-primary-container": "#661000", "on-background": "#1e1c12", "surface-container-highest": "#e9e2d2", "tertiary-container": "#0ba7cd", "on-surface": "#1e1c12", "on-error-container": "#93000a", "secondary-fixed-dim": "#edc22e", "surface-container-low": "#faf3e2", "on-primary-fixed": "#3d0600", "tertiary": "#006780", "surface-container": "#f4eddd", "tertiary-fixed": "#b7eaff", "primary-container": "#ff6b4a", "secondary-fixed": "#ffe089", "surface": "#fff9ec" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "margin": "1rem", "space-xl": "2.5rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "margin-tv": "3.5rem", "space-lg": "1.5rem", "space-md": "1rem", "gutter": "1.25rem", "gutter-tv": "2rem" }, fontFamily: { "headline-sm": ["Epilogue"], "label-sm": ["Epilogue"], "label-lg": ["Epilogue"], "label-md": ["Epilogue"], "headline-md": ["Epilogue"], "body-lg": ["Nunito Sans"], "body-md": ["Nunito Sans"], "headline-lg": ["Epilogue"], "body-sm": ["Nunito Sans"], "headline-lg-mobile": ["Epilogue"], "display-tv": ["Epilogue"] }, fontSize: { "headline-sm": ["22px", { "lineHeight": "30px", "fontWeight": "800" }], "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "800" }], "label-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "0.02em", "fontWeight": "800" }], "label-md": ["14px", { "lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "800" }], "headline-md": ["28px", { "lineHeight": "36px", "fontWeight": "800" }], "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "800" }], "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "700" }], "headline-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "800" }], "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "700" }], "headline-lg-mobile": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.01em", "fontWeight": "800" }], "display-tv": ["72px", { "lineHeight": "80px", "letterSpacing": "-0.03em", "fontWeight": "900" }] } } } }</script></head><body class="bg-background font-body-md text-on-background min-h-screen w-full flex flex-col pt-safe pb-safe pl-safe pr-safe"><main class="flex flex-col flex-1 relative w-full h-full bg-background"><div class="flex flex-col w-full select-none pb-4 text-[#111111]">
+<!-- Top Floating Header Pill -->
+<div class="w-full px-3 pt-1">
+<div class="w-full bg-[#FFFFFF] rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-[4px_4px_0px_#111111] border-[3px] border-[#111111]">
+<!-- Left: Player Profile & Room -->
+<div class="flex items-center gap-2">
+<div class="relative w-11 h-11 rounded-full bg-[#FF6B4A] border-[3px] border-[#111111] flex items-center justify-center overflow-hidden shrink-0 shadow-[2px_2px_0px_#111111]">
+<img class="w-full h-full object-cover" data-alt="Chibi Indonesian fisherman avatar wearing a woven bamboo cone hat caping with cheerful confident wink, bold clean comic outline on coral orange circle" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBTMfzyHF1l2b5ml_CzhluUBBESvX-7wU48g84CKr641kgyQOUlMbJgg0CBsoJHMtcy0sf3Sp8L55HMfEq6bx4jbZekwOceKHyUfX_Oikw12Es_SyINaBPsx6ds9xoqzvKdiSiHNZZpIRowwJQBmxV0l6GyTLdIN2OajKsDlTpfVPvVSj7yV60CPd0KhppQLIT6SDJSUlXva_KIedbSzjtchrOHlxh3FBAxh3w_B2sn"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 bg-[#2EC4B6] border-2 border-[#111111] rounded-full"></span>
+</div>
+<div class="flex flex-col leading-tight">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-label-md uppercase tracking-tight text-[#111111]">Udin (P1)</span>
+<span class="bg-[#FFD23F] text-[#111111] font-headline-sm text-[10px] px-1.5 py-0.5 rounded-full border border-[#111111] font-extrabold">#KXTP</span>
+</div>
+<div class="flex items-center gap-1 text-[11px] font-body-sm font-bold text-[#111111]/70">
+<span class="inline-block w-2 h-2 rounded-full bg-[#2EC4B6] animate-ping"></span>
+<span>14ms</span>
+<span class="mx-0.5">•</span>
+<span class="text-[#006780] font-extrabold">KumpulMain</span>
+</div>
+</div>
+</div>
+<!-- Right: Score & Quick Action Toggles -->
+<div class="flex items-center gap-1.5 shrink-0">
+<div class="bg-[#FFD23F] border-[2px] border-[#111111] rounded-xl px-2.5 py-1 flex items-center gap-1 shadow-[2px_2px_0px_#111111]">
+<span class="material-symbols-outlined text-[#111111] text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="font-headline-sm text-label-md text-[#111111]">120</span>
+</div>
+<button aria-label="Toggle Haptic" class="w-9 h-9 rounded-xl bg-[#FAF3E2] border-[2px] border-[#111111] flex items-center justify-center active:translate-x-[2px] active:translate-y-[2px] active:shadow-none shadow-[2px_2px_0px_#111111] transition-transform" id="btn-haptic">
+<span class="material-symbols-outlined text-[#111111] text-[20px]" style="font-variation-settings: 'FILL' 1;">vibration</span>
+</button>
+<button aria-label="Calibrate Tilt" class="w-9 h-9 rounded-xl bg-[#FAF3E2] border-[2px] border-[#111111] flex items-center justify-center active:translate-x-[2px] active:translate-y-[2px] active:shadow-none shadow-[2px_2px_0px_#111111] transition-transform" id="btn-gyro">
+<span class="material-symbols-outlined text-[#111111] text-[20px]">screen_rotation</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Phase Banner & Fish Duel Banner -->
+<div class="w-full px-3 mt-2">
+<div class="bg-[#FAF3E2] border-[3px] border-[#111111] rounded-2xl p-2.5 shadow-[4px_4px_0px_#111111] flex flex-col gap-1.5">
+<div class="flex items-center justify-between gap-1">
+<div class="flex items-center gap-1.5">
+<span class="bg-[#FF6B4A] text-[#FFFFFF] font-headline-sm text-[11px] px-2 py-0.5 rounded-full border border-[#111111] uppercase tracking-wide">Fase 3</span>
+<span class="font-headline-sm text-label-md text-[#111111]">GULUNG &amp; TARIK!</span>
+</div>
+<div class="bg-[#2EC4B6] text-[#111111] font-headline-sm text-[11px] px-2 py-0.5 rounded-lg border border-[#111111] font-extrabold flex items-center gap-1">
+<span>🐟 Tongkol Jumbo</span>
+<span class="text-[#AE3115]">+50 PTS</span>
+</div>
+</div>
+<!-- Fish Health Meter & Pelican Warning Banner -->
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-[11px] uppercase tracking-wider text-[#111111] shrink-0">HP IKAN:</span>
+<div class="relative w-full h-4 bg-[#FFFFFF] rounded-full border-2 border-[#111111] overflow-hidden">
+<div class="h-full bg-[#FF6B4A] rounded-full border-r border-[#111111] transition-all duration-300" style="width: 38%;"></div>
+<span class="absolute inset-0 flex items-center justify-center font-headline-sm text-[9px] text-[#111111]">38% TERSISA</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Mid Danger Alert Pill -->
+<div class="w-full px-3 mt-2">
+<div class="bg-[#FFD23F] border-[3px] border-[#111111] rounded-xl px-2.5 py-1.5 shadow-[3px_3px_0px_#111111] flex items-center justify-between gap-1 animate-pulse">
+<div class="flex items-center gap-1.5 truncate">
+<span class="text-[16px]">⚠️</span>
+<span class="font-headline-sm text-label-sm text-[#111111] truncate">IKAN BANTING KANAN! LAWAN KE KIRI!</span>
+</div>
+<span class="bg-[#AE3115] text-[#FFFFFF] text-[10px] font-headline-sm px-1.5 py-0.5 rounded border border-[#111111] shrink-0 font-extrabold">AWAS PUTUS</span>
+</div>
+</div>
+<!-- Central Split Control Zone (Thumb Left vs Thumb Right) -->
+<div class="w-full px-3 mt-2.5 grid grid-cols-12 gap-2.5">
+<!-- LEFT QUADRANT: TENSION METER & ROD SWAY (Left Thumb) -->
+<div class="col-span-6 bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-2.5 flex flex-col justify-between shadow-[4px_4px_0px_#111111]">
+<div class="flex items-center justify-between mb-1">
+<span class="font-headline-sm text-label-sm text-[#111111] uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-[#AE3115]">speed</span> TEGANGAN
+        </span>
+<span class="font-headline-sm text-[12px] bg-[#FAF3E2] px-1.5 py-0.5 rounded border border-[#111111]" id="tension-val">62%</span>
+</div>
+<!-- Vertical Tension Gauge -->
+<div class="relative w-full h-36 bg-[#FAF3E2] border-[3px] border-[#111111] rounded-xl p-1.5 flex flex-col justify-between overflow-hidden shadow-inner">
+<!-- Danger / Putus Zone (Top) -->
+<div class="w-full h-1/4 bg-[#FF6B4A]/30 border-b-2 border-dashed border-[#AE3115] rounded-t flex items-center justify-between px-2">
+<span class="font-headline-sm text-[9px] text-[#AE3115]">💥 PUTUS!</span>
+<span class="text-[9px] font-bold text-[#AE3115]">80-100%</span>
+</div>
+<!-- Optimal Zone (Middle) -->
+<div class="w-full h-1/2 bg-[#FFD23F]/35 border-b-2 border-dashed border-[#745C00] flex items-center justify-between px-2">
+<span class="font-headline-sm text-[9px] text-[#745C00]">⚡ OPTIMAL</span>
+<span class="text-[9px] font-bold text-[#745C00]">40-80%</span>
+</div>
+<!-- Safe Zone (Bottom) -->
+<div class="w-full h-1/4 bg-[#2EC4B6]/30 rounded-b flex items-center justify-between px-2">
+<span class="font-headline-sm text-[9px] text-[#006780]">🌿 AMAN</span>
+<span class="text-[9px] font-bold text-[#006780]">0-40%</span>
+</div>
+<!-- Needle / Tension Level Indicator (at 62%) -->
+<div class="absolute left-1 right-1 bottom-[62%] h-4 -mb-2 flex items-center pointer-events-none transition-all duration-150" id="tension-pointer">
+<div class="w-full h-2 bg-[#AE3115] border border-[#111111] rounded-full shadow-[0px_0px_6px_#AE3115]"></div>
+<div class="absolute right-1 bg-[#111111] text-[#FFFFFF] font-headline-sm text-[8px] px-1 rounded-sm border border-[#FFFFFF]">62%</div>
+</div>
+</div>
+<!-- Steering Rocker Buttons -->
+<div class="flex flex-col gap-1.5 mt-2">
+<span class="font-headline-sm text-[10px] text-[#111111]/70 uppercase tracking-wide">KENDALI ARAH JORAN</span>
+<div class="grid grid-cols-2 gap-1.5">
+<!-- Banting Kiri (Primary Suggested Action) -->
+<button class="h-14 bg-[#4CC9F0] active:bg-[#0BA7CD] border-[3px] border-[#111111] rounded-xl flex flex-col items-center justify-center active:translate-x-[3px] active:translate-y-[3px] active:shadow-none shadow-[3px_3px_0px_#111111] transition-transform animate-bounce" id="btn-left">
+<span class="material-symbols-outlined text-[#111111] text-[22px]">arrow_back</span>
+<span class="font-headline-sm text-[11px] text-[#111111] uppercase tracking-tighter">BANTING KIRI</span>
+</button>
+<!-- Banting Kanan -->
+<button class="h-14 bg-[#FAF3E2] active:bg-[#E9E2D2] border-[3px] border-[#111111] rounded-xl flex flex-col items-center justify-center active:translate-x-[3px] active:translate-y-[3px] active:shadow-none shadow-[3px_3px_0px_#111111] transition-transform opacity-60" id="btn-right">
+<span class="material-symbols-outlined text-[#111111] text-[22px]">arrow_forward</span>
+<span class="font-headline-sm text-[11px] text-[#111111] uppercase tracking-tighter">KANAN</span>
+</button>
+</div>
+</div>
+</div>
+<!-- RIGHT QUADRANT: REEL CRANK & QUICK RELEASE (Right Thumb) -->
+<div class="col-span-6 bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-2.5 flex flex-col items-center justify-between shadow-[4px_4px_0px_#111111]">
+<div class="w-full flex items-center justify-between mb-1">
+<span class="font-headline-sm text-label-sm text-[#111111] uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-[#FF6B4A]">sync</span> REEL UTAMA
+        </span>
+<span class="font-headline-sm text-[10px] text-[#2EC4B6] bg-[#FAF3E2] px-1.5 py-0.5 rounded border border-[#111111]">SIAP</span>
+</div>
+<!-- Giant Neo-Brutalist Reel Wheel (Touch & Hold Target) -->
+<div class="relative my-1 flex flex-col items-center justify-center">
+<!-- Outer Rotating Disc Accent -->
+<div class="absolute inset-0 -m-1.5 rounded-full border-[3px] border-dashed border-[#111111] animate-spin" style="animation-duration: 9s;"></div>
+<button class="relative w-28 h-28 rounded-full bg-[#FFD23F] active:bg-[#EDC22E] border-[4px] border-[#111111] flex flex-col items-center justify-center active:translate-x-[4px] active:translate-y-[4px] active:shadow-none shadow-[5px_5px_0px_#111111] transition-transform group cursor-pointer" id="btn-reel">
+<!-- Inner Reel Pattern -->
+<div class="w-20 h-20 rounded-full border-[3px] border-[#111111] bg-[#FAF3E2] flex flex-col items-center justify-center relative overflow-hidden">
+<span class="material-symbols-outlined text-[32px] text-[#AE3115] group-active:rotate-180 transition-transform duration-300">cyclone</span>
+<span class="font-headline-sm text-[11px] text-[#111111] tracking-tighter leading-none mt-0.5 font-extrabold uppercase">TAHAN</span>
+<span class="font-headline-sm text-[13px] text-[#AE3115] tracking-tight leading-none font-black uppercase">GULUNG!</span>
+</div>
+<!-- Tactile Grip Knobs on Perimeter -->
+<span class="absolute top-1 w-3.5 h-3.5 bg-[#FF6B4A] rounded-full border-2 border-[#111111]"></span>
+<span class="absolute bottom-1 w-3.5 h-3.5 bg-[#FF6B4A] rounded-full border-2 border-[#111111]"></span>
+<span class="absolute left-1 w-3.5 h-3.5 bg-[#4CC9F0] rounded-full border-2 border-[#111111]"></span>
+<span class="absolute right-1 w-3.5 h-3.5 bg-[#4CC9F0] rounded-full border-2 border-[#111111]"></span>
+</button>
+</div>
+<p class="font-body-sm text-[10px] text-center text-[#111111]/70 leading-tight mb-2">Tahan jempol kananmu saat tegangan aman</p>
+<!-- Quick Release / Line Slack Button -->
+<button class="w-full h-11 bg-[#FAF3E2] active:bg-[#FFDAD2] border-[3px] border-[#111111] rounded-xl flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none shadow-[3px_3px_0px_#111111] transition-transform" id="btn-slack">
+<span class="material-symbols-outlined text-[18px] text-[#AE3115]">eject</span>
+<span class="font-headline-sm text-[11px] text-[#111111] uppercase tracking-tight">ULUR SENAR (LEPAS)</span>
+</button>
+</div>
+</div>
+<!-- Middle Radar & Tug of War Status Card -->
+<div class="w-full px-3 mt-2.5">
+<div class="bg-[#FAF3E2] border-[3px] border-[#111111] rounded-2xl p-2.5 shadow-[4px_4px_0px_#111111]">
+<div class="flex items-center justify-between mb-1.5">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[#006780] text-[18px]">anchor</span>
+<span class="font-headline-sm text-label-sm text-[#111111]">JARAK KE DERMAGA:</span>
+<span class="font-headline-sm text-label-md text-[#AE3115]">18.4 METER</span>
+</div>
+<span class="font-headline-sm text-[10px] bg-[#2EC4B6] text-[#111111] px-2 py-0.5 rounded-full border border-[#111111] font-bold">SENAR KUAT 85%</span>
+</div>
+<!-- Distance Progress Track -->
+<div class="relative w-full h-5 bg-[#FFFFFF] rounded-full border-2 border-[#111111] flex items-center px-1">
+<!-- Water Progress Fill -->
+<div class="h-2.5 bg-[#4CC9F0] rounded-full border border-[#111111]" style="width: 65%;"></div>
+<!-- Dock / Pier Icon (Destination Left) -->
+<div class="absolute left-1 flex items-center justify-center w-4 h-4 bg-[#FFD23F] rounded-full border border-[#111111] text-[10px]">
+          🚢
+        </div>
+<!-- Fish Marker (Current Position) -->
+<div class="absolute left-[65%] -translate-x-1/2 flex items-center justify-center w-6 h-6 bg-[#FF6B4A] rounded-full border-2 border-[#111111] shadow-[1px_1px_0px_#111111]">
+<span class="text-[11px]">🐟</span>
+</div>
+</div>
+<!-- Live Hazard Alert Snippet -->
+<div class="mt-2 flex items-center justify-between bg-[#FFFFFF] border-2 border-[#111111] rounded-xl px-2 py-1">
+<div class="flex items-center gap-1.5 text-[11px] font-body-sm font-bold text-[#111111]">
+<span class="text-[14px]">🦅</span>
+<span>Awas Pelikan liar mendekat dari awan! Siap sentak!</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#AE3115]">crisis_alert</span>
+</div>
+</div>
+</div>
+<!-- Tactical Footer & Controller Connectivity Pill -->
+<div class="w-full px-3 mt-2.5">
+<div class="bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-2.5 shadow-[4px_4px_0px_#111111] flex flex-col gap-2">
+<div class="flex items-start gap-2">
+<div class="w-6 h-6 rounded-lg bg-[#FFD23F] border-2 border-[#111111] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px] text-[#111111]">tips_and_updates</span>
+</div>
+<p class="font-body-sm text-[11px] text-[#111111] leading-tight">
+<strong class="font-headline-sm text-[#AE3115]">Trik Jempol:</strong> Tahan <span class="bg-[#FFD23F] px-1 py-0.2 rounded border border-[#111111]">GULUNG</span> saat zona kuning. Begitu meteran masuk merah, lepas dan banting arah lawan!
+        </p>
+</div>
+<div class="flex items-center justify-between border-t-2 border-[#111111]/10 pt-2 text-[11px] font-headline-sm text-[#111111]">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-[#2EC4B6] border border-[#111111]"></span>
+<span>Terhubung ke Layar TV Ruang Tengah</span>
+</div>
+<div class="flex items-center gap-1 text-[#006780]">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+<span class="text-[10px]">Gyro ON</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    const btnReel = document.getElementById('btn-reel');
+    const tensionPointer = document.getElementById('tension-pointer');
+    const tensionVal = document.getElementById('tension-val');
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnSlack = document.getElementById('btn-slack');
+
+    let tension = 62;
+    let reelInterval = null;
+
+    function updateTension(val) {
+      tension = Math.max(10, Math.min(95, val));
+      if (tensionPointer) {
+        tensionPointer.style.bottom = tension + '%';
+      }
+      if (tensionVal) {
+        tensionVal.innerText = Math.round(tension) + '%';
+        if (tension > 80) {
+          tensionVal.className = "font-headline-sm text-[12px] bg-[#FF6B4A] text-white px-1.5 py-0.5 rounded border border-[#111111]";
+        } else {
+          tensionVal.className = "font-headline-sm text-[12px] bg-[#FAF3E2] text-[#111111] px-1.5 py-0.5 rounded border border-[#111111]";
+        }
+      }
+    }
+
+    if (btnReel) {
+      const startReel = (e) => {
+        e.preventDefault();
+        if (navigator.vibrate) navigator.vibrate(40);
+        reelInterval = setInterval(() => {
+          updateTension(tension + 1.8);
+          if (navigator.vibrate && tension > 80) navigator.vibrate(80);
+        }, 100);
+      };
+
+      const stopReel = (e) => {
+        e.preventDefault();
+        clearInterval(reelInterval);
+      };
+
+      btnReel.addEventListener('touchstart', startReel);
+      btnReel.addEventListener('touchend', stopReel);
+      btnReel.addEventListener('mousedown', startReel);
+      btnReel.addEventListener('mouseup', stopReel);
+      btnReel.addEventListener('mouseleave', stopReel);
+    }
+
+    if (btnSlack) {
+      btnSlack.addEventListener('click', () => {
+        if (navigator.vibrate) navigator.vibrate(30);
+        updateTension(tension - 18);
+      });
+    }
+
+    if (btnLeft) {
+      btnLeft.addEventListener('click', () => {
+        if (navigator.vibrate) navigator.vibrate([20, 20]);
+        updateTension(tension - 8);
+      });
+    }
+
+    if (btnRight) {
+      btnRight.addEventListener('click', () => {
+        if (navigator.vibrate) navigator.vibrate([20, 20]);
+        updateTension(tension + 6);
+      });
+    }
+  })();
+</script></main></body></html>

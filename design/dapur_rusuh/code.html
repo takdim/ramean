@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dapur Rusuh - Cooperative Cooking Game</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&amp;family=Nunito:wght@700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "ink": "#1A1A1A",
+            "cream": "#F5EFE0",
+            "cream-light": "#FFFDF7",
+            "tile-light": "#FFF9EC",
+            "tile-dark": "#EADBBE",
+            "wood": "#C98B4E",
+            "wood-dark": "#9A632F",
+            "accent-red": "#FF4D36",
+            "accent-coral": "#FF6B4A",
+            "accent-blue": "#0BA7CD",
+            "accent-cyan": "#45D3D0",
+            "accent-yellow": "#FCD03D",
+            "accent-gold": "#EAA800",
+            "accent-green": "#48BB78",
+          },
+          fontFamily: {
+            "heading": ["'Lilita One'", "cursive"],
+            "body": ["'Nunito'", "sans-serif"],
+          },
+          boxShadow: {
+            'brutal': '4px 4px 0px #1A1A1A',
+            'brutal-sm': '2.5px 2.5px 0px #1A1A1A',
+            'brutal-lg': '6px 6px 0px #1A1A1A',
+            'brutal-xl': '8px 8px 0px #1A1A1A',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        user-select: none;
+        background-color: #F5EFE0;
+      }
+    }
+    .perspective-grid {
+      background-image: 
+        linear-gradient(45deg, #EADBBE 25%, transparent 25%), 
+        linear-gradient(-45deg, #EADBBE 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #EADBBE 75%), 
+        linear-gradient(-45deg, transparent 75%, #EADBBE 75%);
+      background-size: 56px 56px;
+      background-position: 0 0, 0 28px, 28px -28px, -28px 0px;
+    }
+    @keyframes pulse-intense {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(255, 77, 54, 0.7)); }
+    }
+    .animate-burn-badge {
+      animation: pulse-intense 0.8s infinite ease-in-out;
+    }
+    @keyframes steam-float {
+      0% { transform: translateY(0) scale(0.9); opacity: 0.9; }
+      50% { transform: translateY(-8px) scale(1.1); opacity: 0.4; }
+      100% { transform: translateY(-16px) scale(1.2); opacity: 0; }
+    }
+    .steam-bubble {
+      animation: steam-float 1.4s infinite ease-out;
+    }
+  </style>
+</head>
+<body class="bg-cream font-body text-ink antialiased">
+<!-- 16:9 Aspect Ratio Frame Container -->
+<main class="w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto flex flex-col justify-between p-3.5 relative overflow-hidden">
+<!-- 1. TOP HUD BAR: Flush & Non-overlapping Flex Row -->
+<header class="w-full flex items-start justify-between gap-4 z-40 shrink-0">
+<!-- Order Tickets Row -->
+<div class="flex items-stretch gap-3 flex-wrap lg:flex-nowrap">
+<!-- Ticket #01: Es Teh -->
+<div class="bg-white border-[3.5px] border-ink rounded-2xl shadow-brutal p-2.5 w-[215px] flex flex-col justify-between transition-transform hover:-translate-y-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="bg-accent-blue/15 text-accent-blue p-1 rounded-lg border-2 border-ink inline-flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">local_cafe</span>
+</span>
+<span class="font-heading text-[18px] tracking-wide text-ink">Es Teh Manis</span>
+</div>
+<span class="font-heading text-xs bg-tile-dark px-2 py-0.5 rounded-md border-2 border-ink">#01</span>
+</div>
+<!-- Ingredient Badges -->
+<div class="flex items-center gap-1.5 my-2">
+<span class="w-7 h-7 rounded-lg bg-amber-100 border-2 border-ink flex items-center justify-center text-amber-900" title="Teh">
+<span class="material-symbols-outlined text-[16px]">emoji_food_beverage</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-cyan-100 border-2 border-ink flex items-center justify-center text-accent-blue" title="Es Batu">
+<span class="material-symbols-outlined text-[16px]">ac_unit</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-stone-100 border-2 border-ink flex items-center justify-center text-ink" title="Gelas">
+<span class="material-symbols-outlined text-[16px]">glass_cup</span>
+</span>
+</div>
+<!-- Timer Bar (Cyan 75%) -->
+<div class="w-full bg-stone-200 h-3 rounded-full border-2 border-ink overflow-hidden p-0.5">
+<div class="bg-accent-blue h-full rounded-full w-3/4"></div>
+</div>
+</div>
+<!-- Ticket #02: Mie Rebus -->
+<div class="bg-white border-[3.5px] border-ink rounded-2xl shadow-brutal p-2.5 w-[215px] flex flex-col justify-between transition-transform hover:-translate-y-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="bg-accent-yellow/30 text-amber-800 p-1 rounded-lg border-2 border-ink inline-flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">ramen_dining</span>
+</span>
+<span class="font-heading text-[18px] tracking-wide text-ink">Mie Rebus</span>
+</div>
+<span class="font-heading text-xs bg-tile-dark px-2 py-0.5 rounded-md border-2 border-ink">#02</span>
+</div>
+<div class="flex items-center gap-1.5 my-2">
+<span class="w-7 h-7 rounded-lg bg-amber-100 border-2 border-ink flex items-center justify-center text-amber-700" title="Mie">
+<span class="material-symbols-outlined text-[16px]">waves</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-orange-100 border-2 border-ink flex items-center justify-center text-orange-600" title="Telur">
+<span class="material-symbols-outlined text-[16px]">egg</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-green-100 border-2 border-ink flex items-center justify-center text-green-700" title="Sawi">
+<span class="material-symbols-outlined text-[16px]">spa</span>
+</span>
+</div>
+<div class="w-full bg-stone-200 h-3 rounded-full border-2 border-ink overflow-hidden p-0.5">
+<div class="bg-accent-yellow h-full rounded-full w-1/2"></div>
+</div>
+</div>
+<!-- Ticket #03: NasGor (Urgent!) -->
+<div class="bg-white border-[3.5px] border-ink rounded-2xl shadow-brutal p-2.5 w-[215px] flex flex-col justify-between relative transform -rotate-1 hover:rotate-0 transition-transform">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="bg-accent-red/20 text-accent-red p-1 rounded-lg border-2 border-ink inline-flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">rice_bowl</span>
+</span>
+<span class="font-heading text-[18px] tracking-wide text-ink">NasGor</span>
+</div>
+<span class="font-heading text-[11px] bg-accent-red text-white px-2 py-0.5 rounded-full border-2 border-ink animate-bounce shadow-sm">
+              CEPAT! 🔥
+            </span>
+</div>
+<div class="flex items-center gap-1.5 my-2">
+<span class="w-7 h-7 rounded-lg bg-stone-100 border-2 border-ink flex items-center justify-center text-stone-700" title="Nasi">
+<span class="material-symbols-outlined text-[16px]">grain</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-orange-100 border-2 border-ink flex items-center justify-center text-orange-600" title="Telur">
+<span class="material-symbols-outlined text-[16px]">egg</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-amber-950 text-amber-200 border-2 border-ink flex items-center justify-center" title="Kecap">
+<span class="material-symbols-outlined text-[16px]">opacity</span>
+</span>
+</div>
+<!-- Critical red bar (25%) -->
+<div class="w-full bg-stone-200 h-3 rounded-full border-2 border-ink overflow-hidden p-0.5">
+<div class="bg-accent-red h-full rounded-full w-1/4 animate-pulse"></div>
+</div>
+</div>
+<!-- Ticket #04: Es Teh -->
+<div class="bg-white border-[3.5px] border-ink rounded-2xl shadow-brutal p-2.5 w-[215px] flex flex-col justify-between transition-transform hover:-translate-y-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="bg-accent-blue/15 text-accent-blue p-1 rounded-lg border-2 border-ink inline-flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">local_cafe</span>
+</span>
+<span class="font-heading text-[18px] tracking-wide text-ink">Es Teh Manis</span>
+</div>
+<span class="font-heading text-xs bg-tile-dark px-2 py-0.5 rounded-md border-2 border-ink">#04</span>
+</div>
+<div class="flex items-center gap-1.5 my-2">
+<span class="w-7 h-7 rounded-lg bg-amber-100 border-2 border-ink flex items-center justify-center text-amber-900" title="Teh">
+<span class="material-symbols-outlined text-[16px]">emoji_food_beverage</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-cyan-100 border-2 border-ink flex items-center justify-center text-accent-blue" title="Es Batu">
+<span class="material-symbols-outlined text-[16px]">ac_unit</span>
+</span>
+<span class="w-7 h-7 rounded-lg bg-stone-100 border-2 border-ink flex items-center justify-center text-ink" title="Gelas">
+<span class="material-symbols-outlined text-[16px]">glass_cup</span>
+</span>
+</div>
+<div class="w-full bg-stone-200 h-3 rounded-full border-2 border-ink overflow-hidden p-0.5">
+<div class="bg-accent-blue h-full rounded-full w-[85%]"></div>
+</div>
+</div>
+</div>
+<!-- Top Right Scoreboard -->
+<div class="bg-accent-yellow border-[3.5px] border-ink rounded-2xl shadow-brutal px-4 py-2 flex items-center gap-4 shrink-0">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-heading text-xs tracking-wider uppercase text-ink/75">SKOR TIM</span>
+<span class="bg-orange-500 text-white font-heading text-[11px] px-2 py-0.5 rounded-md border-2 border-ink shadow-brutal-sm flex items-center gap-1">
+              x3 COMBO! 🔥
+            </span>
+</div>
+<span class="font-heading text-3xl tracking-tight text-ink leading-tight">1.250</span>
+</div>
+<div class="flex items-center gap-1 bg-white px-2.5 py-1.5 rounded-xl border-[2.5px] border-ink shadow-brutal-sm">
+<span class="text-amber-500 text-[26px] leading-none">★</span>
+<span class="text-amber-500 text-[26px] leading-none">★</span>
+<span class="text-stone-300 text-[26px] leading-none">☆</span>
+</div>
+</div>
+</header>
+<!-- 2. CENTER: 2.5D TILED KITCHEN ARENA -->
+<section class="relative w-full flex-1 my-3 bg-tile-light rounded-3xl border-[4px] border-ink shadow-brutal-xl overflow-hidden flex flex-col justify-between p-5 select-none perspective-grid">
+<!-- Top Counter Stations Row -->
+<div class="relative z-20 grid grid-cols-12 gap-5 items-start">
+<!-- STATION 1: Stove Station (Kompor Wajan & Panci) -->
+<div class="col-span-5 bg-tile-light border-[3.5px] border-ink rounded-2xl shadow-brutal p-3 relative">
+<!-- Counter Wood Rim Top/Bevel -->
+<div class="absolute -top-2 left-4 right-4 h-2 bg-wood border-[2.5px] border-b-0 border-ink rounded-t-md"></div>
+<div class="flex items-center justify-between pb-2 mb-2 border-b-2 border-ink/20">
+<span class="font-heading text-sm text-ink flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-full bg-accent-red border border-ink"></span>
+              STASIUN KOMPOR
+            </span>
+<span class="font-heading text-[11px] text-stone-600 bg-white px-2 py-0.5 rounded border border-ink">2 Tungku Api</span>
+</div>
+<div class="flex items-center justify-around gap-4 pt-1">
+<!-- Burner 1: Steaming Pot (Kuah Mie 80%) -->
+<div class="flex flex-col items-center">
+<div class="relative w-24 h-24 rounded-full bg-stone-800 border-[3.5px] border-ink flex items-center justify-center shadow-brutal-sm">
+<!-- Circular blue progress gauge -->
+<svg class="absolute inset-0 w-full h-full -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="41" stroke="#e5e7eb" stroke-width="7"></circle>
+<circle cx="50" cy="50" fill="none" r="41" stroke="#0BA7CD" stroke-dasharray="257" stroke-dashoffset="52" stroke-linecap="round" stroke-width="7"></circle>
+</svg>
+<!-- 2.5D Pot Prop -->
+<div class="relative z-10 flex flex-col items-center">
+<div class="flex gap-1 -mb-1">
+<span class="w-1.5 h-3 rounded-full bg-white/80 steam-bubble"></span>
+<span class="w-2 h-4 rounded-full bg-white/90 steam-bubble" style="animation-delay: 0.3s"></span>
+</div>
+<span class="material-symbols-outlined text-accent-cyan text-[34px]">soup_kitchen</span>
+</div>
+</div>
+<span class="mt-2 font-heading text-xs bg-white text-ink px-2.5 py-0.5 rounded-full border-2 border-ink shadow-brutal-sm">
+                Kuah Mie (80%)
+              </span>
+</div>
+<!-- Burner 2: Sizzling Smoking Wok (GOSONG! 100%) -->
+<div class="flex flex-col items-center relative">
+<!-- Urgent animated Gosong tag -->
+<div class="absolute -top-4 -right-3 z-30 bg-accent-red text-white border-[2.5px] border-ink rounded-full px-2.5 py-0.5 font-heading text-[11px] shadow-brutal-sm flex items-center gap-1 animate-burn-badge">
+<span class="material-symbols-outlined text-[14px]">local_fire_department</span>
+                GOSONG!
+              </div>
+<div class="relative w-24 h-24 rounded-full bg-amber-950 border-[3.5px] border-ink flex items-center justify-center shadow-brutal-sm overflow-visible">
+<!-- Circular red gauge at 100% -->
+<svg class="absolute inset-0 w-full h-full -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="41" stroke="#e5e7eb" stroke-width="7"></circle>
+<circle cx="50" cy="50" fill="none" r="41" stroke="#FF4D36" stroke-dasharray="257" stroke-dashoffset="0" stroke-linecap="round" stroke-width="7"></circle>
+</svg>
+<div class="relative z-10 flex flex-col items-center">
+<!-- Smoke puffs -->
+<div class="absolute -top-3 flex gap-1">
+<span class="w-2.5 h-2.5 rounded-full bg-stone-700/80 steam-bubble"></span>
+<span class="w-3 h-3 rounded-full bg-stone-600/80 steam-bubble" style="animation-delay: 0.4s"></span>
+</div>
+<span class="material-symbols-outlined text-accent-red text-[36px] animate-pulse">skillet</span>
+</div>
+</div>
+<span class="mt-2 font-heading text-xs bg-accent-red text-white px-2.5 py-0.5 rounded-full border-2 border-ink shadow-brutal-sm">
+                Wajan NasGor
+              </span>
+</div>
+</div>
+</div>
+<!-- STATION 2: Prep Station (Talenan & Pisau) -->
+<div class="col-span-4 bg-tile-light border-[3.5px] border-ink rounded-2xl shadow-brutal p-3 relative">
+<div class="absolute -top-2 left-4 right-4 h-2 bg-wood border-[2.5px] border-b-0 border-ink rounded-t-md"></div>
+<div class="flex items-center justify-between pb-2 mb-2 border-b-2 border-ink/20">
+<span class="font-heading text-sm text-ink flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-full bg-accent-yellow border border-ink"></span>
+              MEJA POTONG
+            </span>
+<span class="font-heading text-[11px] text-stone-600 bg-white px-2 py-0.5 rounded border border-ink">Talenan Kayu</span>
+</div>
+<div class="flex items-center justify-around gap-2 pt-1">
+<!-- 2.5D Chopping board with bok choy -->
+<div class="w-28 h-20 bg-amber-200 border-[3px] border-ink rounded-xl shadow-brutal-sm relative flex items-center justify-center p-2">
+<!-- Chopped green leaves -->
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-green-700 text-[26px]">spa</span>
+<span class="material-symbols-outlined text-stone-800 text-[22px] -rotate-45">restaurant</span>
+</div>
+<span class="absolute bottom-1 right-2 text-[10px] font-heading bg-amber-400/90 px-1 rounded border border-ink">Bok Choy</span>
+</div>
+<!-- Progress Ring 65% -->
+<div class="flex flex-col items-center">
+<div class="relative w-16 h-16 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="38" stroke="#e5e7eb" stroke-width="8"></circle>
+<circle cx="50" cy="50" fill="none" r="38" stroke="#FCD03D" stroke-dasharray="238" stroke-dashoffset="83" stroke-linecap="round" stroke-width="8"></circle>
+</svg>
+<span class="absolute font-heading text-xs text-ink">65%</span>
+</div>
+<span class="mt-1 font-heading text-[11px] bg-white text-ink px-2 py-0.5 rounded-full border-2 border-ink shadow-brutal-sm">
+                Potong Sawi
+              </span>
+</div>
+</div>
+</div>
+<!-- STATION 3: Sink Station (Wastafel Cuci Piring) -->
+<div class="col-span-3 bg-tile-light border-[3.5px] border-ink rounded-2xl shadow-brutal p-3 relative">
+<div class="absolute -top-2 left-4 right-4 h-2 bg-wood border-[2.5px] border-b-0 border-ink rounded-t-md"></div>
+<div class="flex items-center justify-between pb-2 mb-2 border-b-2 border-ink/20">
+<span class="font-heading text-sm text-ink flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-full bg-accent-blue border border-ink"></span>
+              CUCI PIRING
+            </span>
+<span class="font-heading text-[11px] text-stone-600 bg-white px-2 py-0.5 rounded border border-ink">Air Bersih</span>
+</div>
+<div class="flex items-center justify-between gap-3 pt-1">
+<!-- Sink Basin with water & bubbles -->
+<div class="flex-1 h-20 bg-sky-200 border-[3px] border-ink rounded-xl flex items-center justify-center relative shadow-brutal-sm overflow-hidden">
+<div class="absolute top-1 left-2 flex gap-1">
+<span class="w-3 h-3 rounded-full bg-white/90 border border-ink/40"></span>
+<span class="w-2 h-2 rounded-full bg-white/70 border border-ink/40"></span>
+</div>
+<div class="flex items-center gap-1 text-accent-blue z-10">
+<span class="material-symbols-outlined text-[28px]">faucet</span>
+<span class="material-symbols-outlined text-[22px] animate-bounce">water_drop</span>
+</div>
+</div>
+<!-- Stack of dirty plates -->
+<div class="flex flex-col items-center">
+<div class="flex flex-col -space-y-2.5 items-center">
+<div class="w-9 h-3 rounded-full bg-amber-100 border-2 border-ink"></div>
+<div class="w-9 h-3 rounded-full bg-amber-100 border-2 border-ink"></div>
+<div class="w-9 h-3 rounded-full bg-amber-100 border-2 border-ink"></div>
+</div>
+<span class="mt-1 font-heading text-[11px] bg-white text-ink px-2 py-0.5 rounded-full border-2 border-ink shadow-brutal-sm">
+                Wastafel
+              </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Center Playfield Area: 4 Cute Blob Chefs with Hands & Held Items -->
+<div class="relative z-10 my-auto py-2 flex items-center justify-around">
+<!-- CHEF 1: Udin (P1 - Coral Red) with Selection Highlight Box -->
+<div class="relative flex flex-col items-center">
+<!-- Selection Tile Highlight underneath / in front of Udin -->
+<div class="absolute -top-14 w-28 h-16 border-4 border-dashed border-accent-red bg-accent-red/15 rounded-2xl animate-pulse pointer-events-none -z-10 shadow-[0_0_15px_rgba(255,77,54,0.4)] flex items-center justify-center">
+<span class="font-heading text-[10px] text-accent-red tracking-wider uppercase bg-white/90 px-1.5 py-0.5 rounded border border-accent-red">Target Interaksi</span>
+</div>
+<!-- Held item bubble floating over hands -->
+<div class="mb-1 w-11 h-11 rounded-full bg-white border-[3px] border-ink shadow-brutal-sm flex items-center justify-center">
+<div class="w-7 h-4 rounded-full bg-amber-100 border-2 border-ink flex items-center justify-center">
+<span class="text-[9px] font-heading text-ink">PIRING</span>
+</div>
+</div>
+<!-- Chef Hat (Toque) -->
+<div class="w-11 h-6 bg-white border-[3px] border-ink rounded-t-full -mb-1.5 z-20 flex justify-center pt-0.5">
+<div class="w-2 h-3 bg-stone-200/50 rounded-full"></div>
+</div>
+<!-- Blob Body (Red) -->
+<div class="relative w-20 h-20 rounded-full bg-accent-coral border-[3.5px] border-ink shadow-brutal flex items-center justify-center">
+<!-- Cartoon Eyes & Cheeks -->
+<div class="flex items-center gap-4 -mt-2">
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+</div>
+<div class="absolute bottom-4 w-3 h-1.5 bg-red-800 rounded-full"></div>
+<!-- Cartoon Chef Hands holding item in front -->
+<div class="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+</div>
+<!-- Name Tag -->
+<div class="mt-2 flex items-center gap-1 bg-white border-[2.5px] border-ink rounded-full px-3 py-0.5 shadow-brutal-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-accent-coral border border-ink"></span>
+<span class="font-heading text-xs text-ink">UDIN (P1)</span>
+</div>
+</div>
+<!-- CHEF 2: Sasa (P2 - Blue) holding Steaming Bowl -->
+<div class="relative flex flex-col items-center translate-y-3">
+<!-- Held Item Bubble -->
+<div class="mb-1 w-11 h-11 rounded-full bg-white border-[3.5px] border-ink shadow-brutal-sm flex items-center justify-center">
+<span class="material-symbols-outlined text-amber-700 text-[22px]">ramen_dining</span>
+</div>
+<div class="w-11 h-6 bg-white border-[3px] border-ink rounded-t-full -mb-1.5 z-20"></div>
+<!-- Blob Body (Blue) -->
+<div class="relative w-20 h-20 rounded-full bg-accent-blue border-[3.5px] border-ink shadow-brutal flex items-center justify-center">
+<div class="flex items-center gap-4 -mt-2">
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+</div>
+<div class="absolute bottom-4 w-3.5 h-2 bg-sky-900 rounded-full"></div>
+<div class="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+</div>
+<div class="mt-2 flex items-center gap-1 bg-white border-[2.5px] border-ink rounded-full px-3 py-0.5 shadow-brutal-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-accent-blue border border-ink"></span>
+<span class="font-heading text-xs text-ink">SASA (P2)</span>
+</div>
+</div>
+<!-- CHEF 3: Bimo (P3 - Cyan) holding Bok Choy / Knife -->
+<div class="relative flex flex-col items-center -translate-y-2">
+<!-- Held Item Bubble -->
+<div class="mb-1 w-11 h-11 rounded-full bg-white border-[3.5px] border-ink shadow-brutal-sm flex items-center justify-center">
+<span class="material-symbols-outlined text-green-600 text-[22px]">spa</span>
+</div>
+<div class="w-11 h-6 bg-white border-[3px] border-ink rounded-t-full -mb-1.5 z-20"></div>
+<!-- Blob Body (Cyan) -->
+<div class="relative w-20 h-20 rounded-full bg-accent-cyan border-[3.5px] border-ink shadow-brutal flex items-center justify-center">
+<div class="flex items-center gap-4 -mt-2">
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+</div>
+<div class="absolute bottom-4 w-3.5 h-2 bg-teal-900 rounded-full"></div>
+<div class="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+</div>
+<div class="mt-2 flex items-center gap-1 bg-white border-[2.5px] border-ink rounded-full px-3 py-0.5 shadow-brutal-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-accent-cyan border border-ink"></span>
+<span class="font-heading text-xs text-ink">BIMO (P3)</span>
+</div>
+</div>
+<!-- CHEF 4: Kiki (P4 - Yellow) holding Clean Plates -->
+<div class="relative flex flex-col items-center translate-y-2">
+<!-- Held Item Bubble -->
+<div class="mb-1 w-11 h-11 rounded-full bg-white border-[3.5px] border-ink shadow-brutal-sm flex items-center justify-center">
+<span class="material-symbols-outlined text-stone-700 text-[22px]">flatware</span>
+</div>
+<div class="w-11 h-6 bg-white border-[3px] border-ink rounded-t-full -mb-1.5 z-20"></div>
+<!-- Blob Body (Yellow) -->
+<div class="relative w-20 h-20 rounded-full bg-accent-yellow border-[3.5px] border-ink shadow-brutal flex items-center justify-center">
+<div class="flex items-center gap-4 -mt-2">
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+<div class="w-2.5 h-3.5 bg-ink rounded-full"></div>
+</div>
+<div class="absolute bottom-4 w-3 h-1.5 bg-amber-800 rounded-full"></div>
+<div class="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-2 border-ink"></div>
+</div>
+<div class="mt-2 flex items-center gap-1 bg-white border-[2.5px] border-ink rounded-full px-3 py-0.5 shadow-brutal-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-accent-yellow border border-ink"></span>
+<span class="font-heading text-xs text-ink">KIKI (P4)</span>
+</div>
+</div>
+</div>
+<!-- Bottom Modular Counter Line -->
+<div class="relative z-20 flex items-end justify-between gap-4 pt-2">
+<!-- Group 1: 3 Ingredient Wooden Crates -->
+<div class="flex items-center gap-2">
+<!-- Crate 1: Teh / Gelas -->
+<div class="bg-wood border-[3px] border-ink rounded-xl shadow-brutal p-2 flex flex-col items-center w-24">
+<div class="flex items-center gap-1 text-white">
+<span class="material-symbols-outlined text-[18px]">local_cafe</span>
+<span class="material-symbols-outlined text-[16px]">glass_cup</span>
+</div>
+<span class="mt-1 font-heading text-[10px] bg-white text-ink px-1.5 py-0.5 rounded border border-ink">
+              Peti Teh
+            </span>
+</div>
+<!-- Crate 2: Telur / Bahan -->
+<div class="bg-wood border-[3px] border-ink rounded-xl shadow-brutal p-2 flex flex-col items-center w-24">
+<div class="flex items-center gap-1 text-white">
+<span class="material-symbols-outlined text-[18px]">egg</span>
+<span class="material-symbols-outlined text-[16px]">eco</span>
+</div>
+<span class="mt-1 font-heading text-[10px] bg-white text-ink px-1.5 py-0.5 rounded border border-ink">
+              Peti Telur
+            </span>
+</div>
+<!-- Crate 3: Mie / Nasi -->
+<div class="bg-wood border-[3px] border-ink rounded-xl shadow-brutal p-2 flex flex-col items-center w-24">
+<div class="flex items-center gap-1 text-white">
+<span class="material-symbols-outlined text-[18px]">rice_bowl</span>
+<span class="material-symbols-outlined text-[16px]">waves</span>
+</div>
+<span class="mt-1 font-heading text-[10px] bg-white text-ink px-1.5 py-0.5 rounded border border-ink">
+              Mie / Nasi
+            </span>
+</div>
+</div>
+<!-- Group 2: Trash Bin & Plate Rack -->
+<div class="flex items-center gap-3">
+<!-- Trash Can with lid -->
+<div class="bg-stone-300 border-[3px] border-ink rounded-2xl shadow-brutal px-3.5 py-2.5 flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-stone-700 text-white flex items-center justify-center border-2 border-ink">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</div>
+<div class="flex flex-col">
+<span class="font-heading text-xs text-ink">Sampah</span>
+<span class="text-[10px] font-bold text-stone-600">Buang Masakan</span>
+</div>
+</div>
+<!-- Plate Rack (3 clean ceramic plates) -->
+<div class="bg-tile-light border-[3px] border-ink rounded-2xl shadow-brutal px-4 py-2 flex items-center gap-3">
+<div class="flex -space-x-3">
+<div class="w-7 h-7 rounded-full bg-white border-2 border-ink shadow-sm flex items-center justify-center text-[10px] font-bold">1</div>
+<div class="w-7 h-7 rounded-full bg-white border-2 border-ink shadow-sm flex items-center justify-center text-[10px] font-bold">2</div>
+<div class="w-7 h-7 rounded-full bg-white border-2 border-ink shadow-sm flex items-center justify-center text-[10px] font-bold">3</div>
+</div>
+<div class="flex flex-col">
+<span class="font-heading text-xs text-ink">Rak Piring</span>
+<span class="text-[10px] font-bold text-green-700">Tersedia (3)</span>
+</div>
+</div>
+</div>
+<!-- Group 3: Serving Hatch + Dirty Return Slot -->
+<div class="flex items-center gap-2">
+<!-- Dirty plate return slot -->
+<div class="bg-stone-200 border-[3px] border-ink rounded-2xl shadow-brutal px-3 py-2 flex flex-col items-center">
+<span class="material-symbols-outlined text-stone-700 text-[20px]">sync_alt</span>
+<span class="font-heading text-[10px] text-ink whitespace-nowrap">Balik Piring</span>
+</div>
+<!-- Serving Counter ("SAJIKAN! - Loket Saji") in Glowing Coral/Red -->
+<div class="bg-accent-coral border-[3.5px] border-ink rounded-2xl shadow-brutal px-5 py-2.5 flex items-center gap-3 text-white transition-transform hover:scale-105 cursor-pointer">
+<div class="w-10 h-10 rounded-xl bg-white text-accent-coral border-2 border-ink flex items-center justify-center shadow-brutal-sm">
+<span class="material-symbols-outlined text-[24px]">notifications_active</span>
+</div>
+<div class="flex flex-col">
+<span class="font-heading text-lg tracking-wide leading-none">SAJIKAN!</span>
+<span class="text-[11px] font-bold text-amber-100">Loket Saji Pesanan</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. BOTTOM CONTROLS & COUNTDOWN TIMER BAR -->
+<footer class="w-full flex items-center justify-between gap-4 z-40 shrink-0">
+<!-- Bottom-Left: Keyboard Controls Hint -->
+<div class="bg-white border-[3px] border-ink rounded-2xl shadow-brutal px-4 py-2 flex items-center gap-4 flex-wrap">
+<div class="flex items-center gap-1.5 text-xs font-bold">
+<kbd class="px-2 py-0.5 bg-tile-dark rounded border-2 border-ink shadow-brutal-sm font-heading">WASD</kbd>
+<span class="text-ink">Gerak</span>
+</div>
+<span class="text-stone-300 font-bold">|</span>
+<div class="flex items-center gap-1.5 text-xs font-bold">
+<kbd class="px-2 py-0.5 bg-tile-dark rounded border-2 border-ink shadow-brutal-sm font-heading">Spasi</kbd>
+<span class="text-ink">Ambil / Taruh</span>
+</div>
+<span class="text-stone-300 font-bold">|</span>
+<div class="flex items-center gap-1.5 text-xs font-bold">
+<kbd class="px-2 py-0.5 bg-tile-dark rounded border-2 border-ink shadow-brutal-sm font-heading">E</kbd>
+<span class="text-ink">Potong / Cuci</span>
+</div>
+<span class="text-stone-300 font-bold">|</span>
+<div class="flex items-center gap-1.5 text-xs font-bold">
+<kbd class="px-2 py-0.5 bg-tile-dark rounded border-2 border-ink shadow-brutal-sm font-heading">Shift</kbd>
+<span class="text-ink">Dash</span>
+</div>
+</div>
+<!-- Station Legend Pills Center -->
+<div class="hidden xl:flex items-center gap-2">
+<span class="font-heading text-xs text-stone-500 mr-1">FOKUS:</span>
+<span class="px-2.5 py-1 rounded-full bg-white border-2 border-ink font-heading text-[11px] text-accent-red flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-accent-red"></span> Angkat Wajan
+        </span>
+<span class="px-2.5 py-1 rounded-full bg-white border-2 border-ink font-heading text-[11px] text-accent-blue flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-accent-blue"></span> Tuang Teh
+        </span>
+<span class="px-2.5 py-1 rounded-full bg-white border-2 border-ink font-heading text-[11px] text-green-700 flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-green-500"></span> Rebus Sayur
+        </span>
+</div>
+<!-- Bottom-Right: Countdown Timer Pill (0:48) with Pulsing Glow -->
+<div class="bg-white border-[3.5px] border-ink rounded-full shadow-brutal px-5 py-2 flex items-center gap-3 animate-pulse ring-4 ring-accent-red/30">
+<div class="w-8 h-8 rounded-full bg-accent-red text-white flex items-center justify-center border-2 border-ink">
+<span class="material-symbols-outlined text-[20px]">timer</span>
+</div>
+<div class="flex flex-col">
+<span class="font-heading text-[10px] text-stone-500 -mb-1 uppercase tracking-wider">Sisa Waktu</span>
+<span class="font-heading text-3xl text-accent-red tracking-tight leading-none" id="match-timer">0:48</span>
+</div>
+</div>
+</footer>
+</main>
+<script>
+    // Live countdown timer script
+    (function () {
+      const timerElement = document.getElementById('match-timer');
+      if (!timerElement) return;
+      let remainingSeconds = 48;
+      const interval = setInterval(() => {
+        if (remainingSeconds > 0) {
+          remainingSeconds--;
+          const minutes = Math.floor(remainingSeconds / 60);
+          const seconds = remainingSeconds % 60;
+          timerElement.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        } else {
+          clearInterval(interval);
+          timerElement.textContent = "0:00";
+        }
+      }, 1000);
+    })();
+  </script>
+</body></html>

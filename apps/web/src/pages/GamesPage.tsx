@@ -26,20 +26,22 @@ function controllerLabel(type: ControllerType): string {
     case 'joystick+button':
       return 'Joystick + Tombol Aksi';
     case 'joystick+2buttons':
-      return 'Joystick + 2 Tombol (Ambil & Aksi)';
+      return 'Joystick + 2 Tombol Aksi';
     case 'gesture+button':
       return 'Gestur Lempar + Reel HP';
     case 'joystick':
       return 'Joystick Saja';
     case 'racing':
       return 'Setir Tombol / Tilt + Nitro';
+    case 'draw':
+      return 'Kanvas Gambar + Ketik Tebakan';
     default:
       return type;
   }
 }
 
 export function GamesPage() {
-  useDocumentTitle('Katalog 10 Party Game Browser Gratis — Ramean');
+  useDocumentTitle('Katalog 12 Party Game Browser Gratis — Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
@@ -59,8 +61,10 @@ export function GamesPage() {
           game.meta.controllerType === 'joystick+button' ||
           game.meta.controllerType === 'joystick+2buttons'
         );
-      if (filter === 'quiz') return game.meta.id === 'kuis-cepat';
-      if (filter === 'arena') return game.meta.id !== 'kuis-cepat';
+      if (filter === 'quiz')
+        return game.meta.id === 'kuis-cepat' || game.meta.id === 'coret-cepat';
+      if (filter === 'arena')
+        return game.meta.id !== 'kuis-cepat' && game.meta.id !== 'coret-cepat';
       return true;
     });
   }, [games, filter, showShared]);

@@ -39,6 +39,12 @@ import {
 import { DualButtonController } from '../controllers/DualButtonController';
 import { FishingController } from '../controllers/FishingController';
 import {
+  DrawController,
+  INITIAL_DRAW_HUD,
+  reduceDrawHud,
+  type DrawHudState,
+} from '../controllers/DrawController';
+import {
   INITIAL_RACE_HUD,
   RacingController,
   reduceRaceHud,
@@ -117,6 +123,7 @@ export function JoinPage() {
   const [quizHud, setQuizHud] = useState<QuizHudState>(INITIAL_QUIZ_HUD);
   const [arenaHud, setArenaHud] = useState<ArenaHudState>(INITIAL_ARENA_HUD);
   const [raceHud, setRaceHud] = useState<RaceHudState>(INITIAL_RACE_HUD);
+  const [drawHud, setDrawHud] = useState<DrawHudState>(INITIAL_DRAW_HUD);
   const [results, setResults] = useState<GameResult[]>([]);
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -258,6 +265,7 @@ export function JoinPage() {
       setQuizHud(INITIAL_QUIZ_HUD);
       setArenaHud(INITIAL_ARENA_HUD);
       setRaceHud(INITIAL_RACE_HUD);
+      setDrawHud(INITIAL_DRAW_HUD);
       triggerHaptic([40, 30, 60]);
       playSfx('go');
     };
@@ -273,6 +281,7 @@ export function JoinPage() {
       setQuizHud(INITIAL_QUIZ_HUD);
       setArenaHud(INITIAL_ARENA_HUD);
       setRaceHud(INITIAL_RACE_HUD);
+      setDrawHud(INITIAL_DRAW_HUD);
     };
 
     const onHostFeedback = (payload: HostFeedbackPayload) => {
@@ -289,9 +298,22 @@ export function JoinPage() {
           triggerHaptic(120);
         }
       }
+      if (payload.type === 'draw:guess_result') {
+        if (payload.status === 'correct') {
+          playSfx('correct');
+          triggerHaptic([40, 30, 80]);
+        } else if (payload.status === 'close') {
+          playSfx('pop');
+          triggerHaptic([25, 20, 25]);
+        } else {
+          playSfx('wrong');
+          triggerHaptic(70);
+        }
+      }
       setQuizHud((prev) => reduceQuizHud(prev, payload));
       setArenaHud((prev) => reduceArenaHud(prev, payload));
       setRaceHud((prev) => reduceRaceHud(prev, payload));
+      setDrawHud((prev) => reduceDrawHud(prev, payload));
     };
 
     const onRoomClosed = ({ message }: { message: string }) => {
@@ -641,10 +663,19 @@ export function JoinPage() {
     const usesRacing = room.controllerType === 'racing';
     const usesDualButton = room.controllerType === 'joystick+2buttons';
     const usesFishing = room.controllerType === 'gesture+button';
+    const usesDraw = room.controllerType === 'draw';
     const usesJoystick =
       room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
 
-    const controller = usesRacing ? (
+    const controller = usesDraw ? (
+      <DrawController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={drawHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : usesRacing ? (
       <RacingController
         roomCode={room.code}
         player={currentPlayer}
@@ -663,6 +694,7 @@ export function JoinPage() {
     ) : usesDualButton ? (
       <DualButtonController
         roomCode={room.code}
+        gameId={room.currentGameId}
         player={currentPlayer}
         hud={arenaHud}
         pingMs={pingMs}
@@ -747,13 +779,18 @@ export function JoinPage() {
     const myResult = results.find((r) => r.playerId === currentPlayer.id);
     const total = results.length || room.players.length;
     const isCoopKitchen = room.currentGameId === 'dapur-rusuh';
+    const isCoopTali = room.currentGameId === 'tali-jodoh';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
         <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-5">
           <div className="brutal-card p-6 text-center space-y-4 animate-podium-rise">
             <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-sm">
-              {isCoopKitchen ? '🍳 DAPUR SELESAI!' : '🏆 PERMAINAN SELESAI'}
+              {isCoopKitchen
+                ? '🍳 DAPUR SELESAI!'
+                : isCoopTali
+                  ? '💕 TALI JODOH SELESAI!'
+                  : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div
@@ -767,13 +804,15 @@ export function JoinPage() {
               <h1 className="font-display text-4xl text-ink">{currentPlayer.name}</h1>
               {myResult ? (
                 <>
-                  {isCoopKitchen ? (
+                  {isCoopKitchen || isCoopTali ? (
                     <>
                       <div className="font-display text-4xl text-coral mt-2">
                         Skor Tim: {myResult.score.toLocaleString('id-ID')}
                       </div>
                       <div className="text-sm font-extrabold text-muted mt-1">
-                        Lihat bintang, pesanan, & MVP dapur di layar TV!
+                        {isCoopTali
+                          ? 'Lihat skor kekompakan, bintang, & gelar pasangan di layar TV!'
+                          : 'Lihat bintang, pesanan, & MVP dapur di layar TV!'}
                       </div>
                     </>
                   ) : (

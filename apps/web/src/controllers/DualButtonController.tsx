@@ -8,6 +8,7 @@ import type { ArenaHudState } from './JoystickController';
 
 interface DualButtonControllerProps {
   roomCode: string;
+  gameId?: string | null;
   player: PlayerPublic;
   hud: ArenaHudState;
   pingMs: number | null;
@@ -18,19 +19,33 @@ const STICK_MIN_INTERVAL_MS = 34; // <= 30 msgs/sec
 const STICK_HEARTBEAT_MS = 100; // 100ms heartbeat
 const STICK_EPSILON = 0.02;
 
-function parseHeldEvent(raw: string | null): { icon: string; label: string } {
+function parseHeldEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  mode: 'chop' | 'wash' | 'throw' | 'dash' | null;
+} {
   if (!raw || !raw.trim()) {
-    return { icon: '✋', label: 'Kosong' };
+    return { icon: '✋', label: 'Kosong', mode: null };
   }
-  const trimmed = raw.trim();
-  const spaceIdx = trimmed.indexOf(' ');
+  const pipeIdx = raw.lastIndexOf('|');
+  let mode: 'chop' | 'wash' | 'throw' | 'dash' | null = null;
+  let cleaned = raw.trim();
+  if (pipeIdx > 0) {
+    const suffix = raw.slice(pipeIdx + 1).trim();
+    if (suffix === 'chop' || suffix === 'wash' || suffix === 'throw' || suffix === 'dash') {
+      mode = suffix;
+      cleaned = raw.slice(0, pipeIdx).trim();
+    }
+  }
+  const spaceIdx = cleaned.indexOf(' ');
   if (spaceIdx > 0 && spaceIdx <= 6) {
     return {
-      icon: trimmed.slice(0, spaceIdx),
-      label: trimmed.slice(spaceIdx + 1).trim() || 'Kosong',
+      icon: cleaned.slice(0, spaceIdx),
+      label: cleaned.slice(spaceIdx + 1).trim() || 'Kosong',
+      mode,
     };
   }
-  return { icon: '🍳', label: trimmed };
+  return { icon: '🍳', label: cleaned, mode };
 }
 
 function formatKitchenTimer(seconds: number): string {
@@ -42,11 +57,13 @@ function formatKitchenTimer(seconds: number): string {
 
 export function DualButtonController({
   roomCode,
+  gameId = null,
   player,
   hud,
   pingMs,
   onInput,
 }: DualButtonControllerProps) {
+  const isTaliJodoh = gameId === 'tali-jodoh';
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
@@ -63,6 +80,11 @@ export function DualButtonController({
   controlsEnabledRef.current = controlsEnabled;
 
   const held = parseHeldEvent(hud.lastEvent);
+  const dapurBMode = !isTaliJodoh ? held.mode : null;
+  const taliSlingshotReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('KETEPEL SIAP'));
+  const taliVaultReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('LOMPAT GENDONG'));
+  const taliRescueReady = isTaliJodoh && hud.isRush && !hud.stunned;
+  const taliHoistMode = isTaliJodoh && actionHeld;
   const stars = Math.max(0, Math.min(3, hud.rank ?? 0));
   const teamScore = hud.coins ?? 0;
 
@@ -253,7 +275,11 @@ export function DualButtonController({
     pingMs === null ? 'bg-yellow' : pingMs < 180 ? 'bg-mint' : pingMs < 400 ? 'bg-yellow' : 'bg-coral';
 
   return (
-    <div className="controller-lock flex flex-col pt-safe pb-safe pl-safe pr-safe bg-[#FFF8EB] select-none touch-none">
+    <div
+      className={`controller-lock flex flex-col pt-safe pb-safe pl-safe pr-safe select-none touch-none ${
+        isTaliJodoh ? 'bg-[#FFF3F7]' : 'bg-[#FFF8EB]'
+      }`}
+    >
       {/* Compact Top Bar: Player Color/Avatar, Held Item, Team Score + Connection Dot */}
       <header className="px-3.5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
         {/* Player + Held Item */}
@@ -316,12 +342,22 @@ export function DualButtonController({
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-2xl shrink-0" aria-hidden="true">
-                🔥
+                {isTaliJodoh ? '🆘' : '🔥'}
               </span>
               <div className="min-w-0">
-                <div className="font-display text-lg leading-none">AWAS GOSONG!</div>
+                <div className="font-display text-lg leading-none">
+                  {isTaliJodoh
+                    ? hud.stunned
+                      ? 'KAMU BERGANTUNG!'
+                      : 'PASANGAN BERGANTUNG!'
+                    : 'AWAS GOSONG!'}
+                </div>
                 <div className="text-[11px] font-extrabold opacity-95 truncate">
-                  Cepat angkat panci/wajan di kompor! · Pegang: {held.icon} {held.label}
+                  {isTaliJodoh
+                    ? hud.stunned
+                      ? 'Minta pasanganmu segera tap 🧲 TARIK!'
+                      : 'Cepat tap tombol 🧲 TARIK! sebelum jatuh!'
+                    : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
                 </div>
               </div>
             </div>
@@ -332,19 +368,24 @@ export function DualButtonController({
         ) : (
           <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2 shadow-brutal-sm flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#FFF3CD] border-[2.5px] border-ink flex items-center justify-center text-2xl shrink-0">
+              <div
+                className={`w-10 h-10 rounded-xl border-[2.5px] border-ink flex items-center justify-center text-2xl shrink-0 ${
+                  isTaliJodoh ? 'bg-[#FFE4EC]' : 'bg-[#FFF3CD]'
+                }`}
+              >
                 {held.icon}
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] font-black uppercase tracking-wider text-muted leading-none">
-                  Sedang Pegang
+                  {isTaliJodoh ? 'Status Tali Jodoh' : 'Sedang Pegang'}
                 </div>
                 <div className="font-display text-lg text-ink leading-tight truncate">
                   {held.label}
                 </div>
                 <div className="text-[11px] font-extrabold text-muted leading-none">
                   Skor Tim {teamScore} · {'★'.repeat(stars)}
-                  {'☆'.repeat(3 - stars)} · {hud.knockouts} aksi
+                  {'☆'.repeat(3 - stars)} · {hud.knockouts}{' '}
+                  {isTaliJodoh ? 'selamat' : 'aksi'}
                 </div>
               </div>
             </div>
@@ -367,8 +408,12 @@ export function DualButtonController({
             !controlsEnabled ? 'opacity-45 pointer-events-none' : ''
           }`}
         >
-          <span className="brutal-pill bg-[#EADBBE] text-ink px-3 py-0.5 text-[11px] uppercase">
-            🕹️ Gerak Koki
+          <span
+            className={`brutal-pill text-ink px-3 py-0.5 text-[11px] uppercase ${
+              isTaliJodoh ? 'bg-[#FFD6E7]' : 'bg-[#EADBBE]'
+            }`}
+          >
+            {isTaliJodoh ? '🕹️ Gerak 3D' : '🕹️ Gerak Koki'}
           </span>
           <div className="relative rounded-full border-[3.5px] border-ink shadow-brutal-lg bg-white flex items-center justify-center control-surface w-[158px] h-[158px] sm:w-[178px] sm:h-[178px]">
             <span
@@ -413,14 +458,28 @@ export function DualButtonController({
           >
             <span
               className={`brutal-pill px-2.5 py-0.5 text-[10px] uppercase ${
-                actionHeld ? 'bg-mint text-ink' : 'bg-[#FFDAD6] text-ink'
+                actionHeld || dapurBMode === 'throw'
+                  ? 'bg-mint text-ink'
+                  : 'bg-[#FFDAD6] text-ink'
               }`}
             >
-              {actionHeld ? '⚡ TAHAN AKTIF' : 'TAHAN · B'}
+              {actionHeld
+                ? isTaliJodoh
+                  ? '⚓ JANGKAR AKTIF'
+                  : '⚡ TAHAN AKTIF'
+                : dapurBMode === 'throw'
+                  ? 'TAP · LEMPAR 3D'
+                  : dapurBMode === 'dash'
+                    ? 'TAP · DASH'
+                    : 'TAHAN · B'}
             </span>
             <button
               type="button"
-              aria-label="Tombol B Aksi: tahan untuk memotong bahan atau mencuci piring"
+              aria-label={
+                isTaliJodoh
+                  ? 'Tombol B Jangkar: tahan untuk menahan posisi dari angin dan tarikan tali'
+                  : 'Tombol B Aksi: tahan untuk potong/cuci, tap saat pegang bahan untuk lempar 3D, atau tap untuk dash'
+              }
               aria-pressed={actionHeld}
               onPointerDown={(e) => {
                 if (!controlsEnabled) return;
@@ -443,47 +502,125 @@ export function DualButtonController({
               className={`control-surface w-[114px] h-[114px] sm:w-[132px] sm:h-[132px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
                 actionHeld
                   ? 'bg-[#E54D2E] text-white translate-x-[4px] translate-y-[4px] shadow-none ring-4 ring-yellow'
-                  : 'bg-coral text-white shadow-brutal-lg'
+                  : isTaliJodoh
+                    ? 'bg-[#FF80AB] text-ink shadow-brutal-lg'
+                    : dapurBMode === 'throw'
+                      ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow'
+                      : dapurBMode === 'wash'
+                        ? 'bg-[#4CC9F0] text-ink shadow-brutal-lg'
+                        : 'bg-coral text-white shadow-brutal-lg'
               }`}
             >
               <span className="text-3xl leading-none" aria-hidden="true">
-                🔪
+                {isTaliJodoh
+                  ? '⚓'
+                  : dapurBMode === 'throw'
+                    ? '🎯'
+                    : dapurBMode === 'wash'
+                      ? '🫧'
+                      : dapurBMode === 'dash'
+                        ? '💨'
+                        : '🔪'}
               </span>
-              <span className="font-display text-2xl tracking-wide leading-tight mt-0.5">
-                AKSI
+              <span
+                className={`font-display tracking-wide leading-tight mt-0.5 ${
+                  isTaliJodoh || dapurBMode === 'throw' ? 'text-xl' : 'text-2xl'
+                }`}
+              >
+                {isTaliJodoh
+                  ? 'JANGKAR'
+                  : dapurBMode === 'throw'
+                    ? 'LEMPAR!'
+                    : dapurBMode === 'wash'
+                      ? 'CUCI!'
+                      : dapurBMode === 'chop'
+                        ? 'POTONG!'
+                        : dapurBMode === 'dash'
+                          ? 'DASH!'
+                          : 'AKSI'}
               </span>
               <span className="text-[10px] font-black uppercase tracking-wider opacity-95">
-                {actionHeld ? 'Kerja...' : 'Potong / Cuci'}
+                {isTaliJodoh
+                  ? actionHeld
+                    ? 'Kuat Menahan!'
+                    : 'Tahan Posisi'
+                  : actionHeld
+                    ? 'Kerja...'
+                    : dapurBMode === 'throw'
+                      ? 'Oper / Dunk 3D'
+                      : dapurBMode === 'wash'
+                        ? 'Tahan Cuci'
+                        : dapurBMode === 'chop'
+                          ? 'Tahan Potong'
+                          : dapurBMode === 'dash'
+                            ? 'Lari / Usir Kucing'
+                            : 'Potong · Lempar'}
               </span>
             </button>
           </div>
 
-          {/* Button A (Yellow): Tap AMBIL / TARUH / SAJI (also dismisses tutorial in countdown) */}
+          {/* Button A (Yellow): Tap AMBIL / TARIK */}
           <div className="flex flex-col items-center gap-1">
             <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-[10px] uppercase">
               TAP · A
             </span>
             <button
               type="button"
-              aria-label="Tombol A Ambil, Taruh, atau Sajikan"
+              aria-label={
+                isTaliJodoh
+                  ? 'Tombol A Lompat 3D, Lompat Gendong, Ketepel Cinta, atau Tarik pasangan'
+                  : 'Tombol A Ambil, Taruh, atau Sajikan'
+              }
               onPointerDown={(e) => {
                 e.preventDefault();
                 triggerPrimaryA();
               }}
-              className={`control-surface w-[124px] h-[124px] sm:w-[140px] sm:h-[140px] rounded-full border-[4px] border-ink bg-yellow text-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
+              className={`control-surface w-[124px] h-[124px] sm:w-[140px] sm:h-[140px] rounded-full border-[4px] border-ink text-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
+                taliSlingshotReady || taliVaultReady
+                  ? 'bg-mint ring-4 ring-yellow animate-pulse'
+                  : taliRescueReady
+                    ? 'bg-coral text-white ring-4 ring-yellow animate-pulse'
+                    : 'bg-yellow'
+              } ${
                 aPressedFlash
                   ? 'translate-x-[4px] translate-y-[4px] shadow-none'
                   : 'shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none'
               }`}
             >
               <span className="text-3xl leading-none" aria-hidden="true">
-                🖐️
+                {isTaliJodoh
+                  ? taliSlingshotReady
+                    ? '🚀'
+                    : taliRescueReady || taliHoistMode
+                      ? '🧲'
+                      : taliVaultReady
+                        ? '⬆️'
+                        : '🦘'
+                  : '🖐️'}
               </span>
               <span className="font-display text-2xl tracking-wide leading-tight mt-0.5">
-                AMBIL
+                {isTaliJodoh
+                  ? taliSlingshotReady
+                    ? 'LONTAR!'
+                    : taliRescueReady || taliHoistMode
+                      ? 'TARIK!'
+                      : taliVaultReady
+                        ? 'GENDONG!'
+                        : 'LOMPAT!'
+                  : 'AMBIL'}
               </span>
-              <span className="text-[10px] font-black uppercase tracking-wider text-ink/85">
-                Ambil · Taruh
+              <span className="text-[10px] font-black uppercase tracking-wider opacity-90">
+                {isTaliJodoh
+                  ? taliSlingshotReady
+                    ? 'Ketepel 3D!'
+                    : taliRescueReady
+                      ? 'Selamatkan!'
+                      : taliHoistMode
+                        ? 'Tarik Naik'
+                        : taliVaultReady
+                          ? 'Lompat Tinggi!'
+                          : 'Lompat · Ayun'
+                  : 'Ambil · Taruh'}
               </span>
             </button>
           </div>
@@ -492,9 +629,24 @@ export function DualButtonController({
 
       {/* Bottom Eyes-Up Tip */}
       <footer className="px-3.5 pb-2.5 shrink-0">
-        <div className="bg-[#EFE3CC] border-[2.5px] border-ink rounded-2xl px-3 py-1.5 text-center text-[11px] font-extrabold text-ink/80">
-          👀 Lihat TV! Tap <strong>AMBIL (A)</strong> untuk angkat/saji · Tahan{' '}
-          <strong>AKSI (B)</strong> untuk potong & cuci piring!
+        <div
+          className={`border-[2.5px] border-ink rounded-2xl px-3 py-1.5 text-center text-[11px] font-extrabold text-ink/80 ${
+            isTaliJodoh ? 'bg-[#FFE4EC]' : 'bg-[#EFE3CC]'
+          }`}
+        >
+          {isTaliJodoh ? (
+            <>
+              👀 Tap <strong>LOMPAT (A)</strong> buat lompat 3D · Tahan <strong>JANGKAR (B)</strong>{' '}
+              buat <strong>Lompat Gendong</strong>, <strong>Ketepel 3D</strong>, &amp;{' '}
+              <strong>Tarik</strong> pasangan!
+            </>
+          ) : (
+            <>
+              👀 Lihat TV 3D! Tap <strong>AMBIL (A)</strong> angkat/saji · <strong>B</strong> buat{' '}
+              <strong>Potong/Cuci</strong>, <strong>Lempar Bahan 3D</strong>, &amp;{' '}
+              <strong>Dash Usir Kucing</strong>!
+            </>
+          )}
         </div>
       </footer>
     </div>

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_blank" name="shell-type"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"primary-fixed":"#ffdad2","background":"#fff9ec","secondary-fixed":"#ffe089","inverse-on-surface":"#f7f0df","primary-fixed-dim":"#ffb4a3","secondary":"#745c00","surface-container":"#f4eddd","surface-container-highest":"#e9e2d2","on-error-container":"#93000a","on-primary-container":"#661000","primary":"#ae3115","on-secondary-fixed-variant":"#574500","tertiary-container":"#0ba7cd","primary-container":"#ff6b4a","on-secondary":"#ffffff","error-container":"#ffdad6","on-background":"#1e1c12","outline-variant":"#e1bfb8","on-secondary-container":"#705900","inverse-surface":"#333025","on-tertiary-container":"#003745","surface-tint":"#ae3115","outline":"#8d716a","tertiary":"#006780","on-surface-variant":"#59413c","surface-container-high":"#eee8d7","on-primary-fixed":"#3d0600","on-tertiary":"#ffffff","surface-bright":"#fff9ec","surface-dim":"#e0dac9","surface-variant":"#e9e2d2","error":"#ba1a1a","secondary-container":"#fcd03d","surface-container-lowest":"#ffffff","secondary-fixed-dim":"#edc22e","on-tertiary-fixed-variant":"#004e61","surface":"#fff9ec","tertiary-fixed-dim":"#5bd5fc","on-secondary-fixed":"#241a00","on-primary-fixed-variant":"#8c1900","on-error":"#ffffff","tertiary-fixed":"#b7eaff","on-surface":"#1e1c12","on-tertiary-fixed":"#001f28","surface-container-low":"#faf3e2","on-primary":"#ffffff","inverse-primary":"#ffb4a3"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{"space-md":"1rem","margin":"1rem","space-lg":"1.5rem","margin-tv":"3.5rem","gutter-tv":"2rem","space-xs":"0.25rem","gutter":"1.25rem","space-sm":"0.5rem","space-xl":"2.5rem"},fontFamily:{"label-sm":["Epilogue"],"label-lg":["Epilogue"],"headline-lg-mobile":["Epilogue"],"body-sm":["Nunito Sans"],"headline-md":["Epilogue"],"headline-sm":["Epilogue"],"label-md":["Epilogue"],"body-lg":["Nunito Sans"],"body-md":["Nunito Sans"],"display-tv":["Epilogue"],"headline-lg":["Epilogue"]},fontSize:{"label-sm":["12px",{"lineHeight":"16px","letterSpacing":"0.05em","fontWeight":"800"}],"label-lg":["18px",{"lineHeight":"24px","letterSpacing":"0.02em","fontWeight":"800"}],"headline-lg-mobile":["32px",{"lineHeight":"38px","letterSpacing":"-0.01em","fontWeight":"800"}],"body-sm":["14px",{"lineHeight":"20px","fontWeight":"700"}],"headline-md":["28px",{"lineHeight":"36px","fontWeight":"800"}],"headline-sm":["22px",{"lineHeight":"30px","fontWeight":"800"}],"label-md":["14px",{"lineHeight":"18px","letterSpacing":"0.04em","fontWeight":"800"}],"body-lg":["18px",{"lineHeight":"26px","fontWeight":"800"}],"body-md":["16px",{"lineHeight":"24px","fontWeight":"700"}],"display-tv":["72px",{"lineHeight":"80px","letterSpacing":"-0.03em","fontWeight":"900"}],"headline-lg":["48px",{"lineHeight":"56px","letterSpacing":"-0.02em","fontWeight":"800"}]}}}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@100..900&family=Nunito+Sans:wght@100..900&display=swap" rel="stylesheet"/></head><body class="bg-surface font-body-md text-on-surface m-0 p-0 overflow-x-hidden min-h-screen"><main class="w-full min-h-screen"><div class="flex flex-col w-full text-on-surface select-none relative overflow-hidden bg-[#1B1030] min-h-[920px] p-6 lg:p-10 font-body-md" style="background-color: #1B1030;">
+<!-- Ambient Spotlights & Retro Grid Background -->
+<div class="absolute inset-0 pointer-events-none opacity-20" style="background-image: radial-gradient(#FFD23F 1px, transparent 1px), radial-gradient(#4CC9F0 1px, #1B1030 1px); background-size: 32px 32px; background-position: 0 0, 16px 16px;"></div>
+<div class="absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-30 bg-[#FF6B4A]"></div>
+<div class="absolute top-1/4 -right-24 w-[30rem] h-[30rem] rounded-full blur-3xl pointer-events-none opacity-25 bg-[#0ba7cd]"></div>
+<div class="absolute -bottom-24 left-1/3 w-[36rem] h-[28rem] rounded-full blur-3xl pointer-events-none opacity-20 bg-[#9B6BFF]"></div>
+<!-- Decorative Floating Confetti Pieces -->
+<div class="absolute top-12 left-16 text-3xl animate-bounce" style="animation-duration: 2.4s;">🎉</div>
+<div class="absolute top-20 right-28 text-3xl animate-pulse" style="animation-duration: 1.8s;">✨</div>
+<div class="absolute top-1/2 left-6 text-2xl animate-bounce" style="animation-duration: 3.1s;">⭐</div>
+<div class="absolute bottom-28 right-12 text-3xl animate-pulse" style="animation-duration: 2.2s;">💥</div>
+<!-- TOP HEADER -->
+<header class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-4 pb-6 w-full max-w-7xl mx-auto">
+<!-- Brand / Mode Pill -->
+<div class="flex items-center gap-3 bg-[#FFFFFF] px-4 py-2 rounded-full border-[3px] border-[#111111]" style="box-shadow: 4px 4px 0px #111111;">
+<span class="inline-block w-4 h-4 rounded-full bg-[#A6E22E] border-2 border-[#111111] animate-ping"></span>
+<span class="font-headline-sm text-headline-sm uppercase text-[#111111] tracking-wider">REBUT PETAK</span>
+<span class="bg-[#FFD23F] text-[#111111] text-label-sm font-label-sm px-2.5 py-0.5 rounded-full border-2 border-[#111111]">RONDE FINAL</span>
+</div>
+<!-- Center Big Banner: SELESAI! -->
+<div class="flex flex-col items-center justify-center text-center">
+<div class="relative inline-block transform -rotate-1 hover:rotate-0 transition-transform">
+<div class="bg-[#FF6B4A] px-10 py-2 rounded-2xl border-[4px] border-[#111111]" style="box-shadow: 6px 6px 0px #111111;">
+<h1 class="font-display-tv text-display-tv tracking-tight text-[#FFFFFF] drop-shadow-[0_4px_0_#111111] leading-none m-0">
+            SELESAI!
+          </h1>
+</div>
+<span class="absolute -top-3 -right-4 bg-[#FFD23F] text-[#111111] text-label-sm font-label-sm px-3 py-1 rounded-full border-2 border-[#111111] transform rotate-12 shadow-[2px_2px_0px_#111111]">
+          GASPOL!
+        </span>
+</div>
+<p class="mt-2 text-[#fff9ec] font-headline-sm text-headline-sm drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">
+        Pertandingan Sengit · Teritorial Terkunci!
+      </p>
+</div>
+<!-- Top Right Room Chip -->
+<div class="flex items-center gap-2 bg-[#2a1c4a] text-[#fff9ec] px-5 py-2.5 rounded-2xl border-[3px] border-[#111111]" style="box-shadow: 4px 4px 0px #111111;">
+<span class="material-symbols-outlined text-[#FFD23F]">tv</span>
+<div class="flex flex-col text-left">
+<span class="text-label-sm font-label-sm text-[#FFD23F] tracking-widest leading-none">ROOM KODE</span>
+<span class="text-headline-sm font-headline-sm text-[#FFFFFF] tracking-wider leading-tight">#KXTP</span>
+</div>
+<span class="ml-2 text-label-sm font-label-sm bg-[#A6E22E] text-[#111111] px-2 py-0.5 rounded-md border border-[#111111]">TV HOST</span>
+</div>
+</header>
+<!-- CENTER ARENA + PODIUM SECTION -->
+<div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 w-full max-w-7xl mx-auto my-auto items-stretch">
+<!-- LEFT COLUMN: ARENA VISUALIZATION (5 of 12 cols) -->
+<div class="lg:col-span-5 flex flex-col justify-between bg-[#FFFFFF] rounded-2xl border-[4px] border-[#111111] p-6 relative" style="box-shadow: 7px 7px 0px #111111;">
+<!-- Title & Badge -->
+<div>
+<div class="flex items-center justify-between border-b-[3px] border-[#111111] pb-3 mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-2xl font-bold">grid_view</span>
+<span class="font-headline-sm text-headline-sm text-[#111111]">ARENA AKHIR</span>
+</div>
+<span class="bg-[#2EC4B6] text-[#FFFFFF] font-label-md text-label-md px-3 py-1 rounded-full border-2 border-[#111111] shadow-[2px_2px_0px_#111111]">
+            160 Petak (100%)
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-[#59413c] mb-3">
+          Distribusi wilayah perebutan arena pada detik terakhir:
+        </p>
+<!-- Simulated Isometric Arcade Mini Grid -->
+<div class="w-full bg-[#f4eddd] rounded-xl border-[3px] border-[#111111] p-3 shadow-inner relative overflow-hidden flex flex-col items-center justify-center">
+<div class="grid grid-cols-10 gap-1 w-full max-w-[340px] aspect-[10/8] p-1.5 bg-[#1B1030] rounded-lg border-2 border-[#111111]">
+<!-- 80 cells representing territory distribution visually -->
+<!-- Coral Udin ~38% (30 cells) -->
+<div class="bg-[#FF6B4A] rounded-sm transition-transform hover:scale-125"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<div class="bg-[#FF6B4A] rounded-sm"></div>
+<!-- Sky Blue Sasa ~29% (23 cells) -->
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<div class="bg-[#4CC9F0] rounded-sm"></div>
+<!-- Lime Green Bimo ~21% (17 cells) -->
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<div class="bg-[#A6E22E] rounded-sm"></div>
+<!-- Violet Kiki ~12% (10 cells) -->
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+<div class="bg-[#9B6BFF] rounded-sm"></div>
+</div>
+<span class="mt-2 text-label-sm font-label-sm text-[#111111] uppercase tracking-wider">
+            STATUS: 100% TERKUASAI
+          </span>
+</div>
+</div>
+<!-- Territory Progress Breakdown Bar -->
+<div class="mt-4 pt-3 border-t-[3px] border-[#111111]">
+<div class="h-6 w-full flex rounded-full overflow-hidden border-[3px] border-[#111111] shadow-[2px_2px_0px_#111111] mb-3">
+<div class="bg-[#FF6B4A] h-full flex items-center justify-center text-[10px] text-white font-bold" style="width: 38%;">38%</div>
+<div class="bg-[#4CC9F0] h-full flex items-center justify-center text-[10px] text-white font-bold" style="width: 29%;">29%</div>
+<div class="bg-[#A6E22E] h-full flex items-center justify-center text-[10px] text-black font-bold" style="width: 21%;">21%</div>
+<div class="bg-[#9B6BFF] h-full flex items-center justify-center text-[10px] text-white font-bold" style="width: 12%;">12%</div>
+</div>
+<!-- Legend Blocks -->
+<div class="grid grid-cols-2 gap-2 text-label-sm font-label-sm">
+<div class="flex items-center gap-2 p-1.5 rounded-lg bg-[#faf3e2] border border-[#111111]">
+<span class="w-4 h-4 rounded-md bg-[#FF6B4A] border border-[#111111]"></span>
+<span class="text-[#111111]">Udin: <strong class="text-primary font-extrabold">38% (61)</strong></span>
+</div>
+<div class="flex items-center gap-2 p-1.5 rounded-lg bg-[#faf3e2] border border-[#111111]">
+<span class="w-4 h-4 rounded-md bg-[#4CC9F0] border border-[#111111]"></span>
+<span class="text-[#111111]">Sasa: <strong class="text-[#006780] font-extrabold">29% (46)</strong></span>
+</div>
+<div class="flex items-center gap-2 p-1.5 rounded-lg bg-[#faf3e2] border border-[#111111]">
+<span class="w-4 h-4 rounded-md bg-[#A6E22E] border border-[#111111]"></span>
+<span class="text-[#111111]">Bimo: <strong class="text-[#333025] font-extrabold">21% (34)</strong></span>
+</div>
+<div class="flex items-center gap-2 p-1.5 rounded-lg bg-[#faf3e2] border border-[#111111]">
+<span class="w-4 h-4 rounded-md bg-[#9B6BFF] border border-[#111111]"></span>
+<span class="text-[#111111]">Kiki: <strong class="text-[#59413c] font-extrabold">12% (19)</strong></span>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: PODIUM & 4TH PLACE (7 of 12 cols) -->
+<div class="lg:col-span-7 flex flex-col justify-between">
+<!-- ARCADE 3-TIER PODIUM -->
+<div class="bg-[#261744] border-[4px] border-[#111111] rounded-2xl p-6 relative flex flex-col justify-end min-h-[360px]" style="box-shadow: 7px 7px 0px #111111;">
+<!-- Podium Stage Container -->
+<div class="grid grid-cols-3 gap-3 items-end w-full pt-8">
+<!-- RANK 2: SASA (Left Step) -->
+<div class="flex flex-col items-center">
+<!-- Character Avatar -->
+<div class="relative flex flex-col items-center transform -translate-y-2">
+<div class="w-20 h-20 rounded-full bg-[#4CC9F0] border-[4px] border-[#111111] flex flex-col items-center justify-center text-white shadow-[4px_4px_0px_#111111] relative">
+<!-- Blob Face -->
+<div class="flex gap-2 mb-1">
+<div class="w-2 h-2 rounded-full bg-[#111111]"></div>
+<div class="w-2 h-2 rounded-full bg-[#111111]"></div>
+</div>
+<div class="w-4 h-1.5 rounded-full bg-[#111111]"></div>
+<!-- Silver Medal Badge -->
+<span class="absolute -bottom-2 -right-1 text-2xl">🥈</span>
+</div>
+<span class="mt-2 font-headline-sm text-headline-sm text-[#FFFFFF] drop-shadow-[0_2px_0_#111111]">Sasa</span>
+<span class="bg-[#FFFFFF] text-[#111111] font-label-sm text-label-sm px-2 py-0.5 rounded-md border border-[#111111] mt-0.5">
+                29% (46 Petak)
+              </span>
+</div>
+<!-- Silver Pedestal Box -->
+<div class="w-full bg-[#3d2b63] border-[3px] border-[#111111] rounded-t-xl h-36 flex flex-col items-center justify-center p-2 text-center" style="box-shadow: inset 0 6px 0 rgba(255,255,255,0.15);">
+<span class="font-headline-lg text-headline-lg text-[#FFFFFF] opacity-90 drop-shadow-[0_3px_0_#111111]">2</span>
+<span class="font-label-sm text-label-sm text-[#4CC9F0] uppercase tracking-wider">RUNNER-UP</span>
+</div>
+</div>
+<!-- RANK 1: UDIN (Center Step - HIGHEST) -->
+<div class="flex flex-col items-center">
+<!-- Crown & Character Avatar -->
+<div class="relative flex flex-col items-center transform -translate-y-4">
+<!-- Golden Glowing Crown -->
+<span class="text-4xl animate-bounce filter drop-shadow-[0_4px_0_#111111] -mb-2">👑</span>
+<div class="w-24 h-24 rounded-full bg-[#FF6B4A] border-[4px] border-[#111111] flex flex-col items-center justify-center text-white shadow-[5px_5px_0px_#111111] relative">
+<!-- Blob Face -->
+<div class="flex gap-3 mb-1">
+<span class="text-xs font-bold text-[#111111]">＾</span>
+<span class="text-xs font-bold text-[#111111]">＾</span>
+</div>
+<div class="w-5 h-2.5 rounded-b-full bg-[#111111]"></div>
+<!-- 1st Badge -->
+<span class="absolute -bottom-2 -right-1 text-2xl">🏆</span>
+</div>
+<span class="mt-2 font-headline-md text-headline-md text-[#FFD23F] drop-shadow-[0_2px_0_#111111]">Udin</span>
+<span class="bg-[#FFD23F] text-[#111111] font-label-md text-label-md px-3 py-1 rounded-full border-2 border-[#111111] mt-0.5 shadow-[2px_2px_0px_#111111]">
+                JUARA 1 · 38%
+              </span>
+</div>
+<!-- Gold Pedestal Box -->
+<div class="w-full bg-[#FF6B4A] border-[3px] border-[#111111] rounded-t-xl h-48 flex flex-col items-center justify-center p-2 text-center" style="box-shadow: inset 0 8px 0 rgba(255,255,255,0.25);">
+<span class="font-display-tv text-display-tv text-[#FFFFFF] drop-shadow-[0_4px_0_#111111] leading-none">1</span>
+<span class="font-label-md text-label-md text-[#111111] uppercase tracking-wider bg-[#FFD23F] px-2 py-0.5 rounded border border-[#111111] mt-1">
+                PENGUASA ARENA
+              </span>
+</div>
+</div>
+<!-- RANK 3: BIMO (Right Step) -->
+<div class="flex flex-col items-center">
+<!-- Character Avatar -->
+<div class="relative flex flex-col items-center transform -translate-y-2">
+<div class="w-20 h-20 rounded-full bg-[#A6E22E] border-[4px] border-[#111111] flex flex-col items-center justify-center text-[#111111] shadow-[4px_4px_0px_#111111] relative">
+<!-- Blob Face -->
+<div class="flex gap-2 mb-1">
+<div class="w-2 h-2 rounded-full bg-[#111111]"></div>
+<div class="w-2 h-2 rounded-full bg-[#111111]"></div>
+</div>
+<div class="w-3 h-1 rounded bg-[#111111]"></div>
+<!-- Bronze Medal Badge -->
+<span class="absolute -bottom-2 -right-1 text-2xl">🥉</span>
+</div>
+<span class="mt-2 font-headline-sm text-headline-sm text-[#FFFFFF] drop-shadow-[0_2px_0_#111111]">Bimo</span>
+<span class="bg-[#FFFFFF] text-[#111111] font-label-sm text-label-sm px-2 py-0.5 rounded-md border border-[#111111] mt-0.5">
+                21% (34 Petak)
+              </span>
+</div>
+<!-- Bronze Pedestal Box -->
+<div class="w-full bg-[#2f1f50] border-[3px] border-[#111111] rounded-t-xl h-28 flex flex-col items-center justify-center p-2 text-center" style="box-shadow: inset 0 4px 0 rgba(255,255,255,0.1);">
+<span class="font-headline-lg text-headline-lg text-[#FFFFFF] opacity-80 drop-shadow-[0_3px_0_#111111]">3</span>
+<span class="font-label-sm text-label-sm text-[#A6E22E] uppercase tracking-wider">PERUNGGU</span>
+</div>
+</div>
+</div>
+</div>
+<!-- RANK 4: COMPACT HORIZONTAL CARD -->
+<div class="mt-4 bg-[#FFFFFF] rounded-2xl border-[3px] border-[#111111] p-3 flex items-center justify-between" style="box-shadow: 5px 5px 0px #111111;">
+<div class="flex items-center gap-3">
+<span class="font-headline-md text-headline-md text-[#59413c] ml-2">#4</span>
+<!-- Violet Blob Avatar -->
+<div class="w-10 h-10 rounded-full bg-[#9B6BFF] border-2 border-[#111111] flex flex-col items-center justify-center text-white">
+<div class="flex gap-1">
+<span class="text-[9px] font-bold text-white">•</span>
+<span class="text-[9px] font-bold text-white">•</span>
+</div>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-[#111111]">Kiki</span>
+<span class="bg-[#eee8d7] text-[#59413c] font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-[#111111]">
+                12% Wilayah (19 Petak)
+              </span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 pr-2">
+<span class="text-body-sm font-body-sm text-[#59413c] italic hidden sm:inline">"Tetap santuy, ronde depan balas dendam!"</span>
+<span class="bg-[#ffdcd7] text-[#ae3115] font-label-sm text-label-sm px-3 py-1 rounded-full border border-[#111111]">
+            Tetap Semangat! 💪
+          </span>
+</div>
+</div>
+</div>
+</div>
+<!-- BOTTOM ROW: FUN PARTY HIGHLIGHT AWARDS -->
+<div class="relative z-10 w-full max-w-7xl mx-auto mt-6">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<!-- Award 1 -->
+<div class="bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-4 flex items-center gap-3.5 transform hover:-translate-y-1 transition-transform" style="box-shadow: 5px 5px 0px #111111;">
+<div class="w-12 h-12 rounded-xl bg-[#FF6B4A] border-2 border-[#111111] flex items-center justify-center text-2xl flex-shrink-0 shadow-[2px_2px_0px_#111111]">
+          👑
+        </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm bg-[#FFD23F] text-[#111111] px-1.5 py-0.5 rounded border border-[#111111]">TOP TERITORI</span>
+<span class="font-headline-sm text-headline-sm text-[#111111] truncate">Udin</span>
+</div>
+<p class="font-body-sm text-body-sm text-[#59413c] truncate">
+            Dominasi 38% wilayah tanpa ampun dari menit awal!
+          </p>
+</div>
+</div>
+<!-- Award 2 -->
+<div class="bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-4 flex items-center gap-3.5 transform hover:-translate-y-1 transition-transform" style="box-shadow: 5px 5px 0px #111111;">
+<div class="w-12 h-12 rounded-xl bg-[#4CC9F0] border-2 border-[#111111] flex items-center justify-center text-2xl flex-shrink-0 shadow-[2px_2px_0px_#111111]">
+          ⚡
+        </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm bg-[#b7eaff] text-[#001f28] px-1.5 py-0.5 rounded border border-[#111111]">STREAK TERPANJANG</span>
+<span class="font-headline-sm text-headline-sm text-[#111111] truncate">Sasa</span>
+</div>
+<p class="font-body-sm text-body-sm text-[#59413c] truncate">
+            14 petak berturut-turut dikunci mulus tanpa direbut!
+          </p>
+</div>
+</div>
+<!-- Award 3 -->
+<div class="bg-[#FFFFFF] border-[3px] border-[#111111] rounded-2xl p-4 flex items-center gap-3.5 transform hover:-translate-y-1 transition-transform" style="box-shadow: 5px 5px 0px #111111;">
+<div class="w-12 h-12 rounded-xl bg-[#FFD23F] border-2 border-[#111111] flex items-center justify-center text-2xl flex-shrink-0 shadow-[2px_2px_0px_#111111]">
+          🎯
+        </div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm bg-[#A6E22E] text-[#111111] px-1.5 py-0.5 rounded border border-[#111111]">KORBAN BEGAL</span>
+<span class="font-headline-sm text-headline-sm text-[#111111] truncate">Bimo</span>
+</div>
+<p class="font-body-sm text-body-sm text-[#59413c] truncate">
+            Kena tikung 9 kali pas udah mau bikin benteng!
+          </p>
+</div>
+</div>
+</div>
+</div>
+<!-- BOTTOM BAR / CONTROLS & COUNTDOWN -->
+<footer class="relative z-10 w-full max-w-7xl mx-auto mt-6 pt-4 border-t-[3px] border-[#2f1f50] flex flex-col md:flex-row items-center justify-between gap-4">
+<!-- Status / Waiting Hint -->
+<div class="flex items-center gap-3 text-[#fff9ec]">
+<div class="w-3.5 h-3.5 rounded-full bg-[#FFD23F] animate-ping"></div>
+<span class="font-body-lg text-body-lg">
+        Menunggu host memulai ronde berikutnya: 
+        <strong class="text-[#FFD23F] font-headline-sm text-headline-sm bg-[#111111] px-2.5 py-1 rounded-lg border border-[#FFD23F] inline-block ml-1" id="timerDisplay">28s</strong>
+</span>
+</div>
+<!-- Action Buttons (Chunky arcade physical feel) -->
+<div class="flex items-center gap-4">
+<!-- Secondary Button -->
+<button class="bg-[#FFFFFF] text-[#111111] font-label-lg text-label-lg px-6 py-3.5 rounded-full border-[3.5px] border-[#111111] transition-all hover:bg-[#faf3e2] active:translate-x-1 active:translate-y-1" onclick="alert('Membuka daftar mini game kumpul!')" style="box-shadow: 5px 5px 0px #111111;">
+<span class="flex items-center gap-2">
+<span>GANTI GAME</span>
+<span class="text-xl">🎮</span>
+</span>
+</button>
+<!-- Primary Button: GAS! MAIN LAGI -->
+<button class="bg-[#FF6B4A] text-[#FFFFFF] font-label-lg text-label-lg px-8 py-3.5 rounded-full border-[3.5px] border-[#111111] transition-all hover:brightness-110 active:translate-x-1 active:translate-y-1" onclick="resetTimer()" style="box-shadow: 5px 5px 0px #111111;">
+<span class="flex items-center gap-2 tracking-wide">
+<span>MAIN LAGI</span>
+<span class="text-xl">🔄</span>
+</span>
+</button>
+</div>
+</footer>
+<!-- Simple Client-side Interactive Timer Script -->
+<script>
+    let timeLeft = 28;
+    const timerElem = document.getElementById('timerDisplay');
+    const interval = setInterval(() => {
+      if (timeLeft > 0) {
+        timeLeft--;
+        if (timerElem) timerElem.innerText = timeLeft + 's';
+      } else {
+        if (timerElem) timerElem.innerText = 'START!';
+      }
+    }, 1000);
+
+    function resetTimer() {
+      timeLeft = 30;
+      if (timerElem) timerElem.innerText = '30s';
+    }
+  </script>
+</div></main></body></html>

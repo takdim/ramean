@@ -109,6 +109,33 @@ export interface PendingPlateReturn {
   remainingSec: number;
 }
 
+export type ChefMood = 'normal' | 'working' | 'carrying' | 'dash' | 'panic' | 'celebrate';
+export type ChefSecondaryActionMode = 'chop' | 'wash' | 'throw' | 'dash';
+
+export interface ThrownItemEntity {
+  id: number;
+  fromPlayerId: string;
+  item: IngredientItem;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  x: number;
+  y: number;
+  z: number;
+  elapsedSec: number;
+  durationSec: number;
+  spinAngle: number;
+}
+
+export interface FloorItemEntity {
+  id: number;
+  x: number;
+  y: number;
+  item: HeldItem;
+  ageSec: number;
+}
+
 export interface ChefEntity {
   playerId: string;
   name: string;
@@ -129,13 +156,23 @@ export interface ChefEntity {
   smoothX: number;
   smoothY: number;
   actionHeld: boolean;
+  actionJustPressed: boolean;
+  dashTimerSec: number;
+  dashCooldownSec: number;
+  dashDirX: number;
+  dashDirY: number;
   chopAudioTimerSec: number;
 
   heldItem: HeldItem | null;
   targetCol: number | null;
   targetRow: number | null;
   targetMovingIndex: number | null;
-  completedSteps: number; // chops + washes + plates + serves (for MVP badge)
+  completedSteps: number; // chops + washes + plates + serves + catches + cat chases (for MVP badge)
+
+  mood: ChefMood;
+  moodTimerSec: number;
+  bubbleText: string | null;
+  bubbleTimerSec: number;
 }
 
 export interface LoggedDapurInput {
@@ -168,6 +205,33 @@ export type DapurSimEvent =
   | { type: 'cat_stole'; itemLabel: string; col: number; row: number }
   | { type: 'blackout_start'; durationSec: number }
   | { type: 'blackout_end' }
+  | { type: 'item_thrown'; playerId: string; ingredientId: IngredientId; x: number; y: number }
+  | {
+      type: 'throw_caught';
+      fromPlayerId: string;
+      toPlayerId: string;
+      ingredientId: IngredientId;
+      x: number;
+      y: number;
+    }
+  | {
+      type: 'throw_dunked';
+      fromPlayerId: string;
+      ingredientId: IngredientId;
+      col: number;
+      row: number;
+      bonus: number;
+    }
+  | { type: 'throw_landed'; ingredientId: IngredientId; x: number; y: number; onCounter: boolean }
+  | { type: 'chef_dash'; playerId: string; x: number; y: number }
+  | {
+      type: 'cat_chased';
+      playerId: string;
+      x: number;
+      y: number;
+      recoveredItem: boolean;
+      bonus: number;
+    }
   | { type: 'match_finished' };
 
 export interface DapurMatchSummary {
@@ -180,6 +244,10 @@ export interface DapurMatchSummary {
   ordersServed: number;
   ordersMissed: number;
   bestTip: number;
+  throwsCompleted: number;
+  dunkThrows: number;
+  catsChased: number;
+  dashesUsed: number;
   mvpPlayerId: string | null;
   mvpPlayerName: string | null;
   mvpSteps: number;
@@ -215,12 +283,19 @@ export interface DapurState {
   nextOrderId: number;
   orderSpawnTimerSec: number;
   pendingPlateReturns: PendingPlateReturn[];
+  thrownItems: ThrownItemEntity[];
+  floorItems: FloorItemEntity[];
+  nextProjectileId: number;
 
   teamScore: number;
   combo: number;
   ordersServed: number;
   ordersMissed: number;
   bestTip: number;
+  throwsCompleted: number;
+  dunkThrows: number;
+  catsChased: number;
+  dashesUsed: number;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -448,12 +523,21 @@ export function createDapurState(
       smoothX: 0,
       smoothY: 0,
       actionHeld: false,
+      actionJustPressed: false,
+      dashTimerSec: 0,
+      dashCooldownSec: 0,
+      dashDirX: 0,
+      dashDirY: -1,
       chopAudioTimerSec: 0,
       heldItem: null,
       targetCol: null,
       targetRow: null,
       targetMovingIndex: null,
       completedSteps: 0,
+      mood: 'normal',
+      moodTimerSec: 0,
+      bubbleText: null,
+      bubbleTimerSec: 0,
     };
   });
 
@@ -483,11 +567,18 @@ export function createDapurState(
     nextOrderId: 1,
     orderSpawnTimerSec: config.orderSpawnIntervalSec,
     pendingPlateReturns: [],
+    thrownItems: [],
+    floorItems: [],
+    nextProjectileId: 1,
     teamScore: 0,
     combo: 0,
     ordersServed: 0,
     ordersMissed: 0,
     bestTip: 0,
+    throwsCompleted: 0,
+    dunkThrows: 0,
+    catsChased: 0,
+    dashesUsed: 0,
   };
 
   for (let i = 0; i < config.initialOrders; i += 1) {
@@ -521,7 +612,50 @@ export function setDapurActionHold(
 ): void {
   const chef = state.chefs.find((c) => c.playerId === playerId);
   if (!chef) return;
+  if (held && !chef.actionHeld) {
+    chef.actionJustPressed = true;
+  }
   chef.actionHeld = held;
+}
+
+export function setChefBubble(
+  chef: ChefEntity,
+  text: string,
+  durationSec = 1.6,
+  mood?: ChefMood,
+): void {
+  chef.bubbleText = text;
+  chef.bubbleTimerSec = durationSec;
+  if (mood) {
+    chef.mood = mood;
+    chef.moodTimerSec = Math.max(chef.moodTimerSec, durationSec * 0.75);
+  }
+}
+
+export function getChefSecondaryActionMode(
+  state: DapurState,
+  chef: ChefEntity,
+): ChefSecondaryActionMode {
+  if (chef.targetCol !== null && chef.targetRow !== null) {
+    const st = state.stations.get(tileKey(chef.targetCol, chef.targetRow));
+    if (st) {
+      if (
+        st.type === 'talenan' &&
+        st.item?.kind === 'ingredient' &&
+        st.item.prep === 'raw' &&
+        INGREDIENT_CATALOG[st.item.id].choppable
+      ) {
+        return 'chop';
+      }
+      if (st.type === 'wastafel' && st.dirtyPlateCount > 0) {
+        return 'wash';
+      }
+    }
+  }
+  if (chef.heldItem?.kind === 'ingredient') {
+    return 'throw';
+  }
+  return 'dash';
 }
 
 /**
@@ -815,6 +949,7 @@ export function interactPrimaryPure(
         if (dot >= 0.35) {
           mate.heldItem = chef.heldItem;
           chef.heldItem = null;
+          setChefBubble(mate, 'Siap bos!', 1.2, 'celebrate');
           events.push({
             type: 'handover',
             fromPlayerId: chef.playerId,
@@ -830,6 +965,30 @@ export function interactPrimaryPure(
       }
     }
     return events;
+  }
+
+  // 1b. Pick up a dropped floor item if chef has empty hands and no station directly targeted
+  if (!targetStation && !chef.heldItem && state.floorItems.length > 0) {
+    let bestIdx = -1;
+    let bestDist = state.config.floorPickupReach;
+    for (let i = 0; i < state.floorItems.length; i += 1) {
+      const fi = state.floorItems[i]!;
+      const d = Math.hypot(fi.x - chef.x, fi.y - chef.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      const picked = state.floorItems.splice(bestIdx, 1)[0]!;
+      chef.heldItem = picked.item;
+      events.push({
+        type: 'item_picked',
+        playerId,
+        label: formatHeldItemLabel(picked.item, state.recipes).label,
+      });
+      return events;
+    }
   }
 
   if (!targetStation) return events;
@@ -1458,6 +1617,314 @@ function stepMatiLampuHazard(
   }
 }
 
+function findNearestWalkableFloor(
+  state: DapurState,
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  const clampedX = clamp(x, 1.2, state.level.cols - 1.2);
+  const clampedY = clamp(y, 1.2, state.level.rows - 1.2);
+  const col = Math.floor(clampedX);
+  const row = Math.floor(clampedY);
+  if (!state.stations.has(tileKey(col, row))) {
+    return { x: clampedX, y: clampedY };
+  }
+  for (let rad = 1; rad <= 3; rad += 1) {
+    for (let dr = -rad; dr <= rad; dr += 1) {
+      for (let dc = -rad; dc <= rad; dc += 1) {
+        const nc = col + dc;
+        const nr = row + dr;
+        if (nc < 1 || nc >= state.level.cols - 1 || nr < 1 || nr >= state.level.rows - 1) continue;
+        if (!state.stations.has(tileKey(nc, nr))) {
+          return { x: nc + 0.5, y: nr + 0.5 };
+        }
+      }
+    }
+  }
+  return { x: state.level.cols * 0.5, y: state.level.rows * 0.5 };
+}
+
+/**
+ * Pure helper computing where a thrown ingredient from `chef` will land along its facing vector.
+ * Stops early if it aims directly at a teammate or a compatible cookware/counter target.
+ */
+export function computeThrowTarget(
+  state: DapurState,
+  chef: ChefEntity,
+): { x: number; y: number; assistType: 'teammate' | 'cookware' | 'counter' | 'floor' } {
+  const len = Math.hypot(chef.facingX, chef.facingY) || 1;
+  const dirX = chef.facingX / len;
+  const dirY = chef.facingY / len;
+  const maxDist = state.config.throwDistanceTiles;
+
+  // 1. Check aim assist toward an empty-handed teammate in a forward cone
+  let bestMate: ChefEntity | null = null;
+  let bestMateScore = Infinity;
+  for (const mate of state.chefs) {
+    if (mate.playerId === chef.playerId || mate.heldItem !== null) continue;
+    const dx = mate.x - chef.x;
+    const dy = mate.y - chef.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.7 || dist > maxDist + 0.55) continue;
+    const dot = (dx * dirX + dy * dirY) / dist;
+    if (dot < 0.78) continue;
+    const score = dist * (1.2 - dot);
+    if (score < bestMateScore) {
+      bestMateScore = score;
+      bestMate = mate;
+    }
+  }
+  if (bestMate) {
+    return { x: bestMate.x, y: bestMate.y, assistType: 'teammate' };
+  }
+
+  // 2. Ray-march along throw line to detect wall stop or direct station landing
+  const steps = 16;
+  let lastValidX = chef.x + dirX * 0.8;
+  let lastValidY = chef.y + dirY * 0.8;
+
+  for (let i = 2; i <= steps; i += 1) {
+    const dist = (i / steps) * maxDist;
+    const px = clamp(chef.x + dirX * dist, 0.5, state.level.cols - 0.5);
+    const py = clamp(chef.y + dirY * dist, 0.5, state.level.rows - 0.5);
+    const st = state.stations.get(tileKey(Math.floor(px), Math.floor(py)));
+
+    if (st?.type === 'wall') {
+      return { x: lastValidX, y: lastValidY, assistType: 'floor' };
+    }
+
+    // Direct dunk assist if aiming at a stove/grill cookware that accepts the held ingredient
+    if (
+      chef.heldItem?.kind === 'ingredient' &&
+      st &&
+      st.item?.kind === 'cookware' &&
+      st.item.state === 'idle' &&
+      canAddIngredientToContainer(
+        state.recipes,
+        st.item.ingredients,
+        { id: chef.heldItem.id, prep: chef.heldItem.prep },
+        st.item.cookware,
+      )
+    ) {
+      return { x: st.col + 0.5, y: st.row + 0.5, assistType: 'cookware' };
+    }
+
+    lastValidX = px;
+    lastValidY = py;
+  }
+
+  const endSt = state.stations.get(tileKey(Math.floor(lastValidX), Math.floor(lastValidY)));
+  if (endSt && (endSt.type === 'meja_kosong' || endSt.type === 'conveyor' || endSt.type === 'talenan')) {
+    return { x: endSt.col + 0.5, y: endSt.row + 0.5, assistType: 'counter' };
+  }
+  return { x: lastValidX, y: lastValidY, assistType: 'floor' };
+}
+
+function dropItemToFloor(state: DapurState, x: number, y: number, item: HeldItem): void {
+  const spot = findNearestWalkableFloor(state, x, y);
+  // Keep floor clean (max 8 items)
+  if (state.floorItems.length >= 8) {
+    state.floorItems.shift();
+  }
+  state.floorItems.push({
+    id: state.nextProjectileId++,
+    x: spot.x,
+    y: spot.y,
+    item,
+    ageSec: 0,
+  });
+}
+
+function tryDeliverThrownItemToSlot(
+  state: DapurState,
+  proj: ThrownItemEntity,
+  slot: { item: HeldItem | null },
+  col: number,
+  row: number,
+  allowEmptyPlace: boolean,
+  events: DapurSimEvent[],
+): boolean {
+  const onCounter = slot.item;
+  if (!onCounter && allowEmptyPlace) {
+    slot.item = proj.item;
+    state.throwsCompleted += 1;
+    events.push({
+      type: 'throw_landed',
+      ingredientId: proj.item.id,
+      x: col + 0.5,
+      y: row + 0.5,
+      onCounter: true,
+    });
+    return true;
+  }
+
+  if (onCounter?.kind === 'cookware') {
+    if (tryAddIngredientToCookware(state.recipes, onCounter, proj.item)) {
+      state.throwsCompleted += 1;
+      state.dunkThrows += 1;
+      state.teamScore += state.config.throwDunkBonus;
+      const thrower = state.chefs.find((c) => c.playerId === proj.fromPlayerId);
+      if (thrower) {
+        thrower.completedSteps += 1;
+        setChefBubble(thrower, 'SLAM DUNK! 🔥', 1.5, 'celebrate');
+      }
+      events.push({
+        type: 'throw_dunked',
+        fromPlayerId: proj.fromPlayerId,
+        ingredientId: proj.item.id,
+        col,
+        row,
+        bonus: state.config.throwDunkBonus,
+      });
+      if (onCounter.state === 'ready' && onCounter.dishId) {
+        events.push({ type: 'cook_ready', col, row, dishId: onCounter.dishId });
+      }
+      return true;
+    }
+  }
+
+  if (onCounter?.kind === 'plate') {
+    if (tryCombineIngredientOntoPlate(state.recipes, onCounter, proj.item)) {
+      state.throwsCompleted += 1;
+      state.dunkThrows += 1;
+      state.teamScore += state.config.throwDunkBonus;
+      const thrower = state.chefs.find((c) => c.playerId === proj.fromPlayerId);
+      if (thrower) {
+        thrower.completedSteps += 1;
+        setChefBubble(thrower, 'TEPAT PIRING! 🎯', 1.5, 'celebrate');
+      }
+      events.push({
+        type: 'throw_dunked',
+        fromPlayerId: proj.fromPlayerId,
+        ingredientId: proj.item.id,
+        col,
+        row,
+        bonus: state.config.throwDunkBonus,
+      });
+      if (onCounter.dishId) {
+        events.push({ type: 'plate_clink', col, row });
+      }
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function stepThrownItems(state: DapurState, dt: number, events: DapurSimEvent[]): void {
+  const peak = state.config.throwPeakHeight;
+
+  for (let i = state.thrownItems.length - 1; i >= 0; i -= 1) {
+    const proj = state.thrownItems[i]!;
+    proj.elapsedSec += dt;
+    proj.spinAngle += dt * 11;
+    const t = clamp(proj.elapsedSec / Math.max(0.05, proj.durationSec), 0, 1);
+
+    proj.x = proj.startX + (proj.targetX - proj.startX) * t;
+    proj.y = proj.startY + (proj.targetY - proj.startY) * t;
+    proj.z = 4 * peak * t * (1 - t);
+
+    // Mid-flight catch by an empty-handed teammate
+    if (t >= 0.18) {
+      let caughtBy: ChefEntity | null = null;
+      for (const mate of state.chefs) {
+        if (mate.playerId === proj.fromPlayerId || mate.heldItem !== null) continue;
+        const d = Math.hypot(mate.x - proj.x, mate.y - proj.y);
+        if (d <= 0.78) {
+          caughtBy = mate;
+          break;
+        }
+      }
+      if (caughtBy) {
+        caughtBy.heldItem = proj.item;
+        caughtBy.completedSteps += 1;
+        state.throwsCompleted += 1;
+        setChefBubble(caughtBy, 'Cakep operannya! 🎯', 1.4, 'celebrate');
+        events.push({
+          type: 'throw_caught',
+          fromPlayerId: proj.fromPlayerId,
+          toPlayerId: caughtBy.playerId,
+          ingredientId: proj.item.id,
+          x: caughtBy.x,
+          y: caughtBy.y,
+        });
+        state.thrownItems.splice(i, 1);
+        continue;
+      }
+    }
+
+    if (t < 1) continue;
+
+    // Landed!
+    state.thrownItems.splice(i, 1);
+
+    // 1. Check moving counter tile under landing point
+    let delivered = false;
+    if (state.movingCounter) {
+      for (let m = 0; m < state.movingCounter.tiles.length; m += 1) {
+        const pos = getMovingTileCoords(state.movingCounter, m);
+        if (
+          proj.x >= pos.x &&
+          proj.x <= pos.x + 1 &&
+          proj.y >= pos.y &&
+          proj.y <= pos.y + 1
+        ) {
+          delivered = tryDeliverThrownItemToSlot(
+            state,
+            proj,
+            state.movingCounter.tiles[m]!,
+            Math.round(pos.x),
+            Math.round(pos.y),
+            true,
+            events,
+          );
+          break;
+        }
+      }
+    }
+    if (delivered) continue;
+
+    // 2. Check static station under landing point
+    const col = Math.floor(proj.x);
+    const row = Math.floor(proj.y);
+    const st = state.stations.get(tileKey(col, row));
+
+    if (st) {
+      if (st.type === 'tempat_sampah') {
+        events.push({
+          type: 'throw_landed',
+          ingredientId: proj.item.id,
+          x: st.col + 0.5,
+          y: st.row + 0.5,
+          onCounter: true,
+        });
+        continue;
+      }
+      const allowEmpty =
+        st.type === 'meja_kosong' ||
+        st.type === 'conveyor' ||
+        (st.type === 'talenan' && INGREDIENT_CATALOG[proj.item.id].choppable);
+      if (tryDeliverThrownItemToSlot(state, proj, st, st.col, st.row, allowEmpty, events)) {
+        continue;
+      }
+    }
+
+    // 3. Fallback: land cleanly on nearest walkable floor so ingredients are never lost
+    dropItemToFloor(state, proj.x, proj.y, proj.item);
+    events.push({
+      type: 'throw_landed',
+      ingredientId: proj.item.id,
+      x: proj.x,
+      y: proj.y,
+      onCounter: false,
+    });
+  }
+
+  for (const fi of state.floorItems) {
+    fi.ageSec += dt;
+  }
+}
+
 /**
  * Advances Dapur Rusuh by ONE deterministic fixed timestep (1/60s).
  */
@@ -1502,7 +1969,72 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
   // Tick Kucing Lewat hazard (alley cat loves sneaking around even in the dark!)
   stepKucingLewatHazard(state, dt, freqMult, events);
 
-  // Move chefs
+  // Update interaction targets BEFORE checking B edge-press so chop/wash takes priority over throw/dash
+  updateAllInteractionTargets(state);
+
+  // Process B edge-press: Throw ingredient OR Dash (only when NOT at a workable talenan/wastafel)
+  for (const chef of state.chefs) {
+    chef.dashCooldownSec = Math.max(0, chef.dashCooldownSec - dt);
+    chef.dashTimerSec = Math.max(0, chef.dashTimerSec - dt);
+    chef.moodTimerSec = Math.max(0, chef.moodTimerSec - dt);
+    chef.bubbleTimerSec = Math.max(0, chef.bubbleTimerSec - dt);
+    if (chef.bubbleTimerSec <= 0) chef.bubbleText = null;
+
+    if (!chef.actionJustPressed) continue;
+    chef.actionJustPressed = false;
+
+    const mode = getChefSecondaryActionMode(state, chef);
+    if ((mode === 'chop' || mode === 'wash') && !stationsPaused) {
+      // Let hold-B chop/wash loop below handle it
+      continue;
+    }
+
+    if (mode === 'throw' && chef.heldItem?.kind === 'ingredient') {
+      const target = computeThrowTarget(state, chef);
+      const thrownIng = chef.heldItem;
+      chef.heldItem = null;
+      state.thrownItems.push({
+        id: state.nextProjectileId++,
+        fromPlayerId: chef.playerId,
+        item: thrownIng,
+        startX: chef.x,
+        startY: chef.y,
+        targetX: target.x,
+        targetY: target.y,
+        x: chef.x,
+        y: chef.y,
+        z: 0.35,
+        elapsedSec: 0,
+        durationSec: cfg.throwDurationSec,
+        spinAngle: 0,
+      });
+      setChefBubble(
+        chef,
+        target.assistType === 'cookware' ? 'Masuk panci! 🎯' : 'Tangkap! ✋',
+        1.1,
+        'dash',
+      );
+      events.push({
+        type: 'item_thrown',
+        playerId: chef.playerId,
+        ingredientId: thrownIng.id,
+        x: chef.x,
+        y: chef.y,
+      });
+    } else if (chef.dashCooldownSec <= 0) {
+      const flen = Math.hypot(chef.facingX, chef.facingY) || 1;
+      chef.dashDirX = chef.facingX / flen;
+      chef.dashDirY = chef.facingY / flen;
+      chef.dashTimerSec = cfg.dashDurationSec;
+      chef.dashCooldownSec = cfg.dashCooldownSec;
+      state.dashesUsed += 1;
+      chef.mood = 'dash';
+      chef.moodTimerSec = 0.35;
+      events.push({ type: 'chef_dash', playerId: chef.playerId, x: chef.x, y: chef.y });
+    }
+  }
+
+  // Move chefs (including active Dash burst!)
   for (const chef of state.chefs) {
     const alpha = clamp(cfg.inputSmoothing * dt, 0, 1);
     chef.smoothX += (chef.rawInputX - chef.smoothX) * alpha;
@@ -1512,12 +2044,52 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
     chef.pushVx *= pushDecay;
     chef.pushVy *= pushDecay;
 
-    chef.vx = chef.smoothX * cfg.moveSpeed;
-    chef.vy = chef.smoothY * cfg.moveSpeed;
+    if (chef.dashTimerSec > 0) {
+      const dashSpeed = cfg.moveSpeed * cfg.dashSpeedMult;
+      chef.vx = chef.dashDirX * dashSpeed;
+      chef.vy = chef.dashDirY * dashSpeed;
+    } else {
+      chef.vx = chef.smoothX * cfg.moveSpeed;
+      chef.vy = chef.smoothY * cfg.moveSpeed;
+    }
 
     chef.x += (chef.vx + chef.pushVx) * dt;
     chef.y += (chef.vy + chef.pushVy) * dt;
     resolveCircleVsSolidTiles(state, chef);
+
+    // Active cat counterplay: dashing into the alley cat chases it away & recovers stolen loot!
+    if (chef.dashTimerSec > 0 && state.cat) {
+      const cat = state.cat;
+      const distToCat = Math.hypot(cat.x - chef.x, cat.y - chef.y);
+      if (distToCat <= 1.15 && (cat.phase === 'stalking' || cat.stolenItem !== null)) {
+        let recoveredItem = false;
+        if (cat.stolenItem) {
+          if (!chef.heldItem) {
+            chef.heldItem = cat.stolenItem;
+          } else {
+            dropItemToFloor(state, cat.x, cat.y, cat.stolenItem);
+          }
+          cat.stolenItem = null;
+          recoveredItem = true;
+        }
+        cat.phase = 'fleeing';
+        cat.speedTilesPerSec = Math.max(cat.speedTilesPerSec, 5.2);
+        cat.exitX = cat.x < state.level.cols * 0.5 ? -1.1 : state.level.cols + 1.1;
+        cat.exitY = cat.y;
+        state.catsChased += 1;
+        state.teamScore += cfg.catChaseBonus;
+        chef.completedSteps += 1;
+        setChefBubble(chef, 'Hush meong! 💨', 1.5, 'celebrate');
+        events.push({
+          type: 'cat_chased',
+          playerId: chef.playerId,
+          x: cat.x,
+          y: cat.y,
+          recoveredItem,
+          bonus: cfg.catChaseBonus,
+        });
+      }
+    }
 
     if (chef.heldItem?.kind === 'cookware' && !stationsPaused) {
       tickCookware(chef.heldItem, false, Math.floor(chef.x), Math.floor(chef.y), dt, cfg, events);
@@ -1545,20 +2117,25 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
       a.y -= ny * overlap * 0.5;
       b.x += nx * overlap * 0.5;
       b.y += ny * overlap * 0.5;
-      a.pushVx -= nx * cfg.softPushForce;
-      a.pushVy -= ny * cfg.softPushForce;
-      b.pushVx += nx * cfg.softPushForce;
-      b.pushVy += ny * cfg.softPushForce;
+      const bumpScale = a.dashTimerSec > 0 || b.dashTimerSec > 0 ? 1.55 : 1;
+      a.pushVx -= nx * cfg.softPushForce * bumpScale;
+      a.pushVy -= ny * cfg.softPushForce * bumpScale;
+      b.pushVx += nx * cfg.softPushForce * bumpScale;
+      b.pushVy += ny * cfg.softPushForce * bumpScale;
 
       resolveCircleVsSolidTiles(state, a);
       resolveCircleVsSolidTiles(state, b);
     }
   }
 
-  // Update targeted interaction tile for every chef
+  // Step flying thrown ingredients
+  stepThrownItems(state, dt, events);
+
+  // Update targeted interaction tile for every chef after movement
   updateAllInteractionTargets(state);
 
   // Process Hold-B work actions & cooking timers (paused during Mati Lampu!)
+  let anyBurnDanger = false;
   if (!stationsPaused) {
     for (const chef of state.chefs) {
       chef.chopAudioTimerSec = Math.max(0, chef.chopAudioTimerSec - dt);
@@ -1572,6 +2149,8 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
         st.item.prep === 'raw' &&
         INGREDIENT_CATALOG[st.item.id].choppable
       ) {
+        chef.mood = 'working';
+        chef.moodTimerSec = 0.15;
         st.workProgress = Math.min(1, st.workProgress + dt / cfg.chopDurationSec);
         if (chef.chopAudioTimerSec <= 0) {
           chef.chopAudioTimerSec = 0.28;
@@ -1581,9 +2160,12 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
           st.item.prep = 'chopped';
           st.workProgress = 0;
           chef.completedSteps += 1;
+          setChefBubble(chef, 'Siap masak! 🔪', 1.1, 'celebrate');
           events.push({ type: 'chop_complete', playerId: chef.playerId, col: st.col, row: st.row });
         }
       } else if (st.type === 'wastafel' && st.dirtyPlateCount > 0) {
+        chef.mood = 'working';
+        chef.moodTimerSec = 0.15;
         st.workProgress = Math.min(1, st.workProgress + dt / cfg.washDurationSec);
         if (st.workProgress >= 1) {
           st.dirtyPlateCount -= 1;
@@ -1591,6 +2173,7 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
           const rack = findStationByType(state, 'rak_piring');
           if (rack) rack.cleanPlateCount += 1;
           chef.completedSteps += 1;
+          setChefBubble(chef, 'Kinclong! 🫧', 1.1, 'celebrate');
           events.push({ type: 'wash_complete', playerId: chef.playerId, col: st.col, row: st.row });
           events.push({ type: 'plate_clink', col: st.col, row: st.row });
         }
@@ -1602,6 +2185,9 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
       if (st.item?.kind === 'cookware') {
         const heated = isCookwareHeatedStation(st.type, st.item.cookware);
         tickCookware(st.item, heated, st.col, st.row, dt, cfg, events);
+        if (st.item.state === 'warning' || st.item.state === 'burnt') {
+          anyBurnDanger = true;
+        }
       }
     }
 
@@ -1614,6 +2200,18 @@ export function stepDapurSimulation(state: DapurState, dt: number): DapurSimEven
           tickCookware(tile.item, false, Math.round(pos.x), Math.round(pos.y), dt, cfg, events);
         }
       }
+    }
+  }
+
+  // Update dynamic chef mood expressions
+  for (const chef of state.chefs) {
+    if (chef.moodTimerSec > 0) continue;
+    if (anyBurnDanger || state.blackoutRemainingSec > 0) {
+      chef.mood = 'panic';
+    } else if (chef.heldItem) {
+      chef.mood = 'carrying';
+    } else {
+      chef.mood = 'normal';
     }
   }
 
@@ -1688,6 +2286,10 @@ export function buildDapurSummary(state: DapurState): DapurMatchSummary {
     ordersServed: state.ordersServed,
     ordersMissed: state.ordersMissed,
     bestTip: state.bestTip,
+    throwsCompleted: state.throwsCompleted,
+    dunkThrows: state.dunkThrows,
+    catsChased: state.catsChased,
+    dashesUsed: state.dashesUsed,
     mvpPlayerId: mvp?.playerId ?? null,
     mvpPlayerName: mvp?.name ?? null,
     mvpSteps: mvp?.completedSteps ?? 0,

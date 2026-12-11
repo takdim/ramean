@@ -36,6 +36,17 @@ export const DAPUR_RUSUH_CONFIG = {
   // Hazard defaults & Mode Kacau multiplier
   chaosHazardMultiplier: 2.0,
   defaultBlackoutDurationSec: 5.0,
+
+  // Active 3D Overcooked mechanics: Dash, Throw & Cat Chase
+  dashSpeedMult: 2.35,
+  dashDurationSec: 0.16,
+  dashCooldownSec: 1.05,
+  throwDistanceTiles: 3.3,
+  throwDurationSec: 0.36,
+  throwPeakHeight: 1.35,
+  throwDunkBonus: 15,
+  catChaseBonus: 25,
+  floorPickupReach: 1.05,
 } as const;
 
 export type DapurRusuhConfig = {
@@ -67,6 +78,15 @@ export type DapurRusuhConfig = {
   readonly maxComboTip: number;
   readonly chaosHazardMultiplier: number;
   readonly defaultBlackoutDurationSec: number;
+  readonly dashSpeedMult: number;
+  readonly dashDurationSec: number;
+  readonly dashCooldownSec: number;
+  readonly throwDistanceTiles: number;
+  readonly throwDurationSec: number;
+  readonly throwPeakHeight: number;
+  readonly throwDunkBonus: number;
+  readonly catChaseBonus: number;
+  readonly floorPickupReach: number;
 };
 
 export type IngredientId =

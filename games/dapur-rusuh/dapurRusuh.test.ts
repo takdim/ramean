@@ -564,4 +564,125 @@ describe('Dapur Rusuh cooperative simulation & pure kitchen rules', () => {
     expect(isLevelUnlocked(1, ALL_LEVELS, progress)).toBe(true);
     expect(isLevelUnlocked(2, ALL_LEVELS, progress)).toBe(false);
   });
+
+  it('supports 3D ingredient throwing (teammate catch, slam-dunk into pot, and floor pickup)', () => {
+    const state = createDapurState(makeChefs(2), level, 909, { countdownSec: 0 });
+    const p1 = state.chefs[0]!;
+    const p2 = state.chefs[1]!;
+
+    // 1) Throw chopped sawi from p1 to teammate p2 -> mid-flight catch!
+    p1.x = 3.0;
+    p1.y = 2.5;
+    p1.facingX = 1;
+    p1.facingY = 0;
+    p1.heldItem = { kind: 'ingredient', id: 'sawi', prep: 'chopped' };
+
+    p2.x = 5.4;
+    p2.y = 2.5;
+    p2.heldItem = null;
+
+    setDapurActionHold(state, 'p1', true);
+    let sawThrown = false;
+    let sawCaught = false;
+    for (let i = 0; i < 30; i += 1) {
+      const evs = stepDapurSimulation(state, DAPUR_RUSUH_CONFIG.fixedDt);
+      if (evs.some((e) => e.type === 'item_thrown')) sawThrown = true;
+      if (evs.some((e) => e.type === 'throw_caught')) sawCaught = true;
+    }
+    setDapurActionHold(state, 'p1', false);
+
+    expect(sawThrown).toBe(true);
+    expect(sawCaught).toBe(true);
+    expect(p1.heldItem).toBeNull();
+    expect(p2.heldItem).toEqual({ kind: 'ingredient', id: 'sawi', prep: 'chopped' });
+    expect(state.throwsCompleted).toBe(1);
+
+    // 2) Slam-dunk throw directly into pot on kompor (col 1, row 0)!
+    p1.x = 1.5;
+    p1.y = 2.5;
+    p1.facingX = 0;
+    p1.facingY = -1;
+    p1.heldItem = { kind: 'ingredient', id: 'mie', prep: 'raw' };
+
+    setDapurActionHold(state, 'p1', true);
+    let sawDunk = false;
+    for (let i = 0; i < 35; i += 1) {
+      const evs = stepDapurSimulation(state, DAPUR_RUSUH_CONFIG.fixedDt);
+      if (evs.some((e) => e.type === 'throw_dunked')) sawDunk = true;
+    }
+    setDapurActionHold(state, 'p1', false);
+
+    expect(sawDunk).toBe(true);
+    expect(state.dunkThrows).toBe(1);
+    expect(state.teamScore).toBeGreaterThanOrEqual(DAPUR_RUSUH_CONFIG.throwDunkBonus);
+    const pot = state.stations.get(tileKey(1, 0))!.item as CookwareItem;
+    expect(pot.ingredients).toEqual([{ id: 'mie', prep: 'raw' }]);
+
+    // 3) Throw onto open floor & pick up cleanly with Button A
+    p2.x = 10.5;
+    p2.y = 6.5;
+    p1.x = 4.0;
+    p1.y = 6.5;
+    p1.facingX = 1;
+    p1.facingY = 0;
+    p1.heldItem = { kind: 'ingredient', id: 'telur', prep: 'raw' };
+
+    setDapurActionHold(state, 'p1', true);
+    for (let i = 0; i < 35; i += 1) {
+      stepDapurSimulation(state, DAPUR_RUSUH_CONFIG.fixedDt);
+    }
+    setDapurActionHold(state, 'p1', false);
+
+    expect(state.floorItems.length).toBe(1);
+    const dropped = state.floorItems[0]!;
+    p1.x = dropped.x - 0.3;
+    p1.y = dropped.y;
+    p1.heldItem = null;
+    const pickEvs = interactPrimaryPure(state, 'p1');
+    expect(pickEvs.some((e) => e.type === 'item_picked')).toBe(true);
+    expect(p1.heldItem).toEqual({ kind: 'ingredient', id: 'telur', prep: 'raw' });
+    expect(state.floorItems.length).toBe(0);
+  });
+
+  it('triggers Chef Dash on Button B and scares away Kucing Lewat while recovering stolen items', () => {
+    const lvl4 = getLevelDefinition('gang-kucing');
+    const state = createDapurState(makeChefs(2), lvl4, 414, { countdownSec: 0 });
+    const chef = state.chefs[0]!;
+    chef.x = 4.0;
+    chef.y = 2.5;
+    chef.facingX = 1;
+    chef.facingY = 0;
+    chef.heldItem = null;
+
+    // Place alley cat right ahead carrying a stolen raw ayam
+    state.cat = {
+      x: 5.2,
+      y: 2.5,
+      facingX: -1,
+      speedTilesPerSec: 2.5,
+      phase: 'stalking',
+      targetKey: null,
+      exitX: -1,
+      exitY: 2.5,
+      stolenItem: { kind: 'ingredient', id: 'ayam', prep: 'raw' },
+    };
+
+    setDapurActionHold(state, 'p1', true);
+    let sawDash = false;
+    let sawChased = false;
+    for (let i = 0; i < 15; i += 1) {
+      const evs = stepDapurSimulation(state, DAPUR_RUSUH_CONFIG.fixedDt);
+      if (evs.some((e) => e.type === 'chef_dash')) sawDash = true;
+      if (evs.some((e) => e.type === 'cat_chased' && e.recoveredItem)) sawChased = true;
+    }
+    setDapurActionHold(state, 'p1', false);
+
+    expect(sawDash).toBe(true);
+    expect(sawChased).toBe(true);
+    expect(state.catsChased).toBe(1);
+    expect(state.dashesUsed).toBe(1);
+    expect(chef.heldItem).toEqual({ kind: 'ingredient', id: 'ayam', prep: 'raw' });
+    expect(state.cat?.phase).toBe('fleeing');
+    expect(state.teamScore).toBeGreaterThanOrEqual(DAPUR_RUSUH_CONFIG.catChaseBonus);
+  });
 });

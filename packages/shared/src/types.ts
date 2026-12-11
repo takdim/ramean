@@ -9,6 +9,7 @@ export type ControllerType =
   | 'joystick+2buttons'
   | 'gesture+button'
   | 'racing'
+  | 'draw'
   | 'button'
   | 'text';
 
@@ -78,12 +79,39 @@ export interface GameResult {
   dnf?: boolean;
 }
 
+export type DrawInputData =
+  | {
+      type: 'draw';
+      action: 'stroke';
+      strokeId: string;
+      color: string;
+      size: number;
+      points: Array<[number, number]>;
+      isStart?: boolean;
+      isEnd?: boolean;
+    }
+  | {
+      type: 'draw';
+      action: 'undo' | 'clear';
+    }
+  | {
+      type: 'draw';
+      action: 'pick_word';
+      wordIndex: number;
+    }
+  | {
+      type: 'draw';
+      action: 'react';
+      emoji: string;
+    };
+
 export type PlayerInputData =
   | { type: 'choice'; choiceIndex: number; clientTimestamp?: number }
   | { type: 'joystick'; x: number; y: number; angle: number; force: number; action?: boolean }
   | { type: 'button'; buttonId: string; pressed: boolean }
   | { type: 'text'; text: string }
-  | { type: 'buzz' };
+  | { type: 'buzz' }
+  | DrawInputData;
 
 export type SfxName =
   | 'tick'
@@ -182,6 +210,37 @@ export type HostFeedbackPayload =
       graceLeftSec: number;
       bestLapMs: number | null;
       gapText: string;
+    }
+  | {
+      type: 'draw:state';
+      phase: 'countdown' | 'choosing' | 'drawing' | 'turn_reveal' | 'finished';
+      role: 'drawer' | 'guesser';
+      turnIndex: number;
+      totalTurns: number;
+      round: number;
+      totalRounds: number;
+      drawerName: string;
+      categoryLabel: string;
+      timeLeftSec: number;
+      durationSec: number;
+      hintText: string;
+      wordChoices?: Array<{ word: string; category: string; difficulty: 'mudah' | 'sedang' | 'susah' }>;
+      secretWord?: string;
+      revealedWord?: string;
+      guessedCount: number;
+      totalGuessers: number;
+      hasGuessed: boolean;
+      score: number;
+      rank: number;
+      pointsEarned?: number;
+      instructions?: string;
+    }
+  | {
+      type: 'draw:guess_result';
+      status: 'correct' | 'close' | 'wrong';
+      guess: string;
+      pointsEarned?: number;
+      message: string;
     }
   | {
       type: 'haptic';

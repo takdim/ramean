@@ -27,9 +27,9 @@ export function getSocket(): RameanSocket {
 
 /**
  * Throttles outgoing controller input to at most 30 msgs/sec (INPUT_THROTTLE_MS).
- * Discrete inputs (button/choice/buzz/text) use an independent channel from
- * continuous joystick updates so a DORONG press is never overwritten or dropped
- * while the player is steering.
+ * Discrete inputs (button/choice/buzz/text/undo/clear) use an independent channel from
+ * continuous joystick and drawing stroke updates so taps and guesses are never dropped.
+ * Drawing strokes with the same strokeId merge their points when coalesced so no ink is lost.
  */
 export function createInputSender(socket: RameanSocket, code: string) {
   let lastContinuousAt = 0;
@@ -38,15 +38,48 @@ export function createInputSender(socket: RameanSocket, code: string) {
 
   let lastDiscreteAt = 0;
 
+  const isContinuousInput = (data: PlayerInputData): boolean =>
+    data.type === 'joystick' || (data.type === 'draw' && data.action === 'stroke');
+
   const flushContinuous = (data: PlayerInputData) => {
     lastContinuousAt = performance.now();
     socket.emit('player:input', { code, data });
   };
 
+  const mergeContinuous = (
+    prev: PlayerInputData | null,
+    next: PlayerInputData,
+  ): PlayerInputData => {
+    if (
+      prev &&
+      prev.type === 'draw' &&
+      prev.action === 'stroke' &&
+      next.type === 'draw' &&
+      next.action === 'stroke' &&
+      prev.strokeId === next.strokeId
+    ) {
+      return {
+        ...prev,
+        points: [...prev.points, ...next.points],
+        isStart: prev.isStart || next.isStart,
+        isEnd: prev.isEnd || next.isEnd,
+      };
+    }
+    return next;
+  };
+
   const send = (data: PlayerInputData) => {
     const now = performance.now();
 
-    if (data.type !== 'joystick') {
+    if (!isContinuousInput(data)) {
+      // Flush any buffered drawing stroke before sending undo/clear/etc.
+      if (pendingContinuous && pendingContinuous.type === 'draw' && continuousTimer !== null) {
+        window.clearTimeout(continuousTimer);
+        continuousTimer = null;
+        const buffered = pendingContinuous;
+        pendingContinuous = null;
+        flushContinuous(buffered);
+      }
       if (now - lastDiscreteAt < INPUT_THROTTLE_MS) return;
       lastDiscreteAt = now;
       socket.emit('player:input', { code, data });
@@ -54,19 +87,23 @@ export function createInputSender(socket: RameanSocket, code: string) {
     }
 
     const elapsed = now - lastContinuousAt;
-    if (elapsed >= INPUT_THROTTLE_MS) {
+    const isDifferentStroke =
+      pendingContinuous &&
+      pendingContinuous.type === 'draw' &&
+      pendingContinuous.action === 'stroke' &&
+      data.type === 'draw' &&
+      data.action === 'stroke' &&
+      pendingContinuous.strokeId !== data.strokeId;
+
+    if (isDifferentStroke && pendingContinuous) {
       if (continuousTimer !== null) {
         window.clearTimeout(continuousTimer);
         continuousTimer = null;
       }
+      const prevStroke = pendingContinuous;
       pendingContinuous = null;
-      flushContinuous(data);
-      return;
-    }
-
-    // Coalesce rapid joystick updates so the latest vector/release always goes out
-    pendingContinuous = data;
-    if (continuousTimer === null) {
+      flushContinuous(prevStroke);
+      pendingContinuous = data;
       continuousTimer = window.setTimeout(() => {
         continuousTimer = null;
         if (pendingContinuous) {
@@ -74,7 +111,31 @@ export function createInputSender(socket: RameanSocket, code: string) {
           pendingContinuous = null;
           flushContinuous(next);
         }
-      }, INPUT_THROTTLE_MS - elapsed);
+      }, INPUT_THROTTLE_MS + 4);
+      return;
+    }
+
+    if (elapsed >= INPUT_THROTTLE_MS && !pendingContinuous) {
+      if (continuousTimer !== null) {
+        window.clearTimeout(continuousTimer);
+        continuousTimer = null;
+      }
+      flushContinuous(data);
+      return;
+    }
+
+    // Coalesce rapid updates (merging points for the same drawing strokeId)
+    pendingContinuous = mergeContinuous(pendingContinuous, data);
+    if (continuousTimer === null) {
+      const delay = Math.max(4, INPUT_THROTTLE_MS + 2 - elapsed);
+      continuousTimer = window.setTimeout(() => {
+        continuousTimer = null;
+        if (pendingContinuous) {
+          const next = pendingContinuous;
+          pendingContinuous = null;
+          flushContinuous(next);
+        }
+      }, delay);
     }
   };
 

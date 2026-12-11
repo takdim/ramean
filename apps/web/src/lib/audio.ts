@@ -17,7 +17,9 @@ export type MusicTrackId =
   | 'lobby'
   | 'kuis-cepat'
   | 'dorong-dorongan'
-  | 'rebut-receh';
+  | 'rebut-receh'
+  | 'coret-cepat'
+  | 'tali-jodoh';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -75,6 +77,24 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.042,
     melody: [783.99, 987.77, 1174.66, null, 987.77, 1174.66, 1318.51, null, 1174.66, 987.77, 880, 987.77, 783.99, null, 587.33, null],
     bass: [196, null, 246.94, null, 293.66, null, 246.94, null, 220, null, 261.63, null, 196, null, 146.83, null],
+  },
+  // Whimsical sketchbook lounge groove (F major)
+  'coret-cepat': {
+    bpm: 118,
+    wave: 'triangle',
+    bassWave: 'sine',
+    gain: 0.036,
+    melody: [698.46, null, 880, 783.99, null, 659.25, 587.33, null, 698.46, null, 880, 1046.5, 880, null, 783.99, null],
+    bass: [174.61, null, null, 220, 261.63, null, null, 220, 196, null, null, 261.63, 174.61, null, 196, null],
+  },
+  // Romantic bouncy adventure theme (A major / F#m)
+  'tali-jodoh': {
+    bpm: 124,
+    wave: 'triangle',
+    bassWave: 'sine',
+    gain: 0.038,
+    melody: [440, 554.37, 659.25, null, 880, 739.99, 659.25, null, 554.37, 659.25, 739.99, null, 659.25, 554.37, 493.88, null],
+    bass: [220, null, 220, null, 185, null, 185, null, 146.83, null, 146.83, null, 164.81, null, 164.81, null],
   },
 };
 

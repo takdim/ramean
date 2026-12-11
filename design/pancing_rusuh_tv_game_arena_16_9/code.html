@@ -1,0 +1,815 @@
+<!DOCTYPE html><html lang="id"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_blank" name="shell-type">
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #fff9ec;
+      }
+      body {
+        overscroll-behavior: none;
+      }
+      main > :first-child {
+        margin-top: 0 !important;
+      }
+      main > :last-child {
+        margin-bottom: 0 !important;
+      }
+    }
+    ::-webkit-scrollbar {
+      display: none;
+    }
+    @keyframes duck-wobble {
+      0%, 100% { transform: rotate(-5deg) translateY(0px); }
+      50% { transform: rotate(5deg) translateY(-4px); }
+    }
+    @keyframes float-ripple {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.08); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    @keyframes soundwave {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    @keyframes duck-feet {
+      0%, 100% { transform: rotate(-10deg); }
+      50% { transform: rotate(10deg); }
+    }
+    @keyframes wing-flap {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(0.7) translateY(2px); }
+    }
+    @keyframes stick-wave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-14deg); }
+    }
+    .animate-wobble {
+      animation: duck-wobble 1.6s ease-in-out infinite;
+    }
+    .animate-ripple {
+      animation: float-ripple 3s ease-in-out infinite;
+    }
+    .animate-soundwave {
+      animation: soundwave 1.8s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+    }
+    .animate-wing {
+      animation: wing-flap 0.35s ease-in-out infinite;
+      transform-origin: center top;
+    }
+    .animate-stick {
+      animation: stick-wave 0.8s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+  </style>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800;900&amp;family=Nunito+Sans:wght@700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "tertiary-container": "#0ba7cd",
+            "on-primary-container": "#661000",
+            "primary-fixed-dim": "#ffb4a3",
+            "outline-variant": "#e1bfb8",
+            "error-container": "#ffdad6",
+            "surface": "#fff9ec",
+            "primary-fixed": "#ffdad2",
+            "inverse-surface": "#333025",
+            "on-primary-fixed-variant": "#8c1900",
+            "secondary": "#745c00",
+            "tertiary": "#006780",
+            "surface-container-highest": "#e9e2d2",
+            "secondary-fixed": "#ffe089",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#241a00",
+            "surface-tint": "#ae3115",
+            "on-tertiary-fixed": "#001f28",
+            "error": "#ba1a1a",
+            "surface-dim": "#e0dac9",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#003745",
+            "primary": "#ae3115",
+            "on-surface": "#1e1c12",
+            "surface-container-high": "#eee8d7",
+            "on-tertiary-fixed-variant": "#004e61",
+            "tertiary-fixed-dim": "#5bd5fc",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#3d0600",
+            "outline": "#8d716a",
+            "inverse-primary": "#ffb4a3",
+            "surface-variant": "#e9e2d2",
+            "primary-container": "#ff6b4a",
+            "on-tertiary": "#ffffff",
+            "inverse-on-surface": "#f7f0df",
+            "surface-container": "#f4eddd",
+            "surface-container-low": "#faf3e2",
+            "on-surface-variant": "#59413c",
+            "on-secondary-container": "#705900",
+            "on-secondary-fixed-variant": "#574500",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#b7eaff",
+            "secondary-fixed-dim": "#edc22e",
+            "secondary-container": "#fcd03d",
+            "surface-bright": "#fff9ec",
+            "on-background": "#1e1c12",
+            "background": "#fff9ec"
+          },
+          fontFamily: {
+            "headline-lg": ["Epilogue"],
+            "headline-md": ["Epilogue"],
+            "headline-sm": ["Epilogue"],
+            "label-lg": ["Epilogue"],
+            "label-md": ["Epilogue"],
+            "label-sm": ["Epilogue"],
+            "body-lg": ["Nunito Sans"],
+            "body-md": ["Nunito Sans"],
+            "body-sm": ["Nunito Sans"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-surface font-body-md text-on-surface min-h-screen w-screen flex items-center justify-center p-0 m-0 overflow-x-hidden selection:bg-secondary-container selection:text-on-secondary-container">
+<main class="w-full max-w-[1920px] aspect-video mx-auto relative flex flex-col justify-between overflow-hidden bg-surface-container-low shadow-[10px_10px_0px_#111111] border-[4px] border-[#111111] rounded-[24px]"><div class="flex flex-col w-full h-full relative select-none overflow-hidden font-body-md text-on-surface">
+<!-- TOP HUD BAR (Sticks to top with solid neo-brutalist styling) -->
+<header class="relative z-30 flex items-center justify-between px-6 py-3 bg-surface-container border-b-[4px] border-[#111111] shadow-[0_6px_0px_#111111] gap-4">
+<!-- Player Scoreboard Chips (Left) -->
+<div class="flex items-center gap-3"><!-- P1: Udin (Rank #1) -->
+<div class="flex items-center gap-3 bg-[#FF6B4A] text-white px-3.5 py-2 rounded-2xl border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] relative shrink-0">
+  <!-- Crown / Leader Badge -->
+  <div class="absolute -top-3.5 -left-2 bg-secondary-container text-[#111111] px-1.5 py-0.5 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] flex items-center gap-0.5 text-[10px] font-black transform -rotate-12">
+    <span>👑</span>
+    <span>#1</span>
+  </div>
+  <!-- Avatar -->
+  <div class="w-11 h-11 rounded-full border-[3px] border-[#111111] bg-surface-container-low shrink-0 overflow-hidden flex items-center justify-center shadow-[1px_1px_0px_#111111]">
+    <svg class="w-full h-full" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" fill="#faf3e2" r="19"></circle>
+      <path d="M5 21 L35 21 L20 4 Z" fill="#C98B4E" stroke="#111111" stroke-width="2"></path>
+      <circle cx="20" cy="22" fill="#ffb4a3" r="10" stroke="#111111" stroke-width="2"></circle>
+      <circle cx="17" cy="21" fill="#111111" r="1.8"></circle>
+      <circle cx="23" cy="21" fill="#111111" r="1.8"></circle>
+      <path d="M18 25 Q20 28 22 25" fill="none" stroke="#111111" stroke-width="2"></path>
+      <path d="M12 28 Q20 34 28 28" fill="#ae3115" stroke="#111111" stroke-width="1.5"></path>
+    </svg>
+  </div>
+  <!-- Info -->
+  <div class="flex flex-col justify-center leading-none pr-1">
+    <span class="font-headline-sm text-[13px] tracking-wide font-black uppercase text-white">UDIN</span>
+    <div class="flex items-baseline gap-1 mt-1 font-headline-sm font-black">
+      <span class="text-[22px] text-secondary-container leading-none drop-shadow-[1px_1px_0px_#111111]">120</span>
+      <span class="text-[11px] font-bold text-white tracking-wider">PTS</span>
+    </div>
+  </div>
+</div>
+
+<!-- P2: Sasa -->
+<div class="flex items-center gap-3 bg-[#0ba7cd] text-white px-3.5 py-2 rounded-2xl border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] shrink-0">
+  <!-- Avatar -->
+  <div class="w-11 h-11 rounded-full border-[3px] border-[#111111] bg-surface-container-low shrink-0 overflow-hidden flex items-center justify-center shadow-[1px_1px_0px_#111111]">
+    <svg class="w-full h-full" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" fill="#faf3e2" r="19"></circle>
+      <circle cx="10" cy="14" fill="#333025" r="5" stroke="#111111" stroke-width="1.5"></circle>
+      <circle cx="30" cy="14" fill="#333025" r="5" stroke="#111111" stroke-width="1.5"></circle>
+      <circle cx="20" cy="22" fill="#ffe089" r="10" stroke="#111111" stroke-width="2"></circle>
+      <path d="M12 18 Q20 12 28 18" fill="#333025" stroke="#111111" stroke-width="1.5"></path>
+      <circle cx="17" cy="22" fill="#111111" r="1.8"></circle>
+      <circle cx="23" cy="22" fill="#111111" r="1.8"></circle>
+      <ellipse cx="14" cy="24" fill="#ff6b4a" rx="2" ry="1"></ellipse>
+      <ellipse cx="26" cy="24" fill="#ff6b4a" rx="2" ry="1"></ellipse>
+      <path d="M18 26 Q20 28 22 26" fill="none" stroke="#111111" stroke-width="2"></path>
+    </svg>
+  </div>
+  <!-- Info -->
+  <div class="flex flex-col justify-center leading-none pr-1">
+    <span class="font-headline-sm text-[13px] tracking-wide font-black uppercase text-white">SASA</span>
+    <div class="flex items-baseline gap-1 mt-1 font-headline-sm font-black">
+      <span class="text-[22px] text-white leading-none drop-shadow-[1px_1px_0px_#111111]">95</span>
+      <span class="text-[11px] font-bold text-tertiary-fixed tracking-wider">PTS</span>
+    </div>
+  </div>
+</div>
+
+<!-- P3: Bimo -->
+<div class="flex items-center gap-3 bg-secondary-container text-on-surface px-3.5 py-2 rounded-2xl border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] shrink-0">
+  <!-- Avatar -->
+  <div class="w-11 h-11 rounded-full border-[3px] border-[#111111] bg-surface-container-low shrink-0 overflow-hidden flex items-center justify-center shadow-[1px_1px_0px_#111111]">
+    <svg class="w-full h-full" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" fill="#faf3e2" r="19"></circle>
+      <ellipse cx="20" cy="16" fill="#C98B4E" rx="14" ry="4" stroke="#111111" stroke-width="1.5"></ellipse>
+      <path d="M13 16 Q20 8 27 16 Z" fill="#8C5325" stroke="#111111" stroke-width="1.5"></path>
+      <circle cx="20" cy="23" fill="#fcd03d" r="9" stroke="#111111" stroke-width="2"></circle>
+      <circle cx="17" cy="23" fill="#111111" r="1.8"></circle>
+      <circle cx="23" cy="23" fill="#111111" r="1.8"></circle>
+      <path d="M18 26 Q20 29 22 26" fill="#111111"></path>
+    </svg>
+  </div>
+  <!-- Info -->
+  <div class="flex flex-col justify-center leading-none pr-1">
+    <span class="font-headline-sm text-[13px] tracking-wide font-black uppercase text-[#111111]">BIMO</span>
+    <div class="flex items-baseline gap-1 mt-1 font-headline-sm font-black">
+      <span class="text-[22px] text-primary leading-none drop-shadow-[1px_1px_0px_#111111]">80</span>
+      <span class="text-[11px] font-bold text-[#111111] tracking-wider">PTS</span>
+    </div>
+  </div>
+</div>
+
+<!-- P4: Kiki -->
+<div class="flex items-center gap-3 bg-[#2EC4B6] text-[#111111] px-3.5 py-2 rounded-2xl border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] shrink-0">
+  <!-- Avatar -->
+  <div class="w-11 h-11 rounded-full border-[3px] border-[#111111] bg-surface-container-low shrink-0 overflow-hidden flex items-center justify-center shadow-[1px_1px_0px_#111111]">
+    <svg class="w-full h-full" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" fill="#faf3e2" r="19"></circle>
+      <circle cx="20" cy="22" fill="#e0dac9" r="10" stroke="#111111" stroke-width="2"></circle>
+      <path d="M10 16 Q20 12 30 16 L30 19 Q20 15 10 19 Z" fill="#ae3115" stroke="#111111" stroke-width="1.5"></path>
+      <circle cx="17" cy="23" fill="#111111" r="1.8"></circle>
+      <circle cx="23" cy="23" fill="#111111" r="1.8"></circle>
+      <line stroke="#111111" stroke-width="2" x1="18" x2="22" y1="26" y2="26"></line>
+    </svg>
+  </div>
+  <!-- Info -->
+  <div class="flex flex-col justify-center leading-none pr-1">
+    <span class="font-headline-sm text-[13px] tracking-wide font-black uppercase text-[#111111]">KIKI</span>
+    <div class="flex items-baseline gap-1 mt-1 font-headline-sm font-black">
+      <span class="text-[22px] text-[#111111] leading-none drop-shadow-[1px_1px_0px_#111111]">45</span>
+      <span class="text-[11px] font-bold text-[#111111] tracking-wider">PTS</span>
+    </div>
+  </div>
+</div></div>
+<!-- Center Urgent Banner & Room Code -->
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-2 bg-error text-white font-headline-sm text-sm font-black px-4 py-2 rounded-full border-[3px] border-[#111111] shadow-[4px_4px_0px_#111111] animate-pulse">
+<span class="material-symbols-outlined text-[20px] text-secondary-container" style="font-variation-settings: 'FILL' 1;">warning</span>
+<span>AWAS PELIKAN MENCURI IKAN!</span>
+</div>
+<div class="bg-surface-container-lowest text-[#111111] font-headline-sm text-xs font-black tracking-widest px-3 py-2 rounded-full border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111]">
+        ROOM: <span class="text-primary font-black text-sm">#KXTP</span>
+</div>
+</div>
+<!-- Right Round Timer & Controls -->
+<div class="flex items-center gap-3">
+<div class="bg-surface-container-high px-3 py-1.5 rounded-full border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] text-xs font-black uppercase">
+        Ronde <span class="text-primary">2</span>/3
+      </div>
+<div class="flex items-center gap-1.5 bg-secondary-container text-on-secondary-fixed px-4 py-1.5 rounded-full border-[3px] border-[#111111] shadow-[4px_4px_0px_#111111]">
+<span class="material-symbols-outlined text-[22px]">timer</span>
+<span class="font-headline-lg text-2xl font-black tracking-tight leading-none">0:47</span>
+</div>
+<div class="hidden xl:flex items-center gap-1 text-[11px] font-black bg-surface-container-lowest px-2.5 py-1.5 rounded-lg border-[2px] border-[#111111]">
+<kbd class="bg-[#111111] text-white px-1.5 py-0.5 rounded text-[10px]">SPASI</kbd> Pause
+      </div>
+</div>
+</header>
+<!-- MAIN STAGE: SPLIT CROSS-SECTION (Sky, Pier & Rich Underwater) -->
+<main class="relative flex-1 w-full overflow-hidden bg-gradient-to-b from-[#BDE9FF] via-[#4CC9F0] via-45% to-[#0f4c81]">
+<!-- ==================== SKY & HARBOR BACKGROUND ==================== -->
+<div class="absolute inset-x-0 top-0 h-[46%] pointer-events-none z-0">
+<!-- Distant Sunny Horizon & Clouds -->
+<svg class="absolute inset-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 1920 400">
+<!-- Sun with cartoon aura -->
+<circle cx="160" cy="70" fill="#fcd03d" r="45" stroke="#111111" stroke-width="3"></circle>
+<g stroke="#111111" stroke-linecap="round" stroke-width="3">
+<line x1="160" x2="160" y1="12" y2="4"></line>
+<line x1="160" x2="160" y1="128" y2="136"></line>
+<line x1="102" x2="94" y1="70" y2="70"></line>
+<line x1="218" x2="226" y1="70" y2="70"></line>
+<line x1="119" x2="113" y1="29" y2="23"></line>
+<line x1="201" x2="207" y1="111" y2="117"></line>
+<line x1="119" x2="113" y1="111" y2="117"></line>
+<line x1="201" x2="207" y1="29" y2="23"></line>
+</g>
+<!-- Puffy Clouds -->
+<g fill="#ffffff" stroke="#111111" stroke-width="3">
+<path d="M 400,90 Q 420,60 450,70 Q 480,50 510,70 Q 540,60 560,90 Q 570,110 550,120 L 410,120 Q 390,110 400,90 Z"></path>
+<path d="M 1250,60 Q 1270,30 1300,40 Q 1330,20 1360,40 Q 1390,30 1410,60 Q 1420,80 1400,90 L 1260,90 Q 1240,80 1250,60 Z"></path>
+</g>
+<!-- Distant Indonesian Phinisi Boat / Traditional Klotok on Horizon -->
+<g transform="translate(1500, 110)">
+<!-- Hull -->
+<path d="M0,40 L160,40 L140,65 L30,65 Z" fill="#8C5325" stroke="#111111" stroke-width="3"></path>
+<path d="M10,40 L155,40" stroke="#FFD23F" stroke-width="4"></path>
+<!-- Masts & Sails -->
+<line stroke="#111111" stroke-width="3" x1="60" x2="60" y1="40" y2="2"></line>
+<path d="M60,8 L105,25 L60,35 Z" fill="#FFF8E7" stroke="#111111" stroke-width="2.5"></path>
+<line stroke="#111111" stroke-width="3" x1="115" x2="115" y1="40" y2="12"></line>
+<path d="M115,16 L145,28 L115,36 Z" fill="#FF6B4A" stroke="#111111" stroke-width="2.5"></path>
+</g>
+<!-- Red & White Striped Harbor Lighthouse far away -->
+<g transform="translate(1780, 75)">
+<polygon fill="#ffffff" points="25,0 45,0 55,90 15,90" stroke="#111111" stroke-width="3"></polygon>
+<polygon fill="#ae3115" points="21,18 49,18 52,36 18,36" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#ae3115" points="17,54 53,54 55,72 15,72" stroke="#111111" stroke-width="2"></polygon>
+<!-- Lamp room -->
+<rect fill="#fcd03d" height="12" stroke="#111111" stroke-width="2.5" width="26" x="22" y="-12"></rect>
+<path d="M15,-12 L55,-12 L35,-22 Z" fill="#111111"></path>
+</g>
+</svg>
+<!-- Cheeky Thief Pelican Flying in Top Right with Flight Path -->
+<div class="absolute right-24 top-6 z-20 flex items-center gap-3">
+<!-- Dashed Flight Path & Warning Pill -->
+<div class="flex flex-col items-end">
+<div class="bg-error text-white text-[12px] font-headline-sm font-black px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[3px_3px_0px_#111111] animate-bounce">
+            PELIKAN NUKIK! 🪶
+          </div>
+<svg class="w-32 h-6 -mr-2" fill="none" viewBox="0 0 120 24">
+<path d="M0 20 Q 60 5, 115 15" stroke="#ae3115" stroke-dasharray="6 4" stroke-width="3"></path>
+</svg>
+</div>
+<!-- Animated Chibi Pelican Vector -->
+<svg class="w-24 h-24 filter drop-shadow-[4px_4px_0px_#111111] animate-wobble" viewBox="0 0 100 100">
+<!-- Wings Spread -->
+<path d="M 30,45 C 10,20 15,10 35,28 C 45,10 60,15 50,42 Z" fill="#FAF3E2" stroke="#111111" stroke-width="3"></path>
+<path d="M 65,45 C 85,20 80,10 60,28 C 50,10 35,15 45,42 Z" fill="#FAF3E2" stroke="#111111" stroke-width="3"></path>
+<!-- Body -->
+<ellipse cx="50" cy="55" fill="#FFFFFF" rx="20" ry="16" stroke="#111111" stroke-width="3"></ellipse>
+<!-- Tail -->
+<polygon fill="#E9E2D2" points="68,54 85,50 72,62" stroke="#111111" stroke-width="3"></polygon>
+<!-- Head -->
+<circle cx="36" cy="46" fill="#FFFFFF" r="13" stroke="#111111" stroke-width="3"></circle>
+<!-- Thief Eye Mask -->
+<path d="M 27,42 Q 36,38 45,42 Q 36,48 27,42 Z" fill="#111111"></path>
+<circle cx="32" cy="43" fill="#FFFFFF" r="2.5"></circle>
+<circle cx="32" cy="43" fill="#111111" r="1.2"></circle>
+<!-- Giant Orange Beak with fish pouch -->
+<path d="M 32,48 C 20,48 5,50 8,62 C 15,75 32,68 36,54 Z" fill="#FFD23F" stroke="#111111" stroke-width="3"></path>
+<line stroke="#ae3115" stroke-width="2" x1="8" x2="33" y1="55" y2="52"></line>
+</svg>
+</div>
+</div>
+<!-- ==================== HARBOR PIER & 4 CHIBI FISHERMEN ==================== -->
+<div class="absolute left-0 top-[22%] w-[840px] z-10">
+<!-- Wooden Dermaga / Pier Deck -->
+<div class="relative w-full">
+<!-- Fisherman 1: UDIN (Active Strike / Tension Mini-Game) -->
+<div class="absolute left-16 -top-28 z-20 flex flex-col items-center">
+<!-- Floating Arched Tension Gauge -->
+<div class="bg-surface-container-lowest px-3 py-1.5 rounded-xl border-[3px] border-[#111111] shadow-[5px_5px_0px_#111111] mb-1 transform -rotate-2 flex flex-col items-center">
+<div class="flex items-center gap-1 font-headline-sm text-xs font-black text-primary">
+<span class="material-symbols-outlined text-sm font-black">bolt</span> TARIK! 75%
+            </div>
+<!-- Gauge Bar -->
+<div class="w-24 h-3 bg-[#111111] rounded-full p-0.5 mt-0.5 overflow-hidden flex">
+<div class="h-full bg-secondary-container w-[40%] rounded-l-full"></div>
+<div class="h-full bg-[#FF6B4A] w-[35%]"></div>
+<div class="h-full bg-error w-[25%] rounded-r-full"></div>
+</div>
+</div>
+<!-- Chibi Udin Pulling Bamboo Rod Hard -->
+<svg class="w-32 h-36" viewBox="0 0 120 130">
+<!-- Caping Hat -->
+<polygon fill="#C98B4E" points="15,48 65,15 110,48" stroke="#111111" stroke-width="3"></polygon>
+<line stroke="#8C5325" stroke-width="2" x1="65" x2="65" y1="15" y2="48"></line>
+<!-- Straining Head -->
+<circle cx="62" cy="56" fill="#ffdad2" r="18" stroke="#111111" stroke-width="3"></circle>
+<!-- Clenched Teeth / Grunt face -->
+<rect fill="#ffffff" height="7" rx="3" stroke="#111111" stroke-width="2" width="16" x="54" y="60"></rect>
+<line stroke="#111111" stroke-width="1.5" x1="62" x2="62" y1="60" y2="67"></line>
+<!-- Eyes shut tight straining -->
+<path d="M50 52 L56 55 L50 58" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="2.5"></path>
+<path d="M74 52 L68 55 L74 58" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Sweat Drop -->
+<path d="M78 44 Q84 48 81 52 Q76 52 78 44 Z" fill="#5bd5fc" stroke="#111111" stroke-width="1.5"></path>
+<!-- Torso (Red-Orange Vest) leaning back -->
+<path d="M48 72 L76 72 L82 105 L42 105 Z" fill="#ae3115" stroke="#111111" stroke-width="3"></path>
+<rect fill="#fcd03d" height="33" width="14" x="55" y="72"></rect>
+<!-- Arms Pulling Back -->
+<path d="M44 80 L20 72 L32 62" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="6"></path>
+<path d="M76 80 L92 70 L82 62" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="6"></path>
+<!-- Boots Stomping Deck -->
+<rect fill="#333025" height="14" rx="4" stroke="#111111" stroke-width="3" width="16" x="40" y="105"></rect>
+<rect fill="#333025" height="14" rx="4" stroke="#111111" stroke-width="3" width="16" x="70" y="105"></rect>
+<!-- Bamboo Rod (Curved Extreme Tension) -->
+<path d="M25 65 Q 85 2 118 -15" fill="none" stroke="#edc22e" stroke-linecap="round" stroke-width="5"></path>
+<circle cx="118" cy="-15" fill="#ae3115" r="4" stroke="#111111" stroke-width="2"></circle>
+</svg>
+</div>
+<!-- Fisherman 2: SASA (Patiently Smiling) -->
+<div class="absolute left-[260px] -top-20 z-20 flex flex-col items-center">
+<svg class="w-28 h-32" viewBox="0 0 100 110">
+<!-- Ponytail Hair -->
+<circle cx="32" cy="30" fill="#1e1c12" r="9" stroke="#111111" stroke-width="2"></circle>
+<circle cx="68" cy="30" fill="#1e1c12" r="9" stroke="#111111" stroke-width="2"></circle>
+<circle cx="50" cy="42" fill="#ffe089" r="18" stroke="#111111" stroke-width="3"></circle>
+<!-- Straw Visor -->
+<ellipse cx="50" cy="32" fill="#fcd03d" rx="20" ry="6" stroke="#111111" stroke-width="2.5"></ellipse>
+<!-- Cheerful Eyes & Blush -->
+<circle cx="43" cy="42" fill="#111111" r="2.5"></circle>
+<circle cx="57" cy="42" fill="#111111" r="2.5"></circle>
+<ellipse cx="38" cy="48" fill="#ff6b4a" rx="3" ry="1.5"></ellipse>
+<ellipse cx="62" cy="48" fill="#ff6b4a" rx="3" ry="1.5"></ellipse>
+<path d="M46 48 Q50 53 54 48" fill="none" stroke="#111111" stroke-width="2"></path>
+<!-- Cyan Fisherman Overalls -->
+<path d="M38 58 L62 58 L66 88 L34 88 Z" fill="#0ba7cd" stroke="#111111" stroke-width="3"></path>
+<!-- Bamboo Rod Held Calmly -->
+<path d="M52 64 L90 12" stroke="#edc22e" stroke-linecap="round" stroke-width="4.5"></path>
+<circle cx="90" cy="12" fill="#ae3115" r="3"></circle>
+<!-- Rubber Boots -->
+<rect fill="#FFD23F" height="12" rx="3" stroke="#111111" stroke-width="2.5" width="12" x="36" y="88"></rect>
+<rect fill="#FFD23F" height="12" rx="3" stroke="#111111" stroke-width="2.5" width="12" x="52" y="88"></rect>
+</svg>
+</div>
+<!-- Fisherman 3: BIMO (Excited, Hooked Something!) -->
+<div class="absolute left-[450px] -top-24 z-20 flex flex-col items-center">
+<!-- Hooked Alert Icon -->
+<div class="bg-secondary-container text-on-surface text-[11px] font-black px-2 py-0.5 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] mb-1 animate-bounce">
+            DAPAT KECIL!
+          </div>
+<svg class="w-28 h-32" viewBox="0 0 100 110">
+<!-- Cone Caping Hat -->
+<polygon fill="#edc22e" points="15,35 50,8 85,35" stroke="#111111" stroke-width="2.5"></polygon>
+<circle cx="50" cy="44" fill="#ffdad2" r="17" stroke="#111111" stroke-width="3"></circle>
+<!-- Excited Wide Open Mouth -->
+<circle cx="44" cy="42" fill="#111111" r="2.5"></circle>
+<circle cx="56" cy="42" fill="#111111" r="2.5"></circle>
+<ellipse cx="50" cy="50" fill="#ba1a1a" rx="4" ry="5" stroke="#111111" stroke-width="1.5"></ellipse>
+<!-- Yellow Shirt -->
+<path d="M38 60 L62 60 L65 88 L35 88 Z" fill="#fcd03d" stroke="#111111" stroke-width="3"></path>
+<!-- Bent Rod -->
+<path d="M52 62 Q 75 40 92 20" stroke="#edc22e" stroke-linecap="round" stroke-width="4.5"></path>
+<!-- Boots -->
+<rect fill="#ae3115" height="12" rx="3" stroke="#111111" stroke-width="2.5" width="11" x="37" y="88"></rect>
+<rect fill="#ae3115" height="12" rx="3" stroke="#111111" stroke-width="2.5" width="11" x="52" y="88"></rect>
+</svg>
+</div>
+<!-- Fisherman 4: KIKI (Reeling In, Focus) -->
+<div class="absolute left-[630px] -top-20 z-20 flex flex-col items-center">
+<svg class="w-28 h-32" viewBox="0 0 100 110">
+<!-- Red Bandana Tied Head -->
+<circle cx="50" cy="42" fill="#f4eddd" r="17" stroke="#111111" stroke-width="3"></circle>
+<path d="M33 34 Q50 28 67 34 L65 40 Q50 34 35 40 Z" fill="#ba1a1a" stroke="#111111" stroke-width="2"></path>
+<!-- Determined Eyes (Angled Eyebrows) -->
+<line stroke="#111111" stroke-width="2" x1="40" x2="46" y1="38" y2="42"></line>
+<line stroke="#111111" stroke-width="2" x1="60" x2="54" y1="38" y2="42"></line>
+<circle cx="43" cy="44" fill="#111111" r="2.2"></circle>
+<circle cx="57" cy="44" fill="#111111" r="2.2"></circle>
+<line stroke="#111111" stroke-width="2" x1="46" x2="54" y1="51" y2="51"></line>
+<!-- Green Vest -->
+<path d="M38 58 L62 58 L65 88 L35 88 Z" fill="#2EC4B6" stroke="#111111" stroke-width="3"></path>
+<!-- Rod -->
+<path d="M54 62 L88 24" stroke="#edc22e" stroke-linecap="round" stroke-width="4.5"></path>
+<rect fill="#111111" height="12" rx="3" stroke="#111111" stroke-width="2" width="11" x="37" y="88"></rect>
+<rect fill="#111111" height="12" rx="3" stroke="#111111" stroke-width="2" width="11" x="52" y="88"></rect>
+</svg>
+</div>
+<!-- Pier Structure Geometry (Solid Wood Planks + Heavy Mooring Bollards) -->
+<svg class="w-[840px] h-32" preserveAspectRatio="none" viewBox="0 0 840 120">
+<!-- Main Deck Top Strip -->
+<rect fill="#C98B4E" height="24" stroke="#111111" stroke-width="4" width="810" x="0" y="0"></rect>
+<!-- Wood Planks Pattern Lines -->
+<g stroke="#8C5325" stroke-width="3">
+<line x1="110" x2="110" y1="0" y2="24"></line>
+<line x1="230" x2="230" y1="0" y2="24"></line>
+<line x1="380" x2="380" y1="0" y2="24"></line>
+<line x1="560" x2="560" y1="0" y2="24"></line>
+<line x1="710" x2="710" y1="0" y2="24"></line>
+</g>
+<!-- Under Deck Heavy Beams -->
+<rect fill="#8C5325" height="22" stroke="#111111" stroke-width="4" width="790" x="0" y="24"></rect>
+<!-- Pier Stilts / Pilings into Deep Water -->
+<rect fill="#574500" height="74" stroke="#111111" stroke-width="4" width="36" x="40" y="46"></rect>
+<rect fill="#574500" height="74" stroke="#111111" stroke-width="4" width="36" x="220" y="46"></rect>
+<rect fill="#574500" height="74" stroke="#111111" stroke-width="4" width="36" x="440" y="46"></rect>
+<rect fill="#574500" height="74" stroke="#111111" stroke-width="4" width="36" x="660" y="46"></rect>
+<rect fill="#574500" height="74" stroke="#111111" stroke-width="4" width="36" x="760" y="46"></rect>
+<!-- Pier Edge Mooring Bollards (Cast Iron with Thick Hemp Rope) -->
+<g transform="translate(775, -16)">
+<rect fill="#111111" height="24" rx="4" stroke="#111111" stroke-width="2" width="22" x="0" y="0"></rect>
+<ellipse cx="11" cy="0" fill="#333025" rx="14" ry="5" stroke="#111111" stroke-width="2"></ellipse>
+<!-- Coiled rope around bollard -->
+<ellipse cx="11" cy="14" fill="#fcd03d" rx="13" ry="5" stroke="#111111" stroke-width="2"></ellipse>
+</g>
+<g transform="translate(20, -16)">
+<rect fill="#111111" height="24" rx="4" stroke="#111111" stroke-width="2" width="22" x="0" y="0"></rect>
+<ellipse cx="11" cy="0" fill="#333025" rx="14" ry="5" stroke="#111111" stroke-width="2"></ellipse>
+</g>
+</svg>
+<!-- Red Bait Bucket & Fresh Catch on Dock -->
+<div class="absolute left-[370px] -top-10 flex items-end gap-2">
+<!-- Coral Bucket -->
+<svg class="w-10 h-10" viewBox="0 0 40 40">
+<polygon fill="#FF6B4A" points="6,12 34,12 30,38 10,38" stroke="#111111" stroke-width="3"></polygon>
+<ellipse cx="20" cy="12" fill="#ae3115" rx="14" ry="4" stroke="#111111" stroke-width="2"></ellipse>
+<path d="M4 12 Q20 0 36 12" fill="none" stroke="#111111" stroke-width="2"></path>
+</svg>
+<!-- Fish flapping on dock -->
+<div class="bg-secondary-container px-2 py-0.5 rounded-full border-[2px] border-[#111111] text-[10px] font-black -rotate-12">
+            +5
+          </div>
+</div>
+</div>
+</div>
+<!-- ==================== WATER SURFACE / SPLIT WATERLINE ==================== -->
+<div class="absolute inset-x-0 top-[34%] z-20 pointer-events-none">
+<!-- Animated Foam Waves -->
+<svg class="w-full h-12" preserveAspectRatio="none" viewBox="0 0 1920 48">
+<!-- Deep Foam Back -->
+<path d="M0,24 Q 80,8 160,24 T 320,24 T 480,24 T 640,24 T 800,24 T 960,24 T 1120,24 T 1280,24 T 1440,24 T 1600,24 T 1760,24 T 1920,24 L 1920,48 L 0,48 Z" fill="#0ba7cd" opacity="0.6"></path>
+<!-- White Frothy Surface Crest -->
+<path d="M0,18 Q 60,6 120,18 T 240,18 T 360,18 T 480,18 T 600,18 T 720,18 T 840,18 T 960,18 T 1080,18 T 1200,18 T 1320,18 T 1440,18 T 1560,18 T 1680,18 T 1800,18 T 1920,18 L 1920,32 L 0,32 Z" fill="#ffffff" stroke="#111111" stroke-width="2.5"></path>
+</svg>
+</div>
+<!-- ==================== FISHING LINES & BOBBERS ==================== -->
+<div class="absolute inset-0 pointer-events-none z-20">
+<svg class="w-full h-full">
+<!-- P1 Udin's Line (Under Heavy Tension pulling on Tuna/Catfish!) -->
+<path d="M 175 145 Q 230 240, 290 380 Q 330 460, 480 620" fill="none" stroke="#ae3115" stroke-dasharray="8 3" stroke-width="3.5"></path>
+<!-- P1 Strike Bobber & Splash Droplets -->
+<g transform="translate(290, 375)">
+<!-- Bobber Red & White Ball -->
+<circle cx="0" cy="0" fill="#ffffff" r="14" stroke="#111111" stroke-width="3"></circle>
+<path d="M -14 0 A 14 14 0 0 1 14 0 Z" fill="#ae3115" stroke="#111111" stroke-width="1.5"></path>
+<line stroke="#111111" stroke-width="3" x1="0" x2="0" y1="-14" y2="-22"></line>
+<!-- Splash Drops -->
+<circle cx="-16" cy="-10" fill="#ffffff" r="3" stroke="#111111" stroke-width="1.5"></circle>
+<circle cx="18" cy="-8" fill="#ffffff" r="3.5" stroke="#111111" stroke-width="1.5"></circle>
+<circle cx="4" cy="-24" fill="#ffffff" r="2.5" stroke="#111111" stroke-width="1.5"></circle>
+<!-- Comic STRIKE Badge -->
+<g transform="translate(25, -28)">
+<rect fill="#FFD23F" height="28" rx="8" stroke="#111111" stroke-width="3" width="85" x="0" y="0"></rect>
+<text fill="#111111" font-family="Epilogue" font-size="14" font-weight="900" text-anchor="middle" x="42" y="19">! STRIKE !</text>
+</g>
+</g>
+<!-- P2 Sasa's Line (Gentle slack) -->
+<path d="M 348 200 Q 380 280, 410 395 Q 430 450, 470 510" fill="none" stroke="#004e61" stroke-width="2.5"></path>
+<circle cx="410" cy="395" fill="#0ba7cd" r="10" stroke="#111111" stroke-width="2.5"></circle>
+<!-- P3 Bimo's Line (Hooked small Teri) -->
+<path d="M 540 190 Q 570 270, 600 390 Q 640 440, 700 480" fill="none" stroke="#705900" stroke-width="2.5"></path>
+<circle cx="600" cy="390" fill="#fcd03d" r="9" stroke="#111111" stroke-width="2"></circle>
+<!-- P4 Kiki's Line -->
+<path d="M 715 200 Q 740 280, 770 395 Q 810 490, 850 560" fill="none" stroke="#004e61" stroke-width="2.5"></path>
+<circle cx="770" cy="395" fill="#2EC4B6" r="9" stroke="#111111" stroke-width="2"></circle>
+</svg>
+</div>
+<!-- ==================== RICH 2.5D UNDERWATER LIVING ECOSYSTEM ==================== -->
+<div class="absolute inset-x-0 bottom-0 top-[37%] z-10 overflow-hidden">
+<!-- Light Caustic Rays streaming down from water surface -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none opacity-25" preserveAspectRatio="none" viewBox="0 0 1920 600">
+<polygon fill="#ffffff" points="100,0 240,600 320,600 160,0"></polygon>
+<polygon fill="#ffffff" points="450,0 600,600 700,600 520,0"></polygon>
+<polygon fill="#ffffff" points="900,0 1080,600 1200,600 980,0"></polygon>
+<polygon fill="#ffffff" points="1350,0 1500,600 1620,600 1440,0"></polygon>
+</svg>
+<!-- 1. School of Indonesian Teri Fish (Swimming in Unison) -->
+<div class="absolute left-[380px] top-[18%] flex flex-col gap-2">
+<div class="bg-surface-container-lowest text-[#111111] text-[11px] font-black px-2 py-0.5 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] w-max -rotate-6">
+          Ikan Teri (+5)
+        </div>
+<div class="flex items-center gap-4 animate-wobble">
+<!-- Teri 1 -->
+<svg class="w-14 h-7 filter drop-shadow-[2px_2px_0px_#111111]" viewBox="0 0 60 30">
+<path d="M50 15 C40 8, 20 8, 10 15 C20 22, 40 22, 50 15 Z" fill="#b7eaff" stroke="#111111" stroke-width="2"></path>
+<polygon fill="#5bd5fc" points="10,15 0,8 2,15 0,22" stroke="#111111" stroke-width="2"></polygon>
+<circle cx="44" cy="13" fill="#111111" r="2"></circle>
+<line stroke="#004e61" stroke-width="1.5" x1="30" x2="40" y1="15" y2="15"></line>
+</svg>
+<!-- Teri 2 -->
+<svg class="w-16 h-8 filter drop-shadow-[2px_2px_0px_#111111] -mt-3" viewBox="0 0 60 30">
+<path d="M50 15 C40 8, 20 8, 10 15 C20 22, 40 22, 50 15 Z" fill="#b7eaff" stroke="#111111" stroke-width="2"></path>
+<polygon fill="#5bd5fc" points="10,15 0,8 2,15 0,22" stroke="#111111" stroke-width="2"></polygon>
+<circle cx="44" cy="13" fill="#111111" r="2"></circle>
+<line stroke="#004e61" stroke-width="1.5" x1="28" x2="38" y1="15" y2="15"></line>
+</svg>
+<!-- Teri 3 -->
+<svg class="w-12 h-6 filter drop-shadow-[2px_2px_0px_#111111] mt-2" viewBox="0 0 60 30">
+<path d="M50 15 C40 8, 20 8, 10 15 C20 22, 40 22, 50 15 Z" fill="#b7eaff" stroke="#111111" stroke-width="2"></path>
+<polygon fill="#5bd5fc" points="10,15 0,8 2,15 0,22" stroke="#111111" stroke-width="2"></polygon>
+<circle cx="44" cy="13" fill="#111111" r="1.8"></circle>
+</svg>
+</div>
+</div>
+<!-- 2. Chunky Lele Kumis (Catfish with long whiskers) -->
+<div class="absolute left-[160px] top-[48%] flex items-center gap-3">
+<!-- Lele Vector -->
+<svg class="w-36 h-20 filter drop-shadow-[4px_4px_0px_#111111]" viewBox="0 0 160 80">
+<!-- Whiskers (Kumis) -->
+<path d="M125 45 Q 155 35, 160 20" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="3"></path>
+<path d="M125 50 Q 155 60, 158 75" fill="none" stroke="#111111" stroke-linecap="round" stroke-width="3"></path>
+<path d="M115 42 Q 135 25, 145 15" fill="none" stroke="#111111" stroke-width="2"></path>
+<!-- Body -->
+<path d="M 125,48 C 115,20, 60,25, 30,35 C 15,40, 0,25, 5,48 C 0,70, 15,55, 30,60 C 60,70, 115,75, 125,48 Z" fill="#333025" stroke="#111111" stroke-width="3.5"></path>
+<!-- Yellow Belly -->
+<path d="M 40,55 C 65,65, 105,68, 120,52 C 105,58, 65,58, 40,55 Z" fill="#edc22e" stroke="#111111" stroke-width="2"></path>
+<!-- Big Googly Derp Eye -->
+<circle cx="112" cy="38" fill="#ffffff" r="7" stroke="#111111" stroke-width="2"></circle>
+<circle cx="114" cy="38" fill="#111111" r="3.5"></circle>
+<!-- Dorsal Fin -->
+<path d="M 70,27 Q 85,15 95,28 Z" fill="#574500" stroke="#111111" stroke-width="2"></path>
+</svg>
+<div class="bg-secondary-container text-on-surface text-xs font-black px-2.5 py-1 rounded-full border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] tracking-wider">
+          LELE KUMIS: +20
+        </div>
+</div>
+<!-- 3. Heavy Muscular Tuna / Tongkol (Biting Udin's Hook!) -->
+<div class="absolute left-[450px] top-[40%] flex flex-col items-center">
+<div class="bg-[#FF6B4A] text-white text-xs font-black px-3 py-1 rounded-full border-[3px] border-[#111111] shadow-[3px_3px_0px_#111111] mb-2 tracking-wider">
+          TONGKOL JUMBO! +50
+        </div>
+<!-- High-fidelity Neo-Brutalist Tuna -->
+<svg class="w-48 h-28 filter drop-shadow-[5px_5px_0px_#111111]" viewBox="0 0 200 110">
+<!-- Hook in mouth -->
+<path d="M 175 60 Q 185 70 178 78 Q 170 70 174 62" fill="none" stroke="#111111" stroke-width="3.5"></path>
+<!-- Crescent Tail Fin -->
+<path d="M 35,55 L 5,15 Q 18,55 5,95 Z" fill="#004e61" stroke="#111111" stroke-width="3.5"></path>
+<!-- Muscular Torpedo Body -->
+<path d="M 180,55 C 150,15, 75,25, 35,55 C 75,85, 150,95, 180,55 Z" fill="#006780" stroke="#111111" stroke-width="4"></path>
+<!-- Silver Belly -->
+<path d="M 170,58 C 145,85, 80,82, 45,58 C 80,68, 145,68, 170,58 Z" fill="#b7eaff" stroke="#111111" stroke-width="2.5"></path>
+<!-- Yellow Dorsal Finlets -->
+<polygon fill="#fcd03d" points="80,26 88,14 96,27" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#fcd03d" points="102,28 110,18 118,29" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#fcd03d" points="80,84 88,96 96,83" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#fcd03d" points="102,82 110,92 118,81" stroke="#111111" stroke-width="2"></polygon>
+<!-- Pectoral Fin -->
+<path d="M 125,56 L 90,68 L 105,58 Z" fill="#0ba7cd" stroke="#111111" stroke-width="2"></path>
+<!-- Eye -->
+<circle cx="160" cy="46" fill="#ffffff" r="6.5" stroke="#111111" stroke-width="2.5"></circle>
+<circle cx="162" cy="46" fill="#111111" r="3"></circle>
+</svg>
+</div>
+<!-- 4. Rare Glowing Golden Koi (Ikan Mas Sultan) with Star Sparkles -->
+<div class="absolute right-[320px] top-[26%] flex items-center gap-3">
+<div class="relative">
+<!-- Sparkle Aura SVG -->
+<svg class="w-48 h-28 filter drop-shadow-[0_0_12px_#fcd03d]" viewBox="0 0 190 100">
+<!-- Flowing Fins -->
+<path d="M 40,50 Q 10,20 0,35 Q 15,50 0,65 Q 10,80 40,50 Z" fill="#ffb4a3" stroke="#111111" stroke-width="3"></path>
+<path d="M 90,26 Q 110,5 130,22 Z" fill="#ffe089" stroke="#111111" stroke-width="2.5"></path>
+<!-- Golden Body -->
+<path d="M 165,50 C 140,15, 75,20, 40,50 C 75,80, 140,85, 165,50 Z" fill="#fcd03d" stroke="#111111" stroke-width="3.5"></path>
+<!-- Bright White & Orange Koi Patches -->
+<ellipse cx="120" cy="42" fill="#FF6B4A" rx="14" ry="9" stroke="#111111" stroke-width="2"></ellipse>
+<ellipse cx="75" cy="54" fill="#ffffff" rx="16" ry="10" stroke="#111111" stroke-width="2"></ellipse>
+<!-- Big Cute Black Eye -->
+<circle cx="148" cy="42" fill="#111111" r="5"></circle>
+<circle cx="146" cy="40" fill="#ffffff" r="1.5"></circle>
+<!-- Golden Whiskers -->
+<path d="M 165,52 Q 175,58 178,66" fill="none" stroke="#111111" stroke-width="2"></path>
+</svg>
+<!-- Particle Stars -->
+<div class="absolute -top-3 left-4 text-secondary-container animate-pulse">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</div>
+<div class="absolute -bottom-2 right-12 text-secondary-container animate-bounce">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+</div>
+<div class="bg-secondary-container text-on-secondary-fixed font-headline-sm text-xs font-black px-3 py-1.5 rounded-full border-[3px] border-[#111111] shadow-[4px_4px_0px_#111111] flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">stars</span> MAS SULTAN: +100!
+        </div>
+</div>
+<!-- 5. Drifting Pink Translucent Ubur-Ubur (Jellyfish Hazard) -->
+<div class="absolute right-[140px] top-[50%] flex flex-col items-center">
+<div class="bg-[#ba1a1a] text-white text-[11px] font-headline-sm font-black px-2.5 py-0.5 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] mb-1">
+          UBUR-UBUR: -15 (AWAS!)
+        </div>
+<!-- Jellyfish SVG -->
+<svg class="w-24 h-32 filter drop-shadow-[4px_4px_0px_#111111] animate-wobble" viewBox="0 0 100 130">
+<!-- Bell Dome -->
+<path d="M 15,50 C 15,10, 85,10, 85,50 C 70,58, 60,52, 50,58 C 40,52, 30,58, 15,50 Z" fill="#ffdad2" stroke="#111111" stroke-width="3"></path>
+<!-- Grumpy cartoon face on jellyfish -->
+<line stroke="#111111" stroke-width="2" x1="38" x2="44" y1="36" y2="39"></line>
+<line stroke="#111111" stroke-width="2" x1="62" x2="56" y1="36" y2="39"></line>
+<circle cx="41" cy="42" fill="#ba1a1a" r="2.5"></circle>
+<circle cx="59" cy="42" fill="#ba1a1a" r="2.5"></circle>
+<path d="M 45,49 Q 50,46 55,49" fill="none" stroke="#111111" stroke-width="2"></path>
+<!-- Stinging Tentacles -->
+<g fill="none" stroke="#ae3115" stroke-width="2.5">
+<path d="M 28,54 Q 20,80, 26,115"></path>
+<path d="M 40,56 Q 48,85, 38,125"></path>
+<path d="M 50,58 Q 52,88, 56,120"></path>
+<path d="M 60,56 Q 52,85, 62,125"></path>
+<path d="M 72,54 Q 80,80, 74,115"></path>
+</g>
+<!-- Electric Zap Sparks -->
+<polygon fill="#fcd03d" points="12,70 18,65 15,75 22,70 16,82" stroke="#111111" stroke-width="1.5"></polygon>
+<polygon fill="#fcd03d" points="85,80 90,75 88,85 94,80 89,92" stroke="#111111" stroke-width="1.5"></polygon>
+</svg>
+</div>
+<!-- 6. Floating Humorous Junk: Iconic Indonesian Sandal Swallow (Sandal Jepit Zonk) -->
+<div class="absolute left-[780px] top-[60%] flex items-center gap-2">
+<svg class="w-20 h-14 filter drop-shadow-[3px_3px_0px_#111111] transform rotate-12 animate-wobble" viewBox="0 0 80 50">
+<!-- White Sole Base -->
+<ellipse cx="40" cy="25" fill="#ffffff" rx="36" ry="16" stroke="#111111" stroke-width="3"></ellipse>
+<ellipse cx="40" cy="25" fill="#FAF3E2" rx="32" ry="12"></ellipse>
+<!-- Green Rubber Y-Strap (Iconic Swallow green) -->
+<path d="M 55,25 L 25,18 M 55,25 L 25,32" stroke="#2EC4B6" stroke-linecap="round" stroke-width="4.5"></path>
+<circle cx="55" cy="25" fill="#111111" r="3"></circle>
+<!-- Vintage Swallow Bird Brand Logo Stamp -->
+<circle cx="34" cy="25" fill="none" r="5" stroke="#2EC4B6" stroke-width="1.5"></circle>
+</svg>
+<div class="bg-surface-container-high text-[#111111] text-[11px] font-black px-2 py-0.5 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111]">
+          Sandal Swallow: 0 (ZONK!)
+        </div>
+</div>
+<!-- ==================== OCEAN BOTTOM (Sand, Corals, Kelp, Shells, Old Chest) ==================== -->
+<div class="absolute inset-x-0 bottom-0 h-28 pointer-events-none">
+<svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1920 120">
+<!-- Sandy Seabed -->
+<path d="M0,45 Q 300,20 600,45 T 1200,40 T 1800,50 L 1920,50 L 1920,120 L 0,120 Z" fill="#FFF8E7" stroke="#111111" stroke-width="4"></path>
+<!-- Sand Shading -->
+<path d="M0,70 Q 400,55 900,70 T 1920,65 L 1920,120 L 0,120 Z" fill="#edc22e" opacity="0.4"></path>
+<!-- Kelp & Seaweed Forests (Left & Right) -->
+<g fill="none" stroke="#2EC4B6" stroke-linecap="round" stroke-width="8">
+<path d="M80,120 Q 70,70 95,25 Q 75,5 90,-20"></path>
+<path d="M110,120 Q 130,75 105,35 Q 120,5 110,-15"></path>
+<path d="M140,120 Q 130,80 150,45"></path>
+<path d="M1740,120 Q 1720,70 1745,25 Q 1730,5 1750,-20"></path>
+<path d="M1770,120 Q 1790,75 1775,35 Q 1790,5 1780,-15"></path>
+<path d="M1810,120 Q 1800,80 1820,45"></path>
+</g>
+<!-- Coral Formations -->
+<g fill="#FF6B4A" stroke="#111111" stroke-width="3">
+<path d="M 240,65 C 230,40 250,30 260,45 C 270,30 290,40 280,65 Z"></path>
+<path d="M 980,60 C 970,35 990,25 1000,40 C 1010,25 1030,35 1020,60 Z"></path>
+</g>
+<g fill="#0ba7cd" stroke="#111111" stroke-width="2.5">
+<circle cx="285" cy="62" r="12"></circle>
+<circle cx="295" cy="55" r="8"></circle>
+<circle cx="975" cy="62" r="10"></circle>
+</g>
+<!-- Sunken Pirate Chest Silhouette -->
+<g transform="translate(1420, 36)">
+<rect fill="#8C5325" height="34" rx="4" stroke="#111111" stroke-width="3" width="56" x="0" y="16"></rect>
+<path d="M 0,16 Q 28,0 56,16 Z" fill="#C98B4E" stroke="#111111" stroke-width="3"></path>
+<circle cx="28" cy="24" fill="#fcd03d" r="4" stroke="#111111" stroke-width="2"></circle>
+<line stroke="#111111" stroke-width="2" x1="28" x2="28" y1="28" y2="34"></line>
+<!-- Coin spill -->
+<circle cx="-6" cy="45" fill="#fcd03d" r="4" stroke="#111111" stroke-width="1.5"></circle>
+<circle cx="62" cy="46" fill="#fcd03d" r="3.5" stroke="#111111" stroke-width="1.5"></circle>
+</g>
+<!-- Starfish on Sand -->
+<polygon fill="#FF6B4A" points="520,65 524,75 535,76 526,82 529,92 520,86 511,92 514,82 505,76 516,75" stroke="#111111" stroke-width="2"></polygon>
+<polygon fill="#fcd03d" points="1260,60 1263,68 1272,69 1265,74 1267,82 1260,77 1253,82 1255,74 1248,69 1257,68" stroke="#111111" stroke-width="2"></polygon>
+</svg>
+</div>
+</div>
+</main>
+<!-- ==================== BOTTOM VALUE LEGEND & CONTROLLER STATUS BAR ==================== -->
+<footer class="relative z-30 flex items-center justify-between px-6 py-2.5 bg-surface-container border-t-[4px] border-[#111111] shadow-[0_-4px_0px_#111111] gap-4">
+<!-- Fish Value Chips Guide -->
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-xs font-black uppercase text-[#111111] mr-1 hidden lg:inline">Poin Tangkapan:</span>
+<!-- Teri -->
+<div class="flex items-center gap-1.5 bg-surface-container-lowest px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black">
+<span class="w-3 h-3 rounded-full bg-[#5bd5fc] border border-[#111111] inline-block"></span>
+<span>Teri</span>
+<span class="text-tertiary font-black">+5</span>
+</div>
+<!-- Lele -->
+<div class="flex items-center gap-1.5 bg-surface-container-lowest px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black">
+<span class="w-3 h-3 rounded-full bg-[#8C5325] border border-[#111111] inline-block"></span>
+<span>Lele</span>
+<span class="text-secondary font-black">+20</span>
+</div>
+<!-- Tongkol -->
+<div class="flex items-center gap-1.5 bg-surface-container-lowest px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black">
+<span class="w-3 h-3 rounded-full bg-[#006780] border border-[#111111] inline-block"></span>
+<span>Tongkol</span>
+<span class="text-primary font-black">+50</span>
+</div>
+<!-- Mas Sultan -->
+<div class="flex items-center gap-1.5 bg-secondary-container px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black text-on-surface">
+<span class="material-symbols-outlined text-sm text-primary">stars</span>
+<span>Mas Sultan</span>
+<span class="text-primary font-black">+100</span>
+</div>
+<!-- Ubur-Ubur -->
+<div class="flex items-center gap-1.5 bg-error-container text-on-error-container px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black">
+<span class="material-symbols-outlined text-sm text-error">electric_bolt</span>
+<span>Ubur-ubur</span>
+<span class="text-error font-black">-15</span>
+</div>
+<!-- Sandal Swallow -->
+<div class="flex items-center gap-1.5 bg-surface-container-highest px-2.5 py-1 rounded-full border-[2px] border-[#111111] shadow-[2px_2px_0px_#111111] text-xs font-black text-on-surface-variant">
+<span>🩴 Swallow</span>
+<span class="font-black">0 (Zonk)</span>
+</div>
+</div>
+<!-- Right Side: Phone Gamepad Status & Quick Instruction -->
+<div class="flex items-center gap-3 shrink-0">
+<div class="flex items-center gap-2 bg-[#2EC4B6] text-[#111111] px-3 py-1 rounded-full border-[2px] border-[#111111] shadow-[3px_3px_0px_#111111] text-xs font-black">
+<span class="material-symbols-outlined text-[18px]">smartphone</span>
+<span>HP TERHUBUNG: 4/4 AKTIF</span>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container border border-[#111111] animate-ping"></span>
+</div>
+<div class="hidden md:flex items-center gap-1.5 bg-surface-container-lowest text-[#111111] px-3 py-1 rounded-full border-[2px] border-[#111111] text-xs font-black shadow-[2px_2px_0px_#111111]">
+<span>Tekan tombol di HP untuk TARIK kail!</span>
+</div>
+</div>
+</footer>
+</div></main>
+
+
+</body></html>

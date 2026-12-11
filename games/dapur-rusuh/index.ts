@@ -22,6 +22,7 @@ import {
   computeStars,
   createDapurState,
   formatHeldItemLabel,
+  getChefSecondaryActionMode,
   interactPrimaryPure,
   setDapurActionHold,
   setDapurStick,
@@ -33,9 +34,9 @@ import {
 } from './simulation';
 
 const HOW_TO_PLAY = [
-  '1. Pakai Joystick untuk jalan, tombol A (AMBIL) untuk ambil/taruh/tuang/saji.',
-  '2. Tahan tombol B (AKSI) untuk potong bahan di Talenan & cuci piring di Wastafel.',
-  '3. Angkat panci/wajan/panggangan sebelum gosong & waspadai hazard tiap dapur!',
+  '1. Joystick gerak koki 3D, tap A (AMBIL) buat ambil/taruh/tuang/saji di Loket Antar.',
+  '2. Tahan B (AKSI) di Talenan/Wastafel buat potong & cuci; pegang bahan? Tap B buat LEMPAR 3D ke teman atau langsung ke panci!',
+  '3. Tangan kosong? Tap B buat DASH kencang & usir Kucing nakal! Angkat panci sebelum gosong!',
 ].join('\n');
 
 let lastDapurSummary: DapurMatchSummary | null = null;
@@ -52,15 +53,15 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'dapur-rusuh',
     name: 'Dapur Rusuh',
-    tagline: 'Masak bareng 2–4 koki di 5 level warung — 6 resep, hazard seru, & Mode Kacau!',
+    tagline: 'Masak co-op 3D ala Overcooked! Lempar bahan, dash usir kucing, 5 dapur & Mode Kacau!',
     description:
-      'Game masak kerja sama 2–4 pemain di 5 level campaign! Bikin Es Teh, Mie Rebus, NasGor, Sate, Bakso, & Gado-gado sambil hadapi meja geser, ban berjalan, kucing lewat, dan mati lampu!',
+      'Game masak kerja sama 3D bergaya Overcooked untuk 2–4 pemain di 5 level warung! Lempar bahan jarak jauh langsung masuk panci, dash kencang buat usir kucing pencuri, dan taklukkan gerobak geser, ban berjalan, hingga mati lampu!',
     howToPlay: HOW_TO_PLAY,
     minPlayers: 2,
     maxPlayers: 4,
     estimatedSeconds: DAPUR_RUSUH_CONFIG.levelDurationSec,
     controllerType: 'joystick+2buttons',
-    badge: '🍳 Masak Co-op',
+    badge: '🍳 3D Co-op',
     accentColor: '#FCD03D',
   };
 
@@ -380,6 +381,53 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
           this.audio.playBlackout(false);
           this.renderer.showBanner('💡 LAMPU NYALA LAGI!', '#48BB78', 1.1);
           break;
+        case 'item_thrown':
+          this.audio.playThrowWhoosh();
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FCD03D', 6, reduceMotion);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [18] }, ev.playerId);
+          break;
+        case 'throw_caught':
+          this.audio.playPlateClink();
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#4CC9F0', 10, reduceMotion);
+          this.renderer.showBanner('🎯 OPERAN CAKEP!', '#4CC9F0', 1.0);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [22, 20, 30] }, ev.toPlayerId);
+          break;
+        case 'throw_dunked':
+          this.audio.playSlamDunk();
+          this.renderer.spawnStationBurst(this.state, ev.col, ev.row, '#48BB78', 14, reduceMotion);
+          this.renderer.triggerShake(0.16, 0.22);
+          this.renderer.showBanner(`🔥 SLAM DUNK! +${ev.bonus}`, '#48BB78', 1.25);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [26, 20, 44] }, ev.fromPlayerId);
+          break;
+        case 'throw_landed':
+          this.hooks.playSfx('pop');
+          this.renderer.spawnWorldBurst(
+            ev.x,
+            ev.y,
+            ev.onCounter ? '#FFF3CD' : '#D4A373',
+            5,
+            reduceMotion,
+          );
+          break;
+        case 'chef_dash':
+          this.audio.playDashWhoosh();
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FFF8EB', 7, reduceMotion);
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [16] }, ev.playerId);
+          break;
+        case 'cat_chased':
+          this.audio.playSlamDunk();
+          this.audio.playCatMeow();
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FF9F1C', 16, reduceMotion);
+          this.renderer.triggerShake(0.18, 0.24);
+          this.renderer.showBanner(
+            ev.recoveredItem
+              ? `🐈 KUCING DIUSIR + BARANG KEMBALI! +${ev.bonus}`
+              : `🐈 USIR KUCING! +${ev.bonus}`,
+            '#48BB78',
+            1.4,
+          );
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 25, 45] }, ev.playerId);
+          break;
         case 'match_finished':
           break;
       }
@@ -393,6 +441,7 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
 
     for (const chef of this.state.chefs) {
       const held = formatHeldItemLabel(chef.heldItem, this.state.recipes);
+      const secMode = getChefSecondaryActionMode(this.state, chef);
       this.hooks.sendFeedback(
         {
           type: 'arena:state',
@@ -402,13 +451,13 @@ export class DapurRusuhGame implements GameModule<HTMLElement> {
           totalPlayers: this.state.chefs.length,
           timeLeftSec: Math.ceil(this.state.timeRemainingSec),
           arenaScalePct: 100,
-          pushCooldownMs: 0,
-          pushCooldownTotalMs: 0,
+          pushCooldownMs: Math.round(chef.dashCooldownSec * 1000),
+          pushCooldownTotalMs: Math.round(this.config.dashCooldownSec * 1000),
           knockouts: chef.completedSteps,
           coins: this.state.teamScore,
           rank: stars,
           isRush: burnAlert,
-          lastEvent: `${held.icon} ${held.label}`,
+          lastEvent: `${held.icon} ${held.label}|${secMode}`,
         },
         chef.playerId,
       );

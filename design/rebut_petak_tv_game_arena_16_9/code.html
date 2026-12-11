@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_blank" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800;900&amp;family=Lilita+One&amp;family=Nunito+Sans:wght@400;700;800&amp;family=Nunito:wght@400;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"inverse-on-surface":"#f7f0df","secondary-fixed-dim":"#edc22e","on-tertiary-fixed-variant":"#004e61","surface-dim":"#e0dac9","primary":"#ae3115","on-tertiary":"#ffffff","on-error":"#ffffff","primary-fixed":"#ffdad2","on-error-container":"#93000a","on-tertiary-container":"#003745","tertiary-container":"#0ba7cd","on-secondary":"#ffffff","primary-fixed-dim":"#ffb4a3","on-primary-fixed":"#3d0600","surface":"#fff9ec","tertiary-fixed-dim":"#5bd5fc","secondary":"#745c00","on-surface":"#1e1c12","error-container":"#ffdad6","outline":"#8d716a","surface-container":"#f4eddd","on-secondary-fixed":"#241a00","background":"#fff9ec","primary-container":"#ff6b4a","secondary-container":"#fcd03d","surface-container-highest":"#e9e2d2","on-background":"#1e1c12","inverse-surface":"#333025","surface-container-lowest":"#ffffff","on-surface-variant":"#59413c","on-tertiary-fixed":"#001f28","tertiary":"#006780","tertiary-fixed":"#b7eaff","on-primary-fixed-variant":"#8c1900","error":"#ba1a1a","outline-variant":"#e1bfb8","surface-container-low":"#faf3e2","on-primary-container":"#661000","on-secondary-container":"#705900","surface-container-high":"#eee8d7","secondary-fixed":"#ffe089","inverse-primary":"#ffb4a3","surface-bright":"#fff9ec","surface-variant":"#e9e2d2","on-secondary-fixed-variant":"#574500","on-primary":"#ffffff","surface-tint":"#ae3115"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"space-md":"1rem","space-xl":"2.5rem","space-sm":"0.5rem",margin:"1rem","margin-tv":"3.5rem","gutter-tv":"2rem",gutter:"1.25rem","space-lg":"1.5rem","space-xs":"0.25rem"},fontFamily:{"headline-sm":["Epilogue"],"label-md":["Epilogue"],"body-md":["Nunito Sans"],"headline-lg-mobile":["Epilogue"],"label-sm":["Epilogue"],"headline-md":["Epilogue"],"body-sm":["Nunito Sans"],"headline-lg":["Epilogue"],"display-tv":["Epilogue"],"label-lg":["Epilogue"],"body-lg":["Nunito Sans"]},fontSize:{"headline-sm":["22px",{lineHeight:"30px",fontWeight:"800"}],"label-md":["14px",{lineHeight:"18px",letterSpacing:"0.04em",fontWeight:"800"}],"body-md":["16px",{lineHeight:"24px",fontWeight:"700"}],"headline-lg-mobile":["32px",{lineHeight:"38px",letterSpacing:"-0.01em",fontWeight:"800"}],"label-sm":["12px",{lineHeight:"16px",letterSpacing:"0.05em",fontWeight:"800"}],"headline-md":["28px",{lineHeight:"36px",fontWeight:"800"}],"body-sm":["14px",{lineHeight:"20px",fontWeight:"700"}],"headline-lg":["48px",{lineHeight:"56px",letterSpacing:"-0.02em",fontWeight:"800"}],"display-tv":["72px",{lineHeight:"80px",letterSpacing:"-0.03em",fontWeight:"900"}],"label-lg":["18px",{lineHeight:"24px",letterSpacing:"0.02em",fontWeight:"800"}],"body-lg":["18px",{lineHeight:"26px",fontWeight:"800"}]}}}}</script></head><body class="bg-[#1B1030] font-body-md text-on-primary min-h-screen w-full flex items-center justify-center"><main class="w-full max-w-[1920px] aspect-video mx-auto p-margin-tv flex flex-col justify-between"><div class="flex flex-col w-full h-full justify-between relative select-none" style="font-family: 'Nunito', sans-serif;">
+<!-- AMBIENT STAGE BACKGROUND (Brick wall, graffiti shapes, pink & teal spotlights) -->
+<div class="absolute -inset-12 pointer-events-none overflow-hidden z-0">
+<!-- Subtle Brick Wall SVG Pattern -->
+<svg class="w-full h-full opacity-20" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern height="40" id="brick-wall" patternunits="userSpaceOnUse" width="80">
+<rect fill="none" height="40" width="80"></rect>
+<path d="M0 20 H80 M0 40 H80 M40 0 V20 M0 20 V40 M80 20 V40" stroke="#3B2563" stroke-width="2"></path>
+</pattern>
+</defs>
+<rect fill="url(#brick-wall)" height="100%" width="100%"></rect>
+</svg>
+<!-- Soft Colored Spotlights (Pink & Teal) -->
+<div class="absolute -top-24 left-1/4 w-[520px] h-[520px] rounded-full opacity-25 blur-3xl" style="background: radial-gradient(circle, #FF4D8D 0%, transparent 70%);"></div>
+<div class="absolute -top-16 right-1/4 w-[520px] h-[520px] rounded-full opacity-20 blur-3xl" style="background: radial-gradient(circle, #2EC4B6 0%, transparent 70%);"></div>
+<!-- Generic Graffiti Shapes (Stars, Zigzags, Spray Splatters) -->
+<svg class="absolute top-12 left-10 w-24 h-24 text-[#FF6B4A] opacity-20 -rotate-12" fill="currentColor" viewbox="0 0 100 100">
+<polygon points="50,5 63,35 95,38 70,60 78,92 50,75 22,92 30,60 5,38 37,35"></polygon>
+</svg>
+<svg class="absolute bottom-20 left-16 w-32 h-16 text-[#FFD23F] opacity-20 rotate-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" viewbox="0 0 120 40">
+<polyline points="5,30 25,10 45,30 65,10 85,30 105,10"></polyline>
+</svg>
+<svg class="absolute top-20 right-12 w-28 h-28 text-[#4CC9F0] opacity-20 rotate-12" fill="currentColor" viewbox="0 0 100 100">
+<circle cx="50" cy="50" r="22"></circle>
+<circle cx="22" cy="30" r="7"></circle>
+<circle cx="80" cy="28" r="5"></circle>
+<circle cx="76" cy="76" r="8"></circle>
+<circle cx="26" cy="74" r="6"></circle>
+</svg>
+<svg class="absolute bottom-24 right-16 w-20 h-20 text-[#A6E22E] opacity-20 -rotate-12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="8" viewbox="0 0 100 100">
+<line x1="20" x2="80" y1="20" y2="80"></line>
+<line x1="80" x2="20" y1="20" y2="80"></line>
+</svg>
+</div>
+<!-- 1. TOP BAR -->
+<header class="relative z-20 flex items-center justify-between w-full">
+<!-- Top Left: Thick-bordered Pill Timer -->
+<div class="flex items-center gap-3 bg-[#FFFFFF] text-[#111111] px-6 py-2.5 rounded-full border-[3px] border-[#111111]" style="box-shadow: 5px 5px 0px #111111;">
+<span class="material-symbols-outlined text-[32px] text-[#FF6B4A]" style="font-variation-settings: 'FILL' 1;">timer</span>
+<span class="text-[36px] leading-none tracking-tight" id="game-timer" style="font-family: 'Lilita One', cursive;">0:32</span>
+</div>
+<!-- Top Center: Chunky Title Banner "REBUT PETAK" -->
+<div class="relative -rotate-1 bg-[#FFFFFF] px-10 py-2 rounded-2xl border-[4px] border-[#111111]" style="box-shadow: 7px 7px 0px #111111;">
+<h1 class="text-[54px] leading-none tracking-wide uppercase" style="font-family: 'Lilita One', cursive; background: linear-gradient(180deg, #FF4D8D 0%, #FF6B4A 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 2.5px #111111; filter: drop-shadow(3px 3px 0px #111111);">
+        REBUT PETAK
+      </h1>
+</div>
+<!-- Top Right: White Pill Chip "Ribut di Arena" -->
+<div class="flex items-center gap-3 bg-[#FFFFFF] text-[#111111] px-6 py-3 rounded-full border-[3px] border-[#111111]" style="box-shadow: 5px 5px 0px #111111;">
+<span class="w-4 h-4 rounded-full bg-[#9B6BFF] border-2 border-[#111111] animate-pulse"></span>
+<span class="font-extrabold text-[22px] tracking-tight">Ribut di Arena</span>
+</div>
+</header>
+<!-- 2. PERCENTAGE BAR (Above the Arena) -->
+<section class="relative z-20 w-full max-w-[1280px] mx-auto mt-3 flex flex-col gap-2.5">
+<!-- Player Labels with Cute Blob Avatars -->
+<div class="flex items-center justify-between px-2">
+<!-- Udin -->
+<div class="flex items-center gap-2.5 bg-[#23163D]/90 px-4 py-1.5 rounded-full border-[3px] border-[#111111]" style="box-shadow: 3px 3px 0px #111111;">
+<span class="w-7 h-7 rounded-full bg-[#FF6B4A] border-2 border-[#111111] flex items-center justify-center relative">
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full mr-1"></span>
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full"></span>
+</span>
+<span class="text-[#FFFFFF] font-extrabold text-[20px]">Udin <span class="text-[#FF6B4A]">31%</span></span>
+</div>
+<!-- Sasa -->
+<div class="flex items-center gap-2.5 bg-[#23163D]/90 px-4 py-1.5 rounded-full border-[3px] border-[#111111]" style="box-shadow: 3px 3px 0px #111111;">
+<span class="w-7 h-7 rounded-full bg-[#4CC9F0] border-2 border-[#111111] flex items-center justify-center relative">
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full mr-1"></span>
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full"></span>
+</span>
+<span class="text-[#FFFFFF] font-extrabold text-[20px]">Sasa <span class="text-[#4CC9F0]">28%</span></span>
+</div>
+<!-- Bimo -->
+<div class="flex items-center gap-2.5 bg-[#23163D]/90 px-4 py-1.5 rounded-full border-[3px] border-[#111111]" style="box-shadow: 3px 3px 0px #111111;">
+<span class="w-7 h-7 rounded-full bg-[#A6E22E] border-2 border-[#111111] flex items-center justify-center relative">
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full mr-1"></span>
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full"></span>
+</span>
+<span class="text-[#FFFFFF] font-extrabold text-[20px]">Bimo <span class="text-[#A6E22E]">24%</span></span>
+</div>
+<!-- Kiki -->
+<div class="flex items-center gap-2.5 bg-[#23163D]/90 px-4 py-1.5 rounded-full border-[3px] border-[#111111]" style="box-shadow: 3px 3px 0px #111111;">
+<span class="w-7 h-7 rounded-full bg-[#9B6BFF] border-2 border-[#111111] flex items-center justify-center relative">
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full mr-1"></span>
+<span class="w-1.5 h-1.5 bg-[#111111] rounded-full"></span>
+</span>
+<span class="text-[#FFFFFF] font-extrabold text-[20px]">Kiki <span class="text-[#9B6BFF]">17%</span></span>
+</div>
+</div>
+<!-- Stacked Horizontal Percentage Bar -->
+<div class="w-full h-8 rounded-full border-[3px] border-[#111111] bg-[#2A2A33] overflow-hidden flex" style="box-shadow: 5px 5px 0px #111111;">
+<div class="h-full bg-[#FF6B4A] border-r-[3px] border-[#111111] transition-all duration-500" style="width: 31%;"></div>
+<div class="h-full bg-[#4CC9F0] border-r-[3px] border-[#111111] transition-all duration-500" style="width: 28%;"></div>
+<div class="h-full bg-[#A6E22E] border-r-[3px] border-[#111111] transition-all duration-500" style="width: 24%;"></div>
+<div class="h-full bg-[#9B6BFF] transition-all duration-500" style="width: 17%;"></div>
+</div>
+</section>
+<!-- 3. CENTER ARENA (~65% of the screen) -->
+<section class="relative z-10 flex-1 flex items-center justify-center w-full my-1">
+<div class="relative w-[1140px] h-[520px] flex items-center justify-center">
+<!-- Perspective-Tilted 16x10 Grid Floor -->
+<div class="w-full h-full rounded-2xl border-[4px] border-[#111111] bg-[#160D28] p-2" style="transform: perspective(1050px) rotateX(34deg); transform-style: preserve-3d; box-shadow: 0px 18px 0px #111111;">
+<div class="w-full h-full grid gap-[3px]" id="arena-grid" style="grid-template-columns: repeat(16, minmax(0, 1fr)); grid-template-rows: repeat(10, minmax(0, 1fr));">
+<!-- 160 tiles injected via JS -->
+</div>
+</div>
+<!-- Upright Overlay Layer for Characters & Floating Pickup (Not flattened by floor perspective!) -->
+<div class="absolute inset-0 pointer-events-none">
+<!-- UDIN (Coral #FF6B4A) -->
+<div class="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full" style="left: 24%; top: 44%;">
+<div class="bg-[#FF6B4A] text-[#111111] font-extrabold text-[15px] px-3 py-0.5 rounded-full border-[2.5px] border-[#111111] mb-1" style="box-shadow: 2px 2px 0px #111111;">
+            Udin
+          </div>
+<div class="w-14 h-14 rounded-full bg-[#FF6B4A] border-[3.5px] border-[#111111] flex flex-col items-center justify-center relative animate-bounce" style="animation-duration: 2.1s; box-shadow: 4px 4px 0px #111111;">
+<div class="flex gap-2.5 mb-1">
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+</div>
+<div class="w-4 h-2 border-b-[3px] border-[#111111] rounded-b-full"></div>
+</div>
+</div>
+<!-- SASA (Sky Blue #4CC9F0) -->
+<div class="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full" style="left: 72%; top: 41%;">
+<div class="bg-[#4CC9F0] text-[#111111] font-extrabold text-[15px] px-3 py-0.5 rounded-full border-[2.5px] border-[#111111] mb-1" style="box-shadow: 2px 2px 0px #111111;">
+            Sasa
+          </div>
+<div class="w-14 h-14 rounded-full bg-[#4CC9F0] border-[3.5px] border-[#111111] flex flex-col items-center justify-center relative animate-bounce" style="animation-duration: 2.4s; animation-delay: 0.2s; box-shadow: 4px 4px 0px #111111;">
+<div class="flex gap-2.5 mb-1">
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+</div>
+<div class="w-4 h-2 border-b-[3px] border-[#111111] rounded-b-full"></div>
+</div>
+</div>
+<!-- BIMO (Lime #A6E22E) -->
+<div class="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full" style="left: 33%; top: 75%;">
+<div class="bg-[#A6E22E] text-[#111111] font-extrabold text-[15px] px-3 py-0.5 rounded-full border-[2.5px] border-[#111111] mb-1" style="box-shadow: 2px 2px 0px #111111;">
+            Bimo
+          </div>
+<div class="w-14 h-14 rounded-full bg-[#A6E22E] border-[3.5px] border-[#111111] flex flex-col items-center justify-center relative animate-bounce" style="animation-duration: 1.9s; animation-delay: 0.4s; box-shadow: 4px 4px 0px #111111;">
+<div class="flex gap-2.5 mb-1">
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+</div>
+<div class="w-4 h-2 border-b-[3px] border-[#111111] rounded-b-full"></div>
+</div>
+</div>
+<!-- KIKI (Violet #9B6BFF) -->
+<div class="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full" style="left: 76%; top: 73%;">
+<div class="bg-[#9B6BFF] text-[#FFFFFF] font-extrabold text-[15px] px-3 py-0.5 rounded-full border-[2.5px] border-[#111111] mb-1" style="box-shadow: 2px 2px 0px #111111;">
+            Kiki
+          </div>
+<div class="w-14 h-14 rounded-full bg-[#9B6BFF] border-[3.5px] border-[#111111] flex flex-col items-center justify-center relative animate-bounce" style="animation-duration: 2.2s; animation-delay: 0.1s; box-shadow: 4px 4px 0px #111111;">
+<div class="flex gap-2.5 mb-1">
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+<span class="w-2.5 h-3 bg-[#111111] rounded-full"></span>
+</div>
+<div class="w-4 h-2 border-b-[3px] border-[#111111] rounded-b-full"></div>
+</div>
+</div>
+<!-- Floating Bubble Pickup with Pulsing Dashed Ring -->
+<div class="absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center" style="left: 50%; top: 53%;">
+<div class="w-20 h-20 rounded-full border-[3px] border-dashed border-[#FFD23F] animate-ping opacity-75 absolute"></div>
+<div class="w-16 h-16 rounded-full border-[3px] border-dashed border-[#FFD23F] flex items-center justify-center">
+<div class="w-12 h-12 rounded-full bg-[#FFD23F] border-[3px] border-[#111111] flex items-center justify-center animate-pulse" style="box-shadow: 4px 4px 0px #111111;">
+<span class="material-symbols-outlined text-[#111111] text-[28px]" style="font-variation-settings: 'FILL' 1;">bomb</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. BOTTOM BAR -->
+<footer class="relative z-20 flex items-center justify-between w-full">
+<!-- Bottom Left: Mode & Duration Chip -->
+<div class="bg-[#FFFFFF] text-[#111111] px-6 py-2.5 rounded-full border-[3px] border-[#111111] font-extrabold text-[20px] tracking-wide" style="box-shadow: 5px 5px 0px #111111;">
+      REBUT WILAYAH · 45 DETIK
+    </div>
+<!-- Bottom Right: Neo-brutalist Legend Chip -->
+<div class="flex items-center gap-6 bg-[#FFFFFF] text-[#111111] px-6 py-2.5 rounded-full border-[3px] border-[#111111] font-extrabold text-[18px]" style="box-shadow: 5px 5px 0px #111111;">
+<div class="flex items-center gap-2">
+<span class="w-7 h-7 rounded-lg bg-[#FFD23F] border-2 border-[#111111] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px] text-[#111111]" style="font-variation-settings: 'FILL' 1;">star</span>
+</span>
+<span>Petak Emas</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-7 h-7 rounded-lg bg-[#FF6B4A] border-2 border-[#111111] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px] text-[#111111]" style="font-variation-settings: 'FILL' 1;">bomb</span>
+</span>
+<span>Bom Cat</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-7 h-7 rounded-lg bg-[#4CC9F0] border-2 border-[#111111] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px] text-[#111111]" style="font-variation-settings: 'FILL' 1;">shield</span>
+</span>
+<span>Perisai</span>
+</div>
+</div>
+</footer>
+</div>
+<script>
+  (function () {
+    const grid = document.getElementById('arena-grid');
+    if (!grid) return;
+
+    const cols = 16;
+    const rows = 10;
+
+    // Organic blob centers (col, row) for each player
+    const blobs = [
+      { color: '#FF6B4A', cx: 3.2, cy: 2.8, radius: 3.3 }, // Udin (Coral)
+      { color: '#4CC9F0', cx: 11.8, cy: 2.5, radius: 3.1 }, // Sasa (Sky Blue)
+      { color: '#A6E22E', cx: 4.5, cy: 7.2, radius: 2.9 }, // Bimo (Lime)
+      { color: '#9B6BFF', cx: 12.2, cy: 7.4, radius: 2.5 }  // Kiki (Violet)
+    ];
+
+    // Golden sparkling tile coordinate
+    const goldTile = { r: 4, c: 8 };
+
+    // Locked tiles coordinates
+    const lockedTiles = new Set(['2-3', '2-4', '1-11', '7-4', '7-12']);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tile = document.createElement('div');
+        tile.className = 'rounded-[4px] border border-[#1B1030] flex items-center justify-center relative overflow-hidden';
+
+        // Check if golden tile
+        if (r === goldTile.r && c === goldTile.c) {
+          tile.style.backgroundColor = '#FFD23F';
+          tile.style.boxShadow = '0 0 12px #FFD23F';
+          tile.innerHTML = '<span class="material-symbols-outlined text-[#111111] text-[22px] animate-spin" style="animation-duration: 4s; font-variation-settings: \'FILL\' 1;">star</span>';
+          grid.appendChild(tile);
+          continue;
+        }
+
+        // Determine if claimed by any player blob
+        let claimedColor = null;
+        let bestDist = Infinity;
+        for (const b of blobs) {
+          const dist = Math.hypot(c - b.cx, r - b.cy);
+          // Slight deterministic organic edge
+          const jitter = ((r * 7 + c * 13) % 5) * 0.18 - 0.3;
+          if (dist + jitter <= b.radius && dist < bestDist) {
+            bestDist = dist;
+            claimedColor = b.color;
+          }
+        }
+
+        if (claimedColor) {
+          tile.style.backgroundColor = claimedColor;
+          // Subtle paint-splat highlight
+          const splat = document.createElement('div');
+          splat.className = 'absolute w-3 h-3 rounded-full bg-white/20 -top-0.5 -left-0.5 pointer-events-none';
+          tile.appendChild(splat);
+
+          if (lockedTiles.has(`${r}-${c}`)) {
+            const lock = document.createElement('span');
+            lock.className = 'material-symbols-outlined text-[#111111] text-[15px] relative z-10';
+            lock.style.fontVariationSettings = "'FILL' 1";
+            lock.textContent = 'lock';
+            tile.appendChild(lock);
+          }
+        } else {
+          tile.style.backgroundColor = '#2A2A33';
+        }
+
+        grid.appendChild(tile);
+      }
+    }
+  })();
+</script></main></body></html>

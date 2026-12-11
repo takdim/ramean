@@ -266,9 +266,11 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
       const normalized = normalizeRoomCode(code);
       if (!ctx || ctx.code !== normalized) return;
 
-      // Keep joystick and discrete button/choice throttles independent so a push tap
-      // is never dropped just because the player moved the stick 10ms earlier.
-      const guard = data.type === 'joystick' ? continuousThrottle : discreteThrottle;
+      // Keep continuous streams (joystick & live drawing strokes) independent from
+      // discrete button/choice/text/undo events so taps and guesses are never dropped.
+      const isContinuous =
+        data.type === 'joystick' || (data.type === 'draw' && data.action === 'stroke');
+      const guard = isContinuous ? continuousThrottle : discreteThrottle;
       if (!guard.allow(socket.id)) return;
 
       const room = roomManager.getRoom(normalized);
