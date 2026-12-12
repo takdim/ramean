@@ -21,7 +21,9 @@ export type MusicTrackId =
   | 'coret-cepat'
   | 'tali-jodoh'
   | 'maling-kosan'
-  | 'arung-jeram';
+  | 'arung-jeram'
+  | 'tetris-battle'
+  | 'bom-kampung';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -115,6 +117,24 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.04,
     melody: [587.33, 739.99, 880, null, 987.77, 880, 739.99, null, 659.25, 739.99, 880, 1174.66, 987.77, null, 880, null],
     bass: [146.83, null, 220, null, 196, null, 220, null, 164.81, null, 220, null, 146.83, null, 164.81, null],
+  },
+  // Punchy synth-arcade block battle groove (A minor)
+  'tetris-battle': {
+    bpm: 146,
+    wave: 'square',
+    bassWave: 'triangle',
+    gain: 0.03,
+    melody: [659.25, null, 493.88, 523.25, 587.33, null, 523.25, 493.88, 440, null, 440, 523.25, 659.25, null, 587.33, 523.25],
+    bass: [164.81, null, 164.81, null, 146.83, null, 146.83, null, 110, null, 130.81, null, 164.81, null, 123.47, null],
+  },
+  // Bouncy retro Bomberman-inspired festive kampung arcade theme (C major / G)
+  'bom-kampung': {
+    bpm: 142,
+    wave: 'triangle',
+    bassWave: 'square',
+    gain: 0.035,
+    melody: [523.25, 659.25, 783.99, null, 880, 783.99, 659.25, 523.25, 587.33, 698.46, 880, null, 783.99, 659.25, 587.33, null],
+    bass: [130.81, null, 196, null, 174.61, null, 196, null, 146.83, null, 196, null, 130.81, 146.83, 164.81, 196],
   },
 };
 

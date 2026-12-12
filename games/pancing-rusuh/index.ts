@@ -7,14 +7,21 @@ import type {
   PlayerPublic,
 } from '@ramean/shared';
 import { generateMatchSeed } from '../_shared/prng';
+import { PancingAudioEngine } from './audio';
 import {
   BAIT_CATALOG,
+  PANCING_VENUES,
+  PANCING_VENUE_LIST,
   buildPancingConfig,
   getSelectedPancingMode,
   getSelectedPancingPreset,
+  getSelectedPancingVenue,
+  setSelectedPancingVenue,
   type PancingModeId,
   type PancingPresetId,
   type PancingRusuhConfig,
+  type PancingVenueId,
+  type PancingVenueMeta,
 } from './config';
 import { PancingRusuhRenderer } from './renderer';
 import {
@@ -34,9 +41,18 @@ import {
   type PancingState,
 } from './simulation';
 
+export {
+  PANCING_VENUES,
+  PANCING_VENUE_LIST,
+  getSelectedPancingVenue,
+  setSelectedPancingVenue,
+  type PancingVenueId,
+  type PancingVenueMeta,
+};
+
 const HOW_TO_PLAY = [
-  '1. Geser ke atas di HP untuk melempar kail ke arah siluet ikan di layar TV.',
-  '2. Saat HP bergetar & muncul STRIKE!, langsung tap TARIK! dalam 1,2 detik.',
+  '1. Geser ke atas di HP untuk melempar kail — incar Riak Emas untuk bonus poin & gigitan cepat!',
+  '2. Saat HP bergetar & muncul STRIKE!, tap TARIK! dalam 0,35 detik untuk bonus Refleks Kilat!',
   '3. Tahan GULUNG sambil banting arah berlawanan ikan, jaga tegangan jangan sampai putus!',
 ].join('\n');
 
@@ -64,22 +80,25 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'pancing-rusuh',
     name: 'Pancing Rusuh',
-    tagline: 'Lomba mancing 2–8 pemain di dermaga — lempar, STRIKE!, atur tegangan, & lawan Ikan Raksasa!',
+    tagline:
+      'Lomba mancing 3D 2–8 pemain di 4 lokasi bertema — lempar, STRIKE!, atur tegangan, & lawan Ikan Raksasa!',
     description:
-      'Mancing rame-rame di layar TV dengan HP sebagai joran! Lempar kail lewat swipe, tap cepat saat STRIKE!, jaga meteran tegangan sambil lawan arah ikan, dan usir Pelikan pencuri.',
+      'Mancing rame-rame dalam diorama 3D di layar TV dengan HP sebagai joran! Incar Riak Emas, tap cepat saat STRIKE! untuk Refleks Kilat, jaga meteran tegangan sambil lawan arah ikan, dan usir Pelikan pencuri.',
     howToPlay: HOW_TO_PLAY,
     minPlayers: 2,
     maxPlayers: 8,
     estimatedSeconds: 300, // ~5 min for 3 rounds of 90s
     controllerType: 'gesture+button',
-    badge: '🎣 Mancing Seru',
+    badge: '🎣 Mancing 3D',
     accentColor: '#0BA7CD',
   };
 
   private readonly configOverrides: Partial<PancingRusuhConfig>;
   private readonly explicitMode?: PancingModeId;
   private readonly explicitPreset?: PancingPresetId;
+  private readonly explicitVenue?: PancingVenueId;
   private readonly renderer = new PancingRusuhRenderer();
+  private readonly audio = new PancingAudioEngine();
 
   private hooks: GameHostHooks | null = null;
   private state: PancingState | null = null;
@@ -92,10 +111,12 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
     configOverrides: Partial<PancingRusuhConfig> = {},
     mode?: PancingModeId,
     preset?: PancingPresetId,
+    venue?: PancingVenueId,
   ) {
     this.configOverrides = configOverrides;
     this.explicitMode = mode;
     this.explicitPreset = preset;
+    this.explicitVenue = venue;
   }
 
   mount(container: HTMLElement, hooks: GameHostHooks): void {
@@ -107,11 +128,13 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
     const seed = generateMatchSeed();
     const mode = this.explicitMode ?? getSelectedPancingMode();
     const preset = this.explicitPreset ?? getSelectedPancingPreset();
+    const venue = this.explicitVenue ?? getSelectedPancingVenue();
     const cfg = buildPancingConfig(preset, this.configOverrides);
 
     this.state = createPancingState(players, seed, {
       mode,
       preset,
+      venue,
       configOverrides: this.configOverrides,
     });
     this.inputLog = [];
@@ -215,6 +238,19 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
       }
     }
 
+    // Play procedural tension-reactive reel clicks when any player is actively reeling
+    if (this.state.phase === 'playing') {
+      let maxReelTension = -1;
+      for (const p of this.state.players) {
+        if (p.phase === 'reeling' && p.reelingHeld && p.tension > maxReelTension) {
+          maxReelTension = p.tension;
+        }
+      }
+      if (maxReelTension >= 0) {
+        this.audio.playReelClick(maxReelTension);
+      }
+    }
+
     if (this.state.round !== prevRound && this.state.phase === 'countdown') {
       this.renderer.resetVisuals();
       this.hooks?.playSfx('countdown');
@@ -263,6 +299,7 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
 
   private handleSimEvents(events: PancingSimEvent[], reduceMotion: boolean): void {
     if (!this.state || !this.hooks) return;
+    const cfg = this.state.config;
 
     for (const ev of events) {
       switch (ev.type) {
@@ -281,65 +318,174 @@ export class PancingRusuhGame implements GameModule<HTMLElement> {
           this.hooks.sendFeedback({ type: 'haptic', pattern: [35, 25, 45] });
           break;
         case 'line_cast':
-          this.hooks.playSfx('pop');
-          this.renderer.spawnSplash(ev.x, ev.y, 32, '#FFFFFF', reduceMotion);
+          this.audio.playCastWhoosh();
           this.hooks.sendFeedback({ type: 'haptic', pattern: [20] }, ev.playerId);
           break;
+        case 'sweet_spot_cast':
+          this.renderer.spawnBurst(
+            ev.x,
+            ev.y,
+            '#FCD03D',
+            12,
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
+          this.hooks.sendFeedback({ type: 'haptic', pattern: [25, 18, 45] }, ev.playerId);
+          break;
+        case 'bobber_landed':
+          this.audio.playBobberPlop(ev.sweetSpot);
+          this.renderer.spawnSplash(
+            ev.x,
+            ev.y,
+            ev.sweetSpot ? 48 : 32,
+            ev.sweetSpot ? '#FCD03D' : '#FFFFFF',
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
+          break;
         case 'fish_approach':
+          this.audio.playFishApproach();
           this.hooks.sendFeedback({ type: 'haptic', pattern: [14] }, ev.playerId);
           break;
         case 'fish_bite':
-          this.hooks.playSfx('buzz');
-          this.renderer.spawnSplash(ev.x, ev.y, 44, '#FCD03D', reduceMotion);
+          this.audio.playStrikeAlarm();
+          this.renderer.spawnSplash(
+            ev.x,
+            ev.y,
+            46,
+            '#FCD03D',
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
           this.hooks.sendFeedback({ type: 'haptic', pattern: [65, 35, 65] }, ev.playerId);
           break;
         case 'strike_hit':
-          this.hooks.playSfx('correct');
-          this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 20, 50] }, ev.playerId);
+          this.audio.playStrikeHit(ev.quickStrike);
+          if (ev.quickStrike) {
+            this.renderer.triggerCameraShake(0.16, 0.22);
+          }
+          this.hooks.sendFeedback(
+            { type: 'haptic', pattern: ev.quickStrike ? [35, 15, 55, 15, 40] : [40, 20, 50] },
+            ev.playerId,
+          );
           break;
         case 'strike_miss':
           this.hooks.playSfx('wrong');
           this.hooks.sendFeedback({ type: 'haptic', pattern: [90] }, ev.playerId);
           break;
+        case 'fish_jump':
+          this.audio.playFishJump();
+          this.renderer.spawnSplash(
+            ev.x,
+            ev.y,
+            ev.isBoss ? 68 : 42,
+            '#E0F7FF',
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
+          break;
         case 'near_snap':
+          this.audio.playNearSnap();
           this.hooks.sendFeedback({ type: 'haptic', pattern: [45, 25, 45] }, ev.playerId);
           break;
         case 'line_snap':
-          this.hooks.playSfx('wrong');
-          this.renderer.spawnBurst(ev.x, ev.y, '#FF4D36', 10, reduceMotion);
+          this.audio.playLineSnap();
+          this.renderer.triggerCameraShake(0.24, 0.34);
+          this.renderer.spawnBurst(
+            ev.x,
+            ev.y,
+            '#FF4D36',
+            12,
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
           this.hooks.sendFeedback({ type: 'haptic', pattern: [120, 40, 80] }, ev.playerId);
           break;
-        case 'fish_caught':
-          this.hooks.playSfx(ev.record.isJunk ? 'wrong' : 'correct');
+        case 'fish_caught': {
+          const tier = ev.record.isBoss
+            ? 'boss'
+            : ev.record.isJunk
+              ? 'junk'
+              : ev.record.value >= 100
+                ? 'rare'
+                : 'normal';
+          this.audio.playCatchFanfare(tier);
+          this.renderer.spawnCaughtFishArc(
+            this.state,
+            ev.playerId,
+            ev.record,
+            ev.x,
+            ev.y,
+            reduceMotion,
+          );
           this.renderer.spawnBurst(
             ev.x,
             ev.y,
             ev.record.isJunk ? '#94A3B8' : '#FCD03D',
-            12,
+            ev.record.isBoss ? 18 : 12,
             reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
           );
           this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 25, 60] }, ev.playerId);
           break;
+        }
         case 'boss_spawned':
-          this.hooks.playSfx('buzz');
-          this.renderer.showBanner('🐋 IKAN RAKSASA MUNCUL! KEROYOK BARENG!', '#FF6B4A', 1.8);
+          this.audio.playBossSpawn();
+          this.renderer.triggerCameraShake(0.38, 0.45);
+          this.renderer.showBanner('🐋 IKAN RAKSASA MUNCUL! KEROYOK BARENG!', '#FF6B4A', 1.9);
+          this.renderer.spawnSplash(
+            ev.x,
+            ev.y,
+            78,
+            '#FF6B4A',
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
           this.hooks.sendFeedback({ type: 'haptic', pattern: [70, 40, 90] });
           break;
         case 'boss_caught':
-          this.hooks.playSfx('fanfare');
-          this.renderer.showBanner(`🐋 BOSS TERTANGKAP! +${ev.totalValue} PTS!`, '#48BB78', 1.9);
-          this.renderer.spawnBurst(ev.x, ev.y, '#FCD03D', 20, reduceMotion);
+          this.audio.playCatchFanfare('boss');
+          this.renderer.triggerCameraShake(0.32, 0.4);
+          this.renderer.showBanner(`🐋 BOSS TERTANGKAP! +${ev.totalValue} PTS!`, '#48BB78', 2.0);
+          this.renderer.spawnBurst(
+            ev.x,
+            ev.y,
+            '#FCD03D',
+            22,
+            reduceMotion,
+            cfg.worldWidth,
+            cfg.dockY,
+            cfg.worldHeight,
+          );
           break;
         case 'pelikan_telegraph':
-          this.hooks.playSfx('buzz');
+          this.audio.playPelikanAlert();
           this.hooks.sendFeedback({ type: 'haptic', pattern: [50, 30, 50] }, ev.targetPlayerId);
           break;
         case 'pelikan_scared':
-          this.hooks.playSfx('correct');
+          this.audio.playPelikanScared();
           this.hooks.sendFeedback({ type: 'haptic', pattern: [25, 20, 35] }, ev.playerId);
           break;
         case 'pelikan_stole':
-          this.hooks.playSfx('wrong');
+          this.audio.playLineSnap();
+          break;
+        case 'ombak_telegraph':
+          this.audio.playOmbakSwell();
+          this.renderer.triggerCameraShake(0.2, 0.2);
           break;
         case 'round_finished':
           this.hooks.playSfx('fanfare');

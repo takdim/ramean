@@ -10,6 +10,7 @@ export type ControllerType =
   | 'gesture+button'
   | 'racing'
   | 'draw'
+  | 'tetris'
   | 'button'
   | 'text';
 
@@ -63,6 +64,7 @@ export interface GameMeta {
   controllerType: ControllerType;
   badge: string;
   accentColor: string;
+  previewImage?: string;
 }
 
 export interface GameResult {
@@ -89,6 +91,7 @@ export type DrawInputData =
       points: Array<[number, number]>;
       isStart?: boolean;
       isEnd?: boolean;
+      isEraser?: boolean;
     }
   | {
       type: 'draw';
@@ -241,6 +244,29 @@ export type HostFeedbackPayload =
       guess: string;
       pointsEarned?: number;
       message: string;
+    }
+  | {
+      type: 'tetris:state';
+      phase: 'countdown' | 'playing' | 'finished';
+      modeLabel: string;
+      alive: boolean;
+      aliveCount: number;
+      totalPlayers: number;
+      timeLeftSec: number;
+      score: number;
+      lines: number;
+      koCount: number;
+      combo: number;
+      level: number;
+      rank: number;
+      pendingGarbage: number;
+      holdPiece: string | null;
+      nextPieces: string[];
+      targetMode: 'random' | 'leader' | 'low' | 'revenge';
+      targetName: string | null;
+      danger: boolean;
+      respawnSec?: number;
+      lastEvent?: string;
     }
   | {
       type: 'haptic';

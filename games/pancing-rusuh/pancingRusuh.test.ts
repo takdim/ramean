@@ -3,13 +3,18 @@ import type { PlayerPublic } from '@ramean/shared';
 import {
   BOSS_SPECIES,
   PANCING_RUSUH_CONFIG,
+  PANCING_VENUES,
+  PANCING_VENUE_LIST,
   SPECIES_LIST,
   buildPancingConfig,
+  getSelectedPancingVenue,
+  setSelectedPancingVenue,
 } from './config';
 import {
   buildPancingSummary,
   castLinePure,
   computeBossRewardSplitPure,
+  computeFisherMoodPure,
   computeTensionStepPure,
   createPancingState,
   replayPancingMatch,
@@ -379,5 +384,144 @@ describe('Pancing Rusuh deterministic fishing simulation, tension, hazards, and 
     }
     const summary = buildPancingSummary(finalState);
     expect(summary.rounds.length).toBe(1);
+  });
+
+  it('supports all 4 themed 3D venues with selection persistence and summary propagation', () => {
+    expect(PANCING_VENUE_LIST.map((v) => v.id)).toEqual([
+      'dermaga_senja',
+      'teluk_karang',
+      'samudra_badai',
+      'kolam_lampion',
+    ]);
+    expect(PANCING_VENUES.samudra_badai.hasLightning).toBe(true);
+    expect(PANCING_VENUES.kolam_lampion.isNight).toBe(true);
+
+    const prev = getSelectedPancingVenue();
+    setSelectedPancingVenue('kolam_lampion');
+    expect(getSelectedPancingVenue()).toBe('kolam_lampion');
+
+    const st = createPancingState(makePlayers(2), 404, {
+      venue: 'teluk_karang',
+      configOverrides: { countdownSec: 0 },
+    });
+    expect(st.venue).toBe('teluk_karang');
+    expect(buildPancingSummary(st).venue).toBe('teluk_karang');
+
+    setSelectedPancingVenue(prev);
+  });
+
+  it('awards Sweet-Spot Cast Bonus on golden ripple hits and boosts bite chance + catch score', () => {
+    const cfg = buildPancingConfig('normal');
+    // Pure bite roll boost check: a roll just above normal probability succeeds with sweetSpotActive
+    const normalProb =
+      SPECIES_LIST[4]!.bite_rate * 1.0 * 1.0 * cfg.biteCheckIntervalSec; // kakap w/ cacing ~0.135
+    const testRoll = normalProb + 0.05;
+    expect(resolveBiteRollPure(SPECIES_LIST[4]!, 'cacing', 0, testRoll, cfg, false)).toBe(false);
+    expect(resolveBiteRollPure(SPECIES_LIST[4]!, 'cacing', 0, testRoll, cfg, true)).toBe(true);
+
+    const st = createPancingState(makePlayers(2), 606, {
+      preset: 'normal',
+      configOverrides: { countdownSec: 0 },
+    });
+    const p1 = st.players[0]!;
+    // Place a golden ripple directly at p1's straight cast landing point (power 0.5)
+    const waterSpan = cfg.waterMaxY - cfg.waterMinY;
+    const targetY =
+      cfg.waterMinY + (cfg.minCastDepth + (cfg.maxCastDepth - cfg.minCastDepth) * 0.5) * waterSpan;
+    st.sweetSpots = [
+      {
+        id: 99,
+        x: p1.dockX,
+        y: targetY,
+        radius: cfg.sweetSpotRadius,
+        lifeSec: 10,
+        maxLifeSec: 10,
+        bonusPoints: cfg.sweetSpotBonusPoints,
+      },
+    ];
+
+    const castEvs = castLinePure(st, p1.playerId, 0, 0.5);
+    expect(castEvs.some((e) => e.type === 'sweet_spot_cast' && e.playerId === p1.playerId)).toBe(true);
+    expect(p1.sweetSpotCast).toBe(true);
+    expect(p1.sweetSpotHits).toBe(1);
+
+    // Finish catching a non-junk fish and verify bonus points (+25) are added
+    const fish = st.fish.find((f) => !f.species.isJunk)!;
+    const baseValue = fish.species.value;
+    p1.phase = 'reeling';
+    p1.phaseTimerSec = 20;
+    p1.targetFishId = fish.id;
+    p1.tension = 0.55;
+    fish.hookedByPlayerIds.push(p1.playerId);
+    fish.stamina = 2;
+    setReelInputPure(st, p1.playerId, true, 0);
+
+    let caughtVal = 0;
+    for (let i = 0; i < 30; i += 1) {
+      const evs = stepPancingSimulation(st, cfg.fixedDt);
+      const cEv = evs.find((e) => e.type === 'fish_caught' && e.playerId === p1.playerId);
+      if (cEv && cEv.type === 'fish_caught') {
+        caughtVal = cEv.record.value;
+        expect(cEv.record.sweetSpotBonus).toBe(true);
+        break;
+      }
+    }
+    expect(caughtVal).toBe(baseValue + cfg.sweetSpotBonusPoints);
+  });
+
+  it('triggers Quick-Strike Reflex Bonus within 0.35s, updates dynamic moods, and emits fish jumps', () => {
+    const cfg = buildPancingConfig('normal');
+    const st = createPancingState(makePlayers(2), 707, {
+      preset: 'normal',
+      configOverrides: { countdownSec: 0 },
+    });
+    const p1 = st.players[0]!;
+    const p2 = st.players[1]!;
+    const f1 = st.fish.find((f) => !f.species.isJunk)!;
+    const f2 = st.fish.find((f) => !f.species.isJunk && f.id !== f1.id)!;
+
+    // Fast reflex strike (0.15s <= 0.35s)
+    p1.phase = 'biting';
+    p1.phaseTimerSec = cfg.strikeWindowSec;
+    p1.biteElapsedSec = 0.15;
+    p1.targetFishId = f1.id;
+    expect(computeFisherMoodPure(p1, st)).toBe('shock');
+
+    const startStamina = f1.stamina;
+    const fastEvs = strikeHookPure(st, p1.playerId);
+    const fastHit = fastEvs.find((e) => e.type === 'strike_hit');
+    expect(fastHit && fastHit.type === 'strike_hit' && fastHit.quickStrike).toBe(true);
+    expect(p1.quickStrikeBonus).toBe(true);
+    expect(p1.quickStrikes).toBe(1);
+    expect(f1.stamina).toBeLessThan(startStamina);
+    expect(p1.tension).toBeGreaterThanOrEqual(cfg.optimalZoneMin);
+    expect(computeFisherMoodPure(p1, st)).toBe('strain');
+
+    // Slow strike (0.6s > 0.35s) does NOT trigger quickStrike
+    p2.phase = 'biting';
+    p2.phaseTimerSec = cfg.strikeWindowSec;
+    p2.biteElapsedSec = 0.6;
+    p2.targetFishId = f2.id;
+    const slowEvs = strikeHookPure(st, p2.playerId);
+    const slowHit = slowEvs.find((e) => e.type === 'strike_hit');
+    expect(slowHit && slowHit.type === 'strike_hit' && slowHit.quickStrike).toBe(false);
+    expect(p2.quickStrikeBonus).toBe(false);
+
+    // High tension triggers panic mood
+    p1.tension = cfg.redZoneThreshold + 0.05;
+    expect(computeFisherMoodPure(p1, st)).toBe('panic');
+
+    // Fish breaches/jumps out of water during reel fight
+    f1.jumpCooldownSec = 0.01;
+    let jumped = false;
+    for (let i = 0; i < 10; i += 1) {
+      const evs = stepPancingSimulation(st, cfg.fixedDt);
+      if (evs.some((e) => e.type === 'fish_jump' && e.fishId === f1.id)) {
+        jumped = true;
+        break;
+      }
+    }
+    expect(jumped).toBe(true);
+    expect(f1.jumpPhase).toBeGreaterThan(0);
   });
 });

@@ -9,12 +9,22 @@ import {
 import {
   computeArungStars,
   computeRingLandingPoint,
+  getPlayerRaft,
   getPlayerWorldSeatPos,
+  getSoloRaceRank,
   type ArungMood,
   type ArungPlayerState,
   type ArungSimEvent,
   type ArungState,
 } from './simulation';
+
+interface SoloRaftRig {
+  root: THREE.Group;
+  innerWater: THREE.Mesh;
+  boostRing: THREE.Mesh;
+  hullMat: THREE.MeshStandardMaterial;
+  shadowRing: THREE.Mesh;
+}
 
 interface PaddlerRig {
   root: THREE.Group;
@@ -421,6 +431,77 @@ function createRaftMesh(): {
   return { root, innerWater, boostRing, hullMat };
 }
 
+function createSoloKayakMesh(playerColor: string): {
+  root: THREE.Group;
+  innerWater: THREE.Mesh;
+  boostRing: THREE.Mesh;
+  hullMat: THREE.MeshStandardMaterial;
+} {
+  const root = new THREE.Group();
+  const accentHex = new THREE.Color(playerColor || '#FF6B4A').getHex();
+  const hullMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    roughness: 0.34,
+    metalness: 0.08,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xfffdf5, roughness: 0.38 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 });
+
+  const sideGeo = new THREE.CapsuleGeometry(0.32, 1.55, 8, 12);
+  sideGeo.rotateX(Math.PI / 2);
+
+  const leftTube = new THREE.Mesh(sideGeo, hullMat);
+  leftTube.position.set(-0.62, 0.28, 0);
+  leftTube.castShadow = true;
+  root.add(leftTube);
+
+  const rightTube = new THREE.Mesh(sideGeo, hullMat);
+  rightTube.position.set(0.62, 0.28, 0);
+  rightTube.castShadow = true;
+  root.add(rightTube);
+
+  const endGeo = new THREE.CapsuleGeometry(0.31, 0.92, 8, 12);
+  endGeo.rotateZ(Math.PI / 2);
+
+  const bowTube = new THREE.Mesh(endGeo, trimMat);
+  bowTube.position.set(0, 0.36, -0.95);
+  bowTube.castShadow = true;
+  root.add(bowTube);
+
+  const sternTube = new THREE.Mesh(endGeo, trimMat);
+  sternTube.position.set(0, 0.3, 0.95);
+  sternTube.castShadow = true;
+  root.add(sternTube);
+
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 1.8), floorMat);
+  floor.position.set(0, 0.12, 0);
+  root.add(floor);
+
+  const innerWater = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.07, 1.56),
+    new THREE.MeshStandardMaterial({
+      color: 0x00b4d8,
+      transparent: true,
+      opacity: 0.8,
+      roughness: 0.15,
+    }),
+  );
+  innerWater.position.set(0, 0.18, 0);
+  innerWater.visible = false;
+  root.add(innerWater);
+
+  const boostRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.25, 0.08, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9 }),
+  );
+  boostRing.rotation.x = Math.PI / 2;
+  boostRing.position.y = 0.22;
+  boostRing.visible = false;
+  root.add(boostRing);
+
+  return { root, innerWater, boostRing, hullMat };
+}
+
 function createPaddlerRig(player: ArungPlayerState, scene: THREE.Scene): PaddlerRig {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
@@ -645,6 +726,7 @@ export class ArungJeramRenderer {
   private raftBoostRing: THREE.Mesh | null = null;
   private raftHullMat: THREE.MeshStandardMaterial | null = null;
   private raftShadowRing: THREE.Mesh | null = null;
+  private soloRaftRigs = new Map<string, SoloRaftRig>();
 
   private builtRiverId: string | null = null;
   private paddlerRigs = new Map<string, PaddlerRig>();
@@ -743,6 +825,7 @@ export class ArungJeramRenderer {
     this.camera = null;
     this.worldGroup = null;
     this.paddlerRigs.clear();
+    this.soloRaftRigs.clear();
     this.logMeshes.clear();
     this.ringMeshes.clear();
     this.builtRiverId = null;
@@ -844,6 +927,7 @@ export class ArungJeramRenderer {
       scene.remove(scene.children[0]!);
     }
     this.paddlerRigs.clear();
+    this.soloRaftRigs.clear();
     this.logMeshes.clear();
     this.whirlpoolMeshes = [];
     this.crocRigs = [];
@@ -854,7 +938,7 @@ export class ArungJeramRenderer {
     this.particles = [];
 
     const river = state.river;
-    this.builtRiverId = `${river.id}:${state.seed}`;
+    this.builtRiverId = `${river.id}:${state.mode}:${state.seed}`;
 
     scene.background = new THREE.Color(river.palette.fogColor);
     scene.fog = new THREE.FogExp2(river.palette.fogColor, 0.0082);
@@ -1257,27 +1341,53 @@ export class ArungJeramRenderer {
       world.add(fin);
     }
 
-    // 14. Inflatable Raft + Landing Shadow Ring + Paddlers
-    const raftBuilt = createRaftMesh();
-    this.raftGroup = raftBuilt.root;
-    this.raftInnerWater = raftBuilt.innerWater;
-    this.raftBoostRing = raftBuilt.boostRing;
-    this.raftHullMat = raftBuilt.hullMat;
-    scene.add(raftBuilt.root);
+    // 14. Inflatable Raft(s) + Landing Shadow Ring(s) + Paddlers
+    if (state.mode === 'solo') {
+      this.raftGroup = null;
+      this.raftInnerWater = null;
+      this.raftBoostRing = null;
+      this.raftHullMat = null;
+      this.raftShadowRing = null;
 
-    const shadowRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.15, 1.68, 24),
-      new THREE.MeshBasicMaterial({
-        color: 0x0b132b,
-        transparent: true,
-        opacity: 0.38,
-        side: THREE.DoubleSide,
-      }),
-    );
-    shadowRing.rotation.x = -Math.PI / 2;
-    shadowRing.visible = false;
-    scene.add(shadowRing);
-    this.raftShadowRing = shadowRing;
+      for (const p of state.players) {
+        const built = createSoloKayakMesh(p.color);
+        scene.add(built.root);
+        const shadowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.72, 1.12, 20),
+          new THREE.MeshBasicMaterial({
+            color: 0x0b132b,
+            transparent: true,
+            opacity: 0.36,
+            side: THREE.DoubleSide,
+          }),
+        );
+        shadowRing.rotation.x = -Math.PI / 2;
+        shadowRing.visible = false;
+        scene.add(shadowRing);
+        this.soloRaftRigs.set(p.id, { ...built, shadowRing });
+      }
+    } else {
+      const raftBuilt = createRaftMesh();
+      this.raftGroup = raftBuilt.root;
+      this.raftInnerWater = raftBuilt.innerWater;
+      this.raftBoostRing = raftBuilt.boostRing;
+      this.raftHullMat = raftBuilt.hullMat;
+      scene.add(raftBuilt.root);
+
+      const shadowRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.15, 1.68, 24),
+        new THREE.MeshBasicMaterial({
+          color: 0x0b132b,
+          transparent: true,
+          opacity: 0.38,
+          side: THREE.DoubleSide,
+        }),
+      );
+      shadowRing.rotation.x = -Math.PI / 2;
+      shadowRing.visible = false;
+      scene.add(shadowRing);
+      this.raftShadowRing = shadowRing;
+    }
 
     for (const p of state.players) {
       const rig = createPaddlerRig(p, scene);
@@ -1356,7 +1466,7 @@ export class ArungJeramRenderer {
 
   render(state: ArungState, dt: number): void {
     if (!this.renderer || !this.scene || !this.camera) return;
-    const key = `${state.river.id}:${state.seed}`;
+    const key = `${state.river.id}:${state.mode}:${state.seed}`;
     if (this.builtRiverId !== key) {
       this.buildWorld(state);
     }
@@ -1368,73 +1478,138 @@ export class ArungJeramRenderer {
       this.waterTex.offset.y -= dt * 1.45 * state.river.currentMultiplier;
     }
 
+    const isSolo = state.mode === 'solo';
     const raft = state.raft;
     const riverY = sampleRiverElevation(state.river, clampS(state.river, raft.s));
     const waveBob = raft.y <= 0.05 ? Math.sin(this.animTime * 6.4) * 0.08 : 0;
 
-    // Continuous subtle white-water foam wake behind moving raft
-    if (state.phase === 'playing' && raft.y <= 0.12 && raft.capsizeTimer <= 0 && Math.random() < 0.45) {
-      const wakeColor = raft.syncBoostTimer > 0 ? 0xffd23f : 0xe8fbff;
-      this.spawnBurst(
-        raft.x + (Math.random() - 0.5) * 1.5,
-        riverY + 0.18,
-        -raft.s + 1.45,
-        wakeColor,
-        1,
-        2.1,
-        0.16,
-      );
-    }
+    if (isSolo) {
+      // 1a. Update each player's personal 3D kayak
+      for (const p of state.players) {
+        const myRaft = getPlayerRaft(state, p.id);
+        const sRig = this.soloRaftRigs.get(p.id);
+        if (!sRig) continue;
+        const py = sampleRiverElevation(state.river, clampS(state.river, myRaft.s));
+        const bob = myRaft.y <= 0.05 ? Math.sin(this.animTime * 6.8 + p.seatIndex) * 0.07 : 0;
 
-    // 1. Update Raft 3D Transform
-    if (this.raftGroup) {
-      this.raftGroup.position.set(raft.x, riverY + raft.y + waveBob, -raft.s);
-      // yaw positive turns right (+X) which is -Y rotation in Three.js
-      this.raftGroup.rotation.set(raft.pitch, -raft.yaw, -raft.roll);
-
-      if (this.raftInnerWater) {
-        if (raft.waterLevel > 2) {
-          this.raftInnerWater.visible = true;
-          const frac = Math.min(1, raft.waterLevel / 100);
-          this.raftInnerWater.position.y = 0.2 + frac * 0.32;
-          this.raftInnerWater.scale.y = 0.5 + frac * 2.4;
-        } else {
-          this.raftInnerWater.visible = false;
+        if (
+          state.phase === 'playing' &&
+          myRaft.y <= 0.12 &&
+          myRaft.capsizeTimer <= 0 &&
+          Math.random() < 0.25
+        ) {
+          const wakeColor = myRaft.syncBoostTimer > 0 ? 0xffd23f : 0xe8fbff;
+          this.spawnBurst(
+            myRaft.x + (Math.random() - 0.5) * 0.9,
+            py + 0.16,
+            -myRaft.s + 1.05,
+            wakeColor,
+            1,
+            1.9,
+            0.14,
+          );
         }
-      }
 
-      if (this.raftBoostRing) {
-        this.raftBoostRing.visible = raft.syncBoostTimer > 0;
-        if (raft.syncBoostTimer > 0) {
+        sRig.root.position.set(myRaft.x, py + myRaft.y + bob, -myRaft.s);
+        sRig.root.rotation.set(myRaft.pitch, -myRaft.yaw, -myRaft.roll);
+
+        if (myRaft.waterLevel > 2) {
+          sRig.innerWater.visible = true;
+          const frac = Math.min(1, myRaft.waterLevel / 100);
+          sRig.innerWater.position.y = 0.18 + frac * 0.26;
+          sRig.innerWater.scale.y = 0.5 + frac * 2.2;
+        } else {
+          sRig.innerWater.visible = false;
+        }
+
+        sRig.boostRing.visible = myRaft.syncBoostTimer > 0;
+        if (myRaft.syncBoostTimer > 0) {
           const pulse = 1 + Math.sin(this.animTime * 18) * 0.08;
-          this.raftBoostRing.scale.set(pulse, pulse, 1);
+          sRig.boostRing.scale.set(pulse, pulse, 1);
         }
-      }
 
-      if (this.raftHullMat) {
-        if (raft.hitFlashTimer > 0) {
-          this.raftHullMat.emissive.setHex(0xff3b30);
-          this.raftHullMat.emissiveIntensity = 0.65;
-        } else if (raft.syncBoostTimer > 0) {
-          this.raftHullMat.emissive.setHex(0xffd23f);
-          this.raftHullMat.emissiveIntensity = 0.35;
+        if (myRaft.hitFlashTimer > 0) {
+          sRig.hullMat.emissive.setHex(0xff3b30);
+          sRig.hullMat.emissiveIntensity = 0.65;
+        } else if (myRaft.syncBoostTimer > 0) {
+          sRig.hullMat.emissive.setHex(0xffd23f);
+          sRig.hullMat.emissiveIntensity = 0.4;
         } else {
-          this.raftHullMat.emissive.setHex(0x000000);
-          this.raftHullMat.emissiveIntensity = 0;
+          sRig.hullMat.emissive.setHex(0x000000);
+          sRig.hullMat.emissiveIntensity = 0;
+        }
+
+        sRig.shadowRing.visible = myRaft.y > 0.12;
+        if (myRaft.y > 0.12) {
+          sRig.shadowRing.position.set(myRaft.x, py + 0.1, -myRaft.s);
+          const sScale = Math.max(0.55, 1.0 - myRaft.y * 0.06);
+          sRig.shadowRing.scale.set(sScale, sScale, 1);
+        }
+      }
+    } else {
+      // Continuous subtle white-water foam wake behind moving shared raft
+      if (state.phase === 'playing' && raft.y <= 0.12 && raft.capsizeTimer <= 0 && Math.random() < 0.45) {
+        const wakeColor = raft.syncBoostTimer > 0 ? 0xffd23f : 0xe8fbff;
+        this.spawnBurst(
+          raft.x + (Math.random() - 0.5) * 1.5,
+          riverY + 0.18,
+          -raft.s + 1.45,
+          wakeColor,
+          1,
+          2.1,
+          0.16,
+        );
+      }
+
+      // 1b. Update Shared Raft 3D Transform
+      if (this.raftGroup) {
+        this.raftGroup.position.set(raft.x, riverY + raft.y + waveBob, -raft.s);
+        this.raftGroup.rotation.set(raft.pitch, -raft.yaw, -raft.roll);
+
+        if (this.raftInnerWater) {
+          if (raft.waterLevel > 2) {
+            this.raftInnerWater.visible = true;
+            const frac = Math.min(1, raft.waterLevel / 100);
+            this.raftInnerWater.position.y = 0.2 + frac * 0.32;
+            this.raftInnerWater.scale.y = 0.5 + frac * 2.4;
+          } else {
+            this.raftInnerWater.visible = false;
+          }
+        }
+
+        if (this.raftBoostRing) {
+          this.raftBoostRing.visible = raft.syncBoostTimer > 0;
+          if (raft.syncBoostTimer > 0) {
+            const pulse = 1 + Math.sin(this.animTime * 18) * 0.08;
+            this.raftBoostRing.scale.set(pulse, pulse, 1);
+          }
+        }
+
+        if (this.raftHullMat) {
+          if (raft.hitFlashTimer > 0) {
+            this.raftHullMat.emissive.setHex(0xff3b30);
+            this.raftHullMat.emissiveIntensity = 0.65;
+          } else if (raft.syncBoostTimer > 0) {
+            this.raftHullMat.emissive.setHex(0xffd23f);
+            this.raftHullMat.emissiveIntensity = 0.35;
+          } else {
+            this.raftHullMat.emissive.setHex(0x000000);
+            this.raftHullMat.emissiveIntensity = 0;
+          }
+        }
+      }
+
+      if (this.raftShadowRing) {
+        this.raftShadowRing.visible = raft.y > 0.12;
+        if (raft.y > 0.12) {
+          this.raftShadowRing.position.set(raft.x, riverY + 0.1, -raft.s);
+          const sScale = Math.max(0.55, 1.0 - raft.y * 0.06);
+          this.raftShadowRing.scale.set(sScale, sScale, 1);
         }
       }
     }
 
-    if (this.raftShadowRing) {
-      this.raftShadowRing.visible = raft.y > 0.12;
-      if (raft.y > 0.12) {
-        this.raftShadowRing.position.set(raft.x, riverY + 0.1, -raft.s);
-        const sScale = Math.max(0.55, 1.0 - raft.y * 0.06);
-        this.raftShadowRing.scale.set(sScale, sScale, 1);
-      }
-    }
-
-    // 2. Update Paddler 3D Rigs (seated on raft OR swimming overboard!)
+    // 2. Update Paddler 3D Rigs (seated on shared raft, personal kayak, OR swimming overboard!)
     for (const p of state.players) {
       const rig = this.paddlerRigs.get(p.id);
       if (!rig) continue;
@@ -1445,22 +1620,33 @@ export class ArungJeramRenderer {
         rig.lastMood = p.mood;
       }
 
-      if (p.overboard) {
+      const myRaft = getPlayerRaft(state, p.id);
+      const myRiverY = isSolo
+        ? sampleRiverElevation(state.river, clampS(state.river, myRaft.s))
+        : riverY;
+      const myWaveBob =
+        myRaft.y <= 0.05 ? Math.sin(this.animTime * (isSolo ? 6.8 : 6.4) + (isSolo ? p.seatIndex : 0)) * 0.075 : 0;
+
+      if (!isSolo && p.overboard) {
         const py = sampleRiverElevation(state.river, clampS(state.river, p.worldS));
         const bob = Math.sin(this.animTime * 9 + p.seatIndex) * 0.14;
         rig.root.position.set(p.worldX, py - 0.12 + bob, -p.worldS);
         rig.root.rotation.set(0, Math.sin(this.animTime * 6) * 0.4, 0);
-        // Flailing panic arms
         rig.leftArm.rotation.z = 2.1 + Math.sin(this.animTime * 14) * 0.6;
         rig.rightArm.rotation.z = -2.1 - Math.sin(this.animTime * 14) * 0.6;
         rig.paddlePivot.visible = false;
       } else {
-        const seatWorld = getPlayerWorldSeatPos(raft, p);
-        rig.root.position.set(seatWorld.x, riverY + raft.y + waveBob + 0.36, -seatWorld.s);
-        rig.root.rotation.set(raft.pitch, -raft.yaw, -raft.roll);
+        const seatWorld = isSolo
+          ? { x: myRaft.x, s: myRaft.s }
+          : getPlayerWorldSeatPos(myRaft, p);
+        rig.root.position.set(
+          seatWorld.x,
+          myRiverY + myRaft.y + myWaveBob + (isSolo ? 0.26 : 0.36),
+          -seatWorld.s,
+        );
+        rig.root.rotation.set(myRaft.pitch, -myRaft.yaw, -myRaft.roll);
         rig.paddlePivot.visible = true;
 
-        // Paddle stroke, whack, or bail animation
         const stroke = Math.sin(p.paddleAnim * Math.PI);
         const whack = Math.sin(p.whackAnim * Math.PI);
         const bail = Math.sin(p.bailAnim * Math.PI);
@@ -1622,22 +1808,51 @@ export class ArungJeramRenderer {
     }
 
     // 6. Dynamic 3/4 Chase Camera looking ahead downstream!
-    const lookS = Math.min(state.river.length, raft.s + 13.5);
+    let focusS = raft.s;
+    let focusX = raft.x;
+    let extraHeight = 0;
+    let extraBack = 0;
+
+    if (isSolo) {
+      let minS = Infinity;
+      let maxS = -Infinity;
+      let sumX = 0;
+      let count = 0;
+      for (const pl of state.players) {
+        const r = state.soloRafts[pl.id];
+        if (!r) continue;
+        if (r.s < minS) minS = r.s;
+        if (r.s > maxS) maxS = r.s;
+        sumX += r.x;
+        count += 1;
+      }
+      if (count > 0) {
+        const spreadS = Math.max(0, maxS - minS);
+        // Weight slightly toward race leader so upcoming obstacles stay readable
+        focusS = minS * 0.35 + maxS * 0.65;
+        focusX = sumX / count;
+        extraHeight = Math.min(7.5, spreadS * 0.32 + 1.8);
+        extraBack = Math.min(8.5, spreadS * 0.38 + 2.0);
+      }
+    }
+
+    const focusRiverY = sampleRiverElevation(state.river, clampS(state.river, focusS));
+    const lookS = Math.min(state.river.length, focusS + 13.5);
     const lookCenterX = sampleRiverCenterX(state.river, lookS);
     const lookY = sampleRiverElevation(state.river, lookS);
 
-    const desiredCamX = raft.x * 0.55 + lookCenterX * 0.45;
-    const desiredCamY = riverY + 13.2 + raft.y * 0.35;
-    const desiredCamZ = -raft.s + 14.5;
+    const desiredCamX = focusX * 0.55 + lookCenterX * 0.45;
+    const desiredCamY = focusRiverY + 13.2 + extraHeight + (isSolo ? 0 : raft.y * 0.35);
+    const desiredCamZ = -focusS + 14.5 + extraBack;
 
     const lerp = Math.min(1, dt * 5.2);
     this.camPos.x += (desiredCamX - this.camPos.x) * lerp;
     this.camPos.y += (desiredCamY - this.camPos.y) * lerp;
     this.camPos.z += (desiredCamZ - this.camPos.z) * lerp;
 
-    const desiredTargetX = raft.x * 0.48 + lookCenterX * 0.52;
-    const desiredTargetY = (riverY + lookY) * 0.5 + 0.4;
-    const desiredTargetZ = -raft.s - 10.5;
+    const desiredTargetX = focusX * 0.48 + lookCenterX * 0.52;
+    const desiredTargetY = (focusRiverY + lookY) * 0.5 + 0.4;
+    const desiredTargetZ = -focusS - 10.5;
 
     this.camTarget.x += (desiredTargetX - this.camTarget.x) * lerp;
     this.camTarget.y += (desiredTargetY - this.camTarget.y) * lerp;
@@ -1668,18 +1883,29 @@ export class ArungJeramRenderer {
     const v = new THREE.Vector3();
 
     let html = '';
+    const isSolo = state.mode === 'solo';
     for (const p of state.players) {
-      const pos = getPlayerWorldSeatPos(state.raft, p);
-      const py = p.overboard
-        ? sampleRiverElevation(state.river, clampS(state.river, p.worldS)) + 1.55
-        : riverY + state.raft.y + 1.85;
+      const myRaft = getPlayerRaft(state, p.id);
+      const pos = isSolo
+        ? { x: myRaft.x, s: myRaft.s }
+        : getPlayerWorldSeatPos(state.raft, p);
+      const py =
+        !isSolo && p.overboard
+          ? sampleRiverElevation(state.river, clampS(state.river, p.worldS)) + 1.55
+          : sampleRiverElevation(state.river, clampS(state.river, pos.s)) + myRaft.y + 1.85;
       v.set(pos.x, py, -pos.s);
       v.project(this.camera);
       if (v.z > 1) continue;
       const sx = (v.x * 0.5 + 0.5) * w;
       const sy = (-v.y * 0.5 + 0.5) * h;
 
-      const sideTag = p.overboard ? '🏊 NYEBUR!' : p.side === 'left' ? '⬅️' : '➡️';
+      const sideTag = isSolo
+        ? `#${getSoloRaceRank(state, p.id)}`
+        : p.overboard
+          ? '🏊 NYEBUR!'
+          : p.side === 'left'
+            ? '⬅️'
+            : '➡️';
       html += `
         <div style="position:absolute;left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px;">
           ${
@@ -1687,7 +1913,7 @@ export class ArungJeramRenderer {
               ? `<div style="background:#FFFDF5;color:#1A1A1A;border:2.5px solid #1A1A1A;border-radius:12px;padding:2px 8px;font-weight:900;font-size:12px;white-space:nowrap;box-shadow:2px 2px 0 #1A1A1A;">${escapeHtml(p.bubbleText)}</div>`
               : ''
           }
-          <div style="background:${p.overboard ? '#FF3B30' : p.color};color:${p.overboard ? '#FFF' : '#1A1A1A'};border:2px solid #1A1A1A;border-radius:999px;padding:1px 8px;font-weight:900;font-size:11px;white-space:nowrap;box-shadow:2px 2px 0 #1A1A1A;">
+          <div style="background:${!isSolo && p.overboard ? '#FF3B30' : p.color};color:${!isSolo && p.overboard ? '#FFF' : '#1A1A1A'};border:2px solid #1A1A1A;border-radius:999px;padding:1px 8px;font-weight:900;font-size:11px;white-space:nowrap;box-shadow:2px 2px 0 #1A1A1A;">
             ${sideTag} ${escapeHtml(p.name)}
           </div>
         </div>
@@ -1698,12 +1924,17 @@ export class ArungJeramRenderer {
 
   private renderHud(state: ArungState): void {
     if (!this.hudOverlay) return;
+    const isSolo = state.mode === 'solo';
     const progressPct = Math.min(100, Math.max(0, Math.round((state.raft.s / state.river.length) * 100)));
     const waterPct = Math.min(100, Math.round(state.raft.waterLevel));
     const waterColor = waterPct >= 65 ? '#FF3B30' : waterPct >= 30 ? '#FF9F1C' : '#00B4D8';
     const stars = computeArungStars(state);
-    const mins = Math.floor(Math.ceil(state.timeLeftSec) / 60);
-    const secs = Math.ceil(state.timeLeftSec) % 60;
+    const displaySecs =
+      isSolo && state.soloFinishGraceTimer !== null
+        ? Math.ceil(state.soloFinishGraceTimer)
+        : Math.ceil(state.timeLeftSec);
+    const mins = Math.floor(displaySecs / 60);
+    const secs = displaySecs % 60;
     const timerStr = `${mins}:${String(secs).padStart(2, '0')}`;
 
     const cpMarkers = state.river.checkpoints
@@ -1713,19 +1944,48 @@ export class ArungJeramRenderer {
       })
       .join('');
 
-    const playerCards = state.players
+    const soloDots = isSolo
+      ? state.players
+          .map((p) => {
+            const r = state.soloRafts[p.id];
+            const pct = Math.min(100, Math.max(0, Math.round(((r?.s ?? 0) / state.river.length) * 100)));
+            return `<div style="position:absolute;left:${pct}%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:999px;background:${p.color};border:2px solid #1A1A1A;box-shadow:1px 1px 0 #1A1A1A;"></div>`;
+          })
+          .join('')
+      : '';
+
+    const orderedPlayers = isSolo
+      ? [...state.players].sort((a, b) => getSoloRaceRank(state, a.id) - getSoloRaceRank(state, b.id))
+      : state.players;
+
+    const playerCards = orderedPlayers
       .map((p) => {
-        const sideLabel = p.overboard ? '🏊 NYEBUR!' : p.side === 'left' ? '⬅️ KIRI' : '➡️ KANAN';
+        const myRaft = getPlayerRaft(state, p.id);
+        const myWater = Math.min(100, Math.round(myRaft.waterLevel));
+        const rankNum = isSolo ? getSoloRaceRank(state, p.id) : 0;
+        const sideLabel = isSolo
+          ? p.finishRank !== null
+            ? `🏁 #${p.finishRank}`
+            : `#${rankNum} · 💧${myWater}%`
+          : p.overboard
+            ? '🏊 NYEBUR!'
+            : p.side === 'left'
+              ? '⬅️ KIRI'
+              : '➡️ KANAN';
         return `
           <div style="display:flex;align-items:center;gap:6px;background:#FFFDF5;border:2.5px solid #1A1A1A;border-radius:14px;padding:4px 10px;box-shadow:3px 3px 0 #1A1A1A;">
             <span style="width:12px;height:12px;border-radius:999px;background:${p.color};border:2px solid #1A1A1A;display:inline-block;"></span>
             <span style="font-weight:900;font-size:13px;color:#1A1A1A;">${escapeHtml(p.name)}</span>
-            <span style="font-weight:800;font-size:11px;padding:1px 6px;border-radius:999px;background:${p.overboard ? '#FF3B30' : '#E0F7FA'};color:${p.overboard ? '#FFF' : '#1A1A1A'};border:1.5px solid #1A1A1A;">${sideLabel}</span>
-            ${state.mode === 'rebutan' ? `<span style="font-weight:900;font-size:13px;color:#E54D2E;">${p.score}</span>` : ''}
+            <span style="font-weight:800;font-size:11px;padding:1px 6px;border-radius:999px;background:${!isSolo && p.overboard ? '#FF3B30' : isSolo && rankNum === 1 ? '#FFD23F' : '#E0F7FA'};color:${!isSolo && p.overboard ? '#FFF' : '#1A1A1A'};border:1.5px solid #1A1A1A;">${sideLabel}</span>
+            ${state.mode !== 'kompak' ? `<span style="font-weight:900;font-size:13px;color:#E54D2E;">${p.score}</span>` : ''}
           </div>
         `;
       })
       .join('');
+
+    const countdownTip = isSolo
+      ? '1 Orang 1 Perahu! Tap A ritmis 3x buat ⚡ TURBO SOLO · B buat 🌊 LOMPAT / 🪣 TIMBA / 💥 SENGGOL LAWAN!'
+      : 'Tap A bareng buat ⚡ DAYUNG KOMPAK · B buat 🌊 LOMPAT / 🪣 TIMBA / 🛟 PELAMPUNG!';
 
     const countdownHtml =
       state.phase === 'countdown'
@@ -1734,7 +1994,7 @@ export class ArungJeramRenderer {
             <div style="background:#FFD23F;border:4px solid #1A1A1A;border-radius:28px;padding:20px 44px;text-align:center;box-shadow:8px 8px 0 #1A1A1A;">
               <div style="font-weight:900;font-size:16px;text-transform:uppercase;color:#1A1A1A;">${escapeHtml(state.river.badge)} · ${escapeHtml(ARUNG_MODES[state.mode].label)}</div>
               <div style="font-size:84px;font-weight:900;line-height:1;color:#E54D2E;margin:6px 0;">${Math.max(1, Math.ceil(state.countdownLeft))}</div>
-              <div style="font-weight:800;font-size:14px;color:#1A1A1A;">Tap A bareng buat ⚡ DAYUNG KOMPAK · B buat 🌊 LOMPAT / 🪣 TIMBA / 🛟 PELAMPUNG!</div>
+              <div style="font-weight:800;font-size:14px;color:#1A1A1A;">${countdownTip}</div>
             </div>
           </div>
         `
@@ -1748,41 +2008,60 @@ export class ArungJeramRenderer {
       `
       : '';
 
+    const waterCardHtml = isSolo
+      ? `
+        <div style="background:#FFFDF5;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;">
+          <div style="font-weight:900;font-size:12px;color:#1A1A1A;">🏎️ ${state.players.length} Perahu Balap</div>
+          <div style="font-weight:800;font-size:11px;color:#0077B6;">${state.soloFinishOrder.length}/${state.players.length} Finish</div>
+        </div>
+      `
+      : `
+        <div style="background:#FFFDF5;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;min-width:165px;">
+          <div style="display:flex;justify-content:space-between;font-weight:900;font-size:12px;color:#1A1A1A;margin-bottom:4px;">
+            <span>🪣 Air Perahu</span>
+            <span style="color:${waterPct >= 55 ? '#FF3B30' : '#1A1A1A'};">${waterPct}%</span>
+          </div>
+          <div style="width:100%;height:10px;background:#E2E8F0;border:2px solid #1A1A1A;border-radius:999px;overflow:hidden;">
+            <div style="width:${waterPct}%;height:100%;background:${waterColor};transition:width 0.1s;"></div>
+          </div>
+        </div>
+      `;
+
     this.hudOverlay.innerHTML = `
       <div style="position:absolute;top:14px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="background:#FFFDF5;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;">
             <div style="font-weight:900;font-size:15px;color:#1A1A1A;">${escapeHtml(state.river.badge)}</div>
-            <div style="font-weight:800;font-size:11px;color:#555;">${escapeHtml(ARUNG_MODES[state.mode].badge)} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+            <div style="font-weight:800;font-size:11px;color:#555;">${escapeHtml(ARUNG_MODES[state.mode].badge)}${isSolo ? '' : ` · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`}</div>
           </div>
-          <div style="background:#FFFDF5;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;min-width:165px;">
-            <div style="display:flex;justify-content:space-between;font-weight:900;font-size:12px;color:#1A1A1A;margin-bottom:4px;">
-              <span>🪣 Air Perahu</span>
-              <span style="color:${waterPct >= 55 ? '#FF3B30' : '#1A1A1A'};">${waterPct}%</span>
-            </div>
-            <div style="width:100%;height:10px;background:#E2E8F0;border:2px solid #1A1A1A;border-radius:999px;overflow:hidden;">
-              <div style="width:${waterPct}%;height:100%;background:${waterColor};transition:width 0.1s;"></div>
-            </div>
-          </div>
+          ${waterCardHtml}
         </div>
 
         <div style="flex:1;max-width:340px;background:#FFFDF5;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;">
           <div style="display:flex;justify-content:space-between;font-weight:900;font-size:12px;color:#1A1A1A;margin-bottom:5px;">
-            <span>🚣 Progres Sungai</span>
+            <span>${isSolo ? '🏎️ Posisi Balap' : '🚣 Progres Sungai'}</span>
             <span>${progressPct}% 🏁</span>
           </div>
           <div style="position:relative;width:100%;height:12px;background:#CAF0F8;border:2px solid #1A1A1A;border-radius:999px;">
             <div style="width:${progressPct}%;height:100%;background:#00B4D8;border-radius:999px;"></div>
             ${cpMarkers}
+            ${soloDots}
           </div>
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;">
-          <div style="background:#FFD23F;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;text-align:center;">
-            <div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#1A1A1A;">Skor Tim</div>
-            <div style="font-size:20px;font-weight:900;line-height:1.05;color:#1A1A1A;">${state.teamScore.toLocaleString('id-ID')}</div>
-          </div>
-          <div style="background:${state.timeLeftSec <= 20 ? '#FF3B30' : '#FFFDF5'};color:${state.timeLeftSec <= 20 ? '#FFF' : '#1A1A1A'};border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;font-weight:900;font-size:20px;">
+          ${
+            isSolo
+              ? `<div style="background:#FFD23F;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;text-align:center;">
+                  <div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#1A1A1A;">Pemimpin</div>
+                  <div style="font-size:16px;font-weight:900;line-height:1.15;color:#1A1A1A;">🏆 ${escapeHtml(orderedPlayers[0]?.name ?? '-')}</div>
+                </div>`
+              : `<div style="background:#FFD23F;border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;text-align:center;">
+                  <div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#1A1A1A;">Skor Tim</div>
+                  <div style="font-size:20px;font-weight:900;line-height:1.05;color:#1A1A1A;">${state.teamScore.toLocaleString('id-ID')}</div>
+                </div>`
+          }
+          <div style="background:${displaySecs <= 15 ? '#FF3B30' : '#FFFDF5'};color:${displaySecs <= 15 ? '#FFF' : '#1A1A1A'};border:3px solid #1A1A1A;border-radius:16px;padding:6px 14px;box-shadow:4px 4px 0 #1A1A1A;font-weight:900;font-size:20px;">
             ⏱ ${timerStr}
           </div>
         </div>

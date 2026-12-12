@@ -137,18 +137,21 @@ export function DrawController({
   onInput,
 }: DrawControllerProps) {
   const [selectedColor, setSelectedColor] = useState<string>(DRAW_PALETTE[0]!.hex);
+  const [toolMode, setToolMode] = useState<'brush' | 'eraser'>('brush');
   const [brushIndex, setBrushIndex] = useState<number>(1);
   const [hideWord, setHideWord] = useState<boolean>(false);
   const [guessText, setGuessText] = useState<string>('');
   const [strokeCount, setStrokeCount] = useState<number>(0);
   const [reactCooldown, setReactCooldown] = useState<boolean>(false);
 
+  const colorPalette = DRAW_PALETTE.filter((c) => !c.isEraser);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<StrokeRecord[]>([]);
   const activeStrokeRef = useRef<{
     id: string;
     color: string;
     size: number;
+    isEraser: boolean;
     lastX: number;
     lastY: number;
     pointerId: number;
@@ -171,6 +174,7 @@ export function DrawController({
     strokesRef.current = [];
     activeStrokeRef.current = null;
     setStrokeCount(0);
+    setToolMode('brush');
     setHideWord(false);
     setGuessText('');
     redrawLocalCanvas();
@@ -222,22 +226,25 @@ export function DrawController({
     e.currentTarget.setPointerCapture(e.pointerId);
     strokeSeqRef.current += 1;
     const brush = DRAW_BRUSH_SIZES[brushIndex] ?? DRAW_BRUSH_SIZES[1]!;
-    const isEraser = selectedColor.toUpperCase() === '#FFFFFF';
-    const size = isEraser ? Math.min(0.048, brush.value * 1.65) : brush.value;
+    const isEraser = toolMode === 'eraser' || selectedColor.toUpperCase() === '#FFFFFF';
+    const strokeColor = isEraser ? '#FFFFFF' : selectedColor;
+    const size = isEraser ? Math.min(0.068, brush.value * 1.95) : brush.value;
     const strokeId = `${hud.turnIndex}-${strokeSeqRef.current}`;
 
     const record: StrokeRecord = {
       id: strokeId,
-      color: selectedColor,
+      color: strokeColor,
       size,
       points: [pt],
+      ...(isEraser ? { isEraser: true } : {}),
     };
     strokesRef.current = [...strokesRef.current, record];
     setStrokeCount(strokesRef.current.length);
     activeStrokeRef.current = {
       id: strokeId,
-      color: selectedColor,
+      color: strokeColor,
       size,
+      isEraser,
       lastX: pt[0],
       lastY: pt[1],
       pointerId: e.pointerId,
@@ -248,10 +255,11 @@ export function DrawController({
       type: 'draw',
       action: 'stroke',
       strokeId,
-      color: selectedColor,
+      color: strokeColor,
       size,
       points: [pt],
       isStart: true,
+      ...(isEraser ? { isEraser: true } : {}),
     });
   };
 
@@ -283,6 +291,7 @@ export function DrawController({
       color: active.color,
       size: active.size,
       points: [pt],
+      ...(active.isEraser ? { isEraser: true } : {}),
     });
   };
 
@@ -300,6 +309,7 @@ export function DrawController({
       size: active.size,
       points: pt ? [pt] : [[active.lastX, active.lastY]],
       isEnd: true,
+      ...(active.isEraser ? { isEraser: true } : {}),
     });
   };
 
@@ -360,7 +370,7 @@ export function DrawController({
 
   // Compact header shared by all phases
   const header = (
-    <header className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2 shrink-0">
+    <header className="px-3.5 pt-2.5 pb-1.5 land:pt-1.5 land:pb-1 land:px-3 flex items-center justify-between gap-2 shrink-0">
       <div className="flex items-center gap-2 bg-white border-[2.5px] border-ink rounded-full px-2.5 py-1 shadow-brutal-xs min-w-0">
         <div
           className="w-7 h-7 rounded-full border-[2px] border-ink flex items-center justify-center shrink-0"
@@ -394,25 +404,25 @@ export function DrawController({
             {pingMs}ms
           </span>
         )}
-        <SettingsToggles compact />
+        <SettingsToggles compact showLandscape />
       </div>
     </header>
   );
 
-  // DRAWER CANVAS SCREEN (locked viewport, no scroll)
+  // DRAWER CANVAS SCREEN (locked viewport, no scroll; switches to Pro Studio side-by-side in landscape!)
   if (isDrawingTurn) {
     return (
       <div className="controller-lock bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe">
         {header}
 
-        {/* Secret word banner */}
-        <div className="px-3.5 pb-2 shrink-0">
-          <div className="bg-yellow border-[3px] border-ink rounded-2xl px-3.5 py-2 shadow-brutal-xs flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[10px] font-extrabold uppercase text-ink/75 leading-none">
+        {/* Secret word banner (full width in portrait, slim strip in landscape) */}
+        <div className="px-3.5 pb-2 land:pb-1 land:px-3 shrink-0">
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl px-3.5 py-2 land:py-1 land:px-3 shadow-brutal-xs flex items-center justify-between gap-2">
+            <div className="min-w-0 land:flex land:items-center land:gap-3">
+              <div className="text-[10px] font-extrabold uppercase text-ink/75 leading-none shrink-0">
                 🖌️ Gambar Kata Ini ({hud.guessedCount}/{hud.totalGuessers} benar)
               </div>
-              <div className="font-display text-2xl text-ink leading-tight truncate mt-0.5">
+              <div className="font-display text-2xl land:text-lg text-ink leading-tight truncate mt-0.5 land:mt-0">
                 {hideWord ? '• • • • • •' : hud.secretWord}
               </div>
             </div>
@@ -420,99 +430,163 @@ export function DrawController({
               type="button"
               onClick={() => setHideWord((v) => !v)}
               aria-label={hideWord ? 'Tampilkan kata' : 'Sembunyikan kata'}
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-white border-[2.5px] border-ink font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:translate-y-0.5"
+              className="min-w-[44px] min-h-[44px] land:min-w-[34px] land:min-h-[34px] rounded-xl bg-white border-[2.5px] border-ink font-black text-base land:text-sm flex items-center justify-center shrink-0 cursor-pointer active:translate-y-0.5"
             >
               {hideWord ? '👁️' : '🙈'}
             </button>
           </div>
         </div>
 
-        {/* Drawing Canvas */}
-        <div className="flex-1 min-h-0 px-3.5 flex items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerEnd}
-            onPointerCancel={handlePointerEnd}
-            className="control-surface max-w-full max-h-full aspect-[4/3] w-full h-auto bg-white border-[3px] border-ink rounded-2xl shadow-brutal block cursor-crosshair"
-            aria-label="Kanvas gambar Coret Cepat"
-          />
-        </div>
-
-        {/* Compact Thumb-Friendly Toolbar */}
-        <div className="px-3.5 pt-2 pb-2.5 shrink-0 space-y-2">
-          {/* Palette row */}
-          <div className="grid grid-cols-10 gap-1.5">
-            {DRAW_PALETTE.map((c) => {
-              const active = selectedColor.toUpperCase() === c.hex.toUpperCase();
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    unlockAudio();
-                    playSfx('pop');
-                    setSelectedColor(c.hex);
-                  }}
-                  aria-label={c.label}
-                  aria-pressed={active}
-                  className={`aspect-square min-h-[34px] rounded-xl border-[2.5px] border-ink flex items-center justify-center text-sm font-black transition-transform cursor-pointer ${
-                    active ? 'ring-2 ring-coral scale-110 shadow-brutal-xs z-10' : 'opacity-90'
-                  }`}
-                  style={{ backgroundColor: c.hex }}
-                >
-                  {c.isEraser ? '🧽' : active ? <span className="w-2 h-2 rounded-full bg-white border border-ink" /> : null}
-                </button>
-              );
-            })}
+        {/* Body: stacked vertical in portrait, side-by-side Canvas + Right Tool Dock in landscape */}
+        <div className="flex-1 min-h-0 flex flex-col land:flex-row land:items-stretch land:gap-2.5 land:px-3 land:pb-2">
+          {/* Drawing Canvas */}
+          <div className="flex-1 min-h-0 px-3.5 land:px-0 flex items-center justify-center relative">
+            <div className="relative max-w-full max-h-full aspect-[4/3] w-full land:w-auto land:h-full flex items-center justify-center">
+              <canvas
+                ref={canvasRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
+                className={`control-surface max-w-full max-h-full aspect-[4/3] w-full h-auto land:w-auto land:h-full bg-white border-[3px] rounded-2xl shadow-brutal block ${
+                  toolMode === 'eraser'
+                    ? 'border-sky ring-2 ring-sky/60 cursor-cell'
+                    : 'border-ink cursor-crosshair'
+                }`}
+                aria-label="Kanvas gambar Coret Cepat"
+              />
+              {toolMode === 'eraser' && (
+                <div className="pointer-events-none absolute top-2 right-2 brutal-pill bg-sky text-ink px-2.5 py-0.5 text-[11px] font-black shadow-brutal-xs">
+                  🧽 Mode Penghapus
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Brush size + Undo / Clear */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {DRAW_BRUSH_SIZES.map((b, idx) => {
-                const active = brushIndex === idx;
+          {/* Compact Thumb-Friendly Toolbar (Bottom bar in portrait, Right Studio Dock in landscape) */}
+          <div className="px-3.5 pt-2 pb-2.5 land:px-0 land:pt-0 land:pb-0 land:w-[236px] land:flex land:flex-col land:justify-between shrink-0 space-y-2 land:space-y-1.5">
+            {/* Palette row (9 vivid colors: 9-col in portrait, 3x3 swatch grid in landscape!) */}
+            <div className="grid grid-cols-9 land:grid-cols-3 gap-1.5">
+              {colorPalette.map((c) => {
+                const active =
+                  toolMode === 'brush' && selectedColor.toUpperCase() === c.hex.toUpperCase();
                 return (
                   <button
-                    key={b.id}
+                    key={c.id}
                     type="button"
                     onClick={() => {
                       unlockAudio();
-                      setBrushIndex(idx);
+                      playSfx('pop');
+                      setToolMode('brush');
+                      setSelectedColor(c.hex);
                     }}
-                    aria-label={`Kuas ${b.label}`}
+                    aria-label={c.label}
                     aria-pressed={active}
-                    className={`min-w-[46px] min-h-[44px] rounded-xl border-[2.5px] border-ink flex items-center justify-center cursor-pointer ${
-                      active ? 'bg-yellow shadow-brutal-xs' : 'bg-white'
+                    className={`aspect-square min-h-[34px] land:aspect-auto land:h-[34px] rounded-xl border-[2.5px] border-ink flex items-center justify-center text-sm font-black transition-transform cursor-pointer ${
+                      active ? 'ring-2 ring-coral scale-105 shadow-brutal-xs z-10' : 'opacity-90'
                     }`}
+                    style={{ backgroundColor: c.hex }}
                   >
-                    <span
-                      className="rounded-full bg-ink block"
-                      style={{ width: b.previewPx, height: b.previewPx }}
-                    />
+                    {active ? <span className="w-2 h-2 rounded-full bg-white border border-ink" /> : null}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={strokeCount === 0}
-                className="brutal-btn bg-white text-ink rounded-xl px-3.5 min-h-[44px] text-sm cursor-pointer"
-              >
-                ↩️ Undo
-              </button>
-              <button
-                type="button"
-                onClick={handleClear}
-                disabled={strokeCount === 0}
-                className="brutal-btn bg-[#FFDAD6] text-[#93000A] rounded-xl px-3.5 min-h-[44px] text-sm cursor-pointer"
-              >
-                🗑️ Hapus
-              </button>
+            {/* Dedicated Tool Toggle (Kuas / Penghapus) + Brush/Eraser Size + Undo / Hapus Semua */}
+            <div className="flex flex-wrap items-center justify-between gap-1.5 land:flex-col land:items-stretch">
+              <div className="flex items-center gap-1.5 land:grid land:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    playSfx('pop');
+                    setToolMode('brush');
+                  }}
+                  aria-label="Alat Kuas"
+                  aria-pressed={toolMode === 'brush'}
+                  className={`min-h-[44px] land:min-h-[36px] px-2.5 land:px-2 rounded-xl border-[2.5px] border-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    toolMode === 'brush'
+                      ? 'bg-yellow text-ink shadow-brutal-xs'
+                      : 'bg-white text-ink/80 hover:bg-cream'
+                  }`}
+                >
+                  🖌️ Kuas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    playSfx('pop');
+                    triggerHaptic(18);
+                    setToolMode('eraser');
+                  }}
+                  aria-label="Alat Penghapus"
+                  aria-pressed={toolMode === 'eraser'}
+                  className={`min-h-[44px] land:min-h-[36px] px-2.5 land:px-2 rounded-xl border-[2.5px] border-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    toolMode === 'eraser'
+                      ? 'bg-sky text-ink ring-2 ring-ink shadow-brutal-xs'
+                      : 'bg-white text-ink/80 hover:bg-cream'
+                  }`}
+                >
+                  🧽 Hapus
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 land:grid land:grid-cols-3">
+                {DRAW_BRUSH_SIZES.map((b, idx) => {
+                  const active = brushIndex === idx;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        unlockAudio();
+                        setBrushIndex(idx);
+                      }}
+                      aria-label={`${toolMode === 'eraser' ? 'Penghapus' : 'Kuas'} ${b.label}`}
+                      aria-pressed={active}
+                      className={`min-w-[38px] min-h-[44px] land:min-h-[34px] rounded-xl border-[2.5px] border-ink flex items-center justify-center cursor-pointer ${
+                        active
+                          ? toolMode === 'eraser'
+                            ? 'bg-sky/70 shadow-brutal-xs'
+                            : 'bg-yellow shadow-brutal-xs'
+                          : 'bg-white'
+                      }`}
+                    >
+                      <span
+                        className={`rounded-full block ${
+                          toolMode === 'eraser'
+                            ? 'bg-white border-[2px] border-ink'
+                            : 'bg-ink'
+                        }`}
+                        style={{ width: b.previewPx, height: b.previewPx }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5 ml-auto land:ml-0 land:grid land:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={strokeCount === 0}
+                  aria-label="Undo goresan terakhir"
+                  className="brutal-btn bg-white text-ink rounded-xl px-2.5 land:px-2 min-h-[44px] land:min-h-[36px] text-xs cursor-pointer"
+                >
+                  ↩️ Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  disabled={strokeCount === 0}
+                  aria-label="Hapus semua gambar"
+                  className="brutal-btn bg-[#FFDAD6] text-[#93000A] rounded-xl px-2.5 land:px-2 min-h-[44px] land:min-h-[36px] text-xs cursor-pointer"
+                >
+                  🗑️ Bersih
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -525,7 +599,7 @@ export function DrawController({
     <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe">
       {header}
 
-      <main className="flex-1 max-w-md mx-auto w-full px-4 py-3 flex flex-col justify-center gap-4">
+      <main className="flex-1 max-w-md land:max-w-3xl mx-auto w-full px-4 py-3 land:py-1.5 flex flex-col justify-center gap-4 land:gap-2">
         {/* COUNTDOWN / WAITING */}
         {(hud.phase === 'waiting' || hud.phase === 'countdown') && (
           <div className="brutal-card bg-yellow p-6 text-center space-y-3 animate-brutal-pop">
@@ -557,7 +631,7 @@ export function DrawController({
               </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 land:space-y-0 land:grid land:grid-cols-3 land:gap-2.5">
               {hud.wordChoices.map((choice, idx) => {
                 const diff = DIFFICULTY_BADGE[choice.difficulty] ?? DIFFICULTY_BADGE.sedang;
                 return (
@@ -603,7 +677,7 @@ export function DrawController({
 
         {/* DRAWING PHASE: GUESSER */}
         {hud.phase === 'drawing' && hud.role === 'guesser' && (
-          <div className="space-y-4 animate-stage-enter">
+          <div className="space-y-4 land:space-y-0 land:grid land:grid-cols-2 land:gap-3 land:items-center animate-stage-enter">
             {/* Hint + Timer Card */}
             <div className="brutal-card p-4 space-y-3 text-center">
               <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-muted">

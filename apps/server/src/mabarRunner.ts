@@ -18,6 +18,7 @@ interface ActiveMabarMatch {
   state: unknown;
   actionLog: ActionLogEntry[];
   botRng: PureRng;
+  activeTimerKey: string | null;
   turnDeadlineAt: number | null;
   turnTimer: ReturnType<typeof setTimeout> | null;
   botTimer: ReturnType<typeof setTimeout> | null;
@@ -110,6 +111,7 @@ export class MabarRunner {
       state: initialState,
       actionLog: [],
       botRng: createPureRng((seed ^ 0xa5a5a5a5) >>> 0),
+      activeTimerKey: null,
       turnDeadlineAt: null,
       turnTimer: null,
       botTimer: null,
@@ -150,12 +152,15 @@ export class MabarRunner {
     if (!match) return;
 
     const view = match.registered.engine.getViewFor(match.state, playerId);
+    const turnTimeoutSec =
+      match.registered.engine.getPhaseTimeoutSec?.(match.state) ??
+      match.registered.engine.meta.turnTimeoutSec;
     this.hooks.sendViewToSocket(socketId, {
       code: match.code,
       gameId: match.gameId,
       view,
       turnDeadlineAt: match.turnDeadlineAt,
-      turnTimeoutSec: match.registered.engine.meta.turnTimeoutSec,
+      turnTimeoutSec,
       lastEvents: [],
     });
 
@@ -217,7 +222,6 @@ export class MabarRunner {
       };
     }
 
-    this.clearTimers(match);
     match.state = result.state;
     match.actionLog.push({
       seq: match.actionLog.length + 1,
@@ -230,6 +234,8 @@ export class MabarRunner {
     this.roomManager.touchActivity(match.code);
 
     if (match.registered.engine.isOver(match.state)) {
+      this.clearTimers(match);
+      match.activeTimerKey = null;
       match.turnDeadlineAt = null;
       match.finalResults = match.registered.engine.getResults(match.state);
       this.pushFilteredViews(match, result.events);
@@ -250,6 +256,9 @@ export class MabarRunner {
   private pushFilteredViews(match: ActiveMabarMatch, lastEvents: unknown[]): void {
     const room = this.roomManager.getRoom(match.code);
     if (!room) return;
+    const turnTimeoutSec =
+      match.registered.engine.getPhaseTimeoutSec?.(match.state) ??
+      match.registered.engine.meta.turnTimeoutSec;
 
     for (const player of room.players.values()) {
       if (player.isBot || !player.connected || !player.socketId) continue;
@@ -259,58 +268,79 @@ export class MabarRunner {
         gameId: match.gameId,
         view: filteredView,
         turnDeadlineAt: match.turnDeadlineAt,
-        turnTimeoutSec: match.registered.engine.meta.turnTimeoutSec,
+        turnTimeoutSec,
         lastEvents,
       });
     }
   }
 
   private scheduleTurn(match: ActiveMabarMatch): void {
-    this.clearTimers(match);
+    // Always reset pending bot timer because state just changed
+    if (match.botTimer) {
+      clearTimeout(match.botTimer);
+      match.botTimer = null;
+    }
 
-    const currentTurnId = match.registered.engine.getCurrentTurnPlayerId(match.state);
+    const engine = match.registered.engine;
+    const currentTurnId = engine.getCurrentTurnPlayerId(match.state);
     if (!currentTurnId) {
+      this.clearTimers(match);
+      match.activeTimerKey = null;
       match.turnDeadlineAt = null;
       return;
     }
 
     const room = this.roomManager.getRoom(match.code);
     const currentPlayer = room?.players.get(currentTurnId);
-    const timeoutMs =
-      this.turnTimeoutOverrideMs ?? match.registered.engine.meta.turnTimeoutSec * 1000;
+    const nextTimerKey = engine.getTimerKey ? engine.getTimerKey(match.state) : null;
+    const keepSharedTimer =
+      Boolean(engine.getTimerKey) &&
+      nextTimerKey !== null &&
+      nextTimerKey === match.activeTimerKey &&
+      match.turnDeadlineAt !== null &&
+      match.turnTimer !== null;
 
-    match.turnDeadlineAt = Date.now() + timeoutMs;
+    if (!keepSharedTimer) {
+      if (match.turnTimer) {
+        clearTimeout(match.turnTimer);
+        match.turnTimer = null;
+      }
+      match.activeTimerKey = nextTimerKey;
+      const timeoutSec = engine.getPhaseTimeoutSec?.(match.state) ?? engine.meta.turnTimeoutSec;
+      const timeoutMs = this.turnTimeoutOverrideMs ?? timeoutSec * 1000;
+      match.turnDeadlineAt = Date.now() + timeoutMs;
+
+      // Schedule timeout timer for human turns or shared-epoch countdown phases
+      if (!currentPlayer?.isBot || Boolean(engine.getTimerKey)) {
+        match.turnTimer = setTimeout(() => {
+          match.turnTimer = null;
+          if (!this.matches.has(match.code)) return;
+          const activeId = engine.getCurrentTurnPlayerId(match.state);
+          if (!activeId) return;
+          const defaultAction = engine.getDefaultAction(match.state, activeId);
+          if (defaultAction) {
+            this.commitAction(match, activeId, defaultAction, 'timeout');
+          }
+        }, timeoutMs);
+        match.turnTimer.unref?.();
+      }
+    }
 
     // If the active turn belongs to a bot (or human taken over by bot), schedule bot move
     if (currentPlayer?.isBot && match.registered.bot) {
       match.botTimer = setTimeout(() => {
         match.botTimer = null;
         if (!this.matches.has(match.code)) return;
-        const botView = match.registered.engine.getViewFor(match.state, currentTurnId);
+        const botView = engine.getViewFor(match.state, currentTurnId);
         const chosen =
           match.registered.bot?.chooseAction(botView, match.botRng.next) ??
-          match.registered.engine.getDefaultAction(match.state, currentTurnId);
+          engine.getDefaultAction(match.state, currentTurnId);
         if (chosen) {
           this.commitAction(match, currentTurnId, chosen, 'bot');
         }
       }, this.botDelayMs);
       match.botTimer.unref?.();
-      return;
     }
-
-    // Human turn timeout -> apply safe default action so the table never stalls
-    match.turnTimer = setTimeout(() => {
-      match.turnTimer = null;
-      if (!this.matches.has(match.code)) return;
-      const defaultAction = match.registered.engine.getDefaultAction(
-        match.state,
-        currentTurnId,
-      );
-      if (defaultAction) {
-        this.commitAction(match, currentTurnId, defaultAction, 'timeout');
-      }
-    }, timeoutMs);
-    match.turnTimer.unref?.();
   }
 
   private clearTimers(match: ActiveMabarMatch): void {

@@ -9,6 +9,7 @@ import {
   computeDuckCount,
   type GateSide,
   type GiringBebekConfig,
+  type GiringFarmId,
   type GiringModeId,
   type GiringPresetId,
   type PenLayoutSlot,
@@ -18,7 +19,9 @@ import { SpatialHashGrid } from './spatialHash';
 export type GiringPhase = 'countdown' | 'playing' | 'round_end' | 'finished';
 export type PredatorKind = 'kucing' | 'serigala';
 export type PredatorStateKind = 'idle' | 'telegraph' | 'chase' | 'grab' | 'flee' | 'tired';
-export type PickupKind = 'jagung' | 'peluit' | 'pagar';
+export type PickupKind = 'jagung' | 'peluit' | 'pagar' | 'sepatu';
+export type DuckVariant = 'white' | 'yellow' | 'golden' | 'cheeky';
+export type HerderMood = 'happy' | 'excited' | 'shocked' | 'grin' | 'annoyed' | 'cat_mischief';
 
 export interface PenEntity extends PenLayoutSlot {
   id: string;
@@ -26,6 +29,7 @@ export interface PenEntity extends PenLayoutSlot {
   ownerName: string;
   color: string;
   duckCount: number;
+  gateOpenSec: number; // swings 3D gate open briefly when a duck enters
 }
 
 export interface DuckEntity {
@@ -39,7 +43,9 @@ export interface DuckEntity {
   grabbed: boolean;
   carriedOff: boolean;
   scareCooldownSec: number; // prevents double-counting cat kagetin spam
-  variant: 'white' | 'yellow';
+  variant: DuckVariant;
+  panicSec: number; // flaps wings rapidly + "KWEK!" bubble
+  celebrateSec: number; // joyful hop upon entering a pen
 }
 
 export interface HerderPlayer {
@@ -64,10 +70,17 @@ export interface HerderPlayer {
   kwekActiveSec: number;
   kwekCooldownSec: number;
   dashActiveSec: number;
+  speedBoostSec: number;
+
+  mood: HerderMood;
+  moodTimerSec: number;
+  speechText: string | null;
+  speechTimerSec: number;
 
   roundScore: number;
   totalScore: number;
   ducksPennedTotal: number;
+  goldenDucksPenned: number;
   ducksSaved: number;
   catScaresTotal: number;
 }
@@ -136,6 +149,7 @@ export interface RoundSummary {
 export interface GiringMatchSummary {
   mode: GiringModeId;
   preset: GiringPresetId;
+  farm: GiringFarmId;
   rounds: RoundSummary[];
   sharedWin: boolean;
   penCountsByPlayer: Record<string, number>;
@@ -144,6 +158,7 @@ export interface GiringMatchSummary {
   totalDucksSaved: number;
   topSaverName: string | null;
   topSaverCount: number;
+  totalGoldenPenned: number;
   coopStarsAvg: number;
   coopBestStars: number;
 }
@@ -160,7 +175,15 @@ export type GiringSimEvent =
   | { type: 'countdown_tick'; secondsLeft: number }
   | { type: 'round_go'; round: number }
   | { type: 'kwek_pulse'; playerId: string; x: number; y: number; isCatDash: boolean }
-  | { type: 'duck_scored'; penId: string; ownerPlayerId: string | null; x: number; y: number }
+  | {
+      type: 'duck_scored';
+      penId: string;
+      ownerPlayerId: string | null;
+      x: number;
+      y: number;
+      points: number;
+      variant: DuckVariant;
+    }
   | { type: 'cat_scared_duck'; catPlayerId: string; x: number; y: number }
   | { type: 'pickup_spawned'; kind: PickupKind; x: number; y: number }
   | { type: 'pickup_collected'; playerId: string; kind: PickupKind; x: number; y: number }
@@ -177,6 +200,7 @@ export interface GiringState {
   tick: number;
   mode: GiringModeId;
   preset: GiringPresetId;
+  farm: GiringFarmId;
   config: GiringBebekConfig;
   rng: SeededRng;
   grid: SpatialHashGrid<DuckEntity>;
@@ -220,6 +244,21 @@ function normalizeAngle(a: number): number {
   while (out > Math.PI) out -= Math.PI * 2;
   while (out < -Math.PI) out += Math.PI * 2;
   return out;
+}
+
+function setHerderMood(
+  player: HerderPlayer,
+  mood: HerderMood,
+  durationSec: number,
+  speech?: string,
+  speechSec = 1.4,
+): void {
+  player.mood = mood;
+  player.moodTimerSec = Math.max(player.moodTimerSec, durationSec);
+  if (speech) {
+    player.speechText = speech;
+    player.speechTimerSec = speechSec;
+  }
 }
 
 export interface PenGateInfo {
@@ -443,6 +482,17 @@ function createIdlePredator(): PredatorEntity {
   };
 }
 
+function pickDuckVariant(index: number, total: number): DuckVariant {
+  // Index 0 stays normal yellow so unit tests manipulating ducks[0] remain predictable
+  if (index === total - 1 || (total >= 16 && index === Math.floor(total * 0.5))) {
+    return 'golden';
+  }
+  if (index > 0 && index % 5 === 2) {
+    return 'cheeky';
+  }
+  return index % 3 === 0 ? 'yellow' : 'white';
+}
+
 function setupRoundEntities(state: GiringState): void {
   const cfg = state.config;
   const effectiveMode: GiringModeId =
@@ -461,6 +511,7 @@ function setupRoundEntities(state: GiringState): void {
       ownerName: 'Kandang Tim',
       color: '#2EC4B6',
       duckCount: 0,
+      gateOpenSec: 0,
     });
   } else {
     const herders = state.players.filter((_, idx) => idx !== catIdx);
@@ -474,6 +525,7 @@ function setupRoundEntities(state: GiringState): void {
         ownerName: p.name,
         color: p.color,
         duckCount: 0,
+        gateOpenSec: 0,
       });
     });
   }
@@ -486,12 +538,17 @@ function setupRoundEntities(state: GiringState): void {
     p.kwekActiveSec = 0;
     p.kwekCooldownSec = 0;
     p.dashActiveSec = 0;
+    p.speedBoostSec = 0;
     p.rawInputX = 0;
     p.rawInputY = 0;
     p.smoothX = 0;
     p.smoothY = 0;
     p.vx = 0;
     p.vy = 0;
+    p.mood = p.isCat ? 'cat_mischief' : 'happy';
+    p.moodTimerSec = 0;
+    p.speechText = null;
+    p.speechTimerSec = 0;
 
     const myPen = pens.find((pen) => pen.ownerPlayerId === p.playerId) ?? null;
     p.penId = myPen ? myPen.id : effectiveMode === 'kerja-bareng' ? pens[0]?.id ?? null : null;
@@ -546,7 +603,9 @@ function setupRoundEntities(state: GiringState): void {
       grabbed: false,
       carriedOff: false,
       scareCooldownSec: 0,
-      variant: i % 3 === 0 ? 'yellow' : 'white',
+      variant: pickDuckVariant(i, duckCount),
+      panicSec: 0,
+      celebrateSec: 0,
     });
   }
   state.ducks = ducks;
@@ -573,10 +632,12 @@ export function createGiringState(
   options: {
     mode?: GiringModeId;
     preset?: GiringPresetId;
+    farm?: GiringFarmId;
     configOverrides?: Partial<GiringBebekConfig>;
   } = {},
 ): GiringState {
   const preset = options.preset ?? 'normal';
+  const farm: GiringFarmId = options.farm ?? 'padang_pagi';
   const config = buildGiringConfig(preset, options.configOverrides);
   const rng = createSeededRng(seed);
   const requestedMode = options.mode ?? 'rebutan';
@@ -603,9 +664,15 @@ export function createGiringState(
     kwekActiveSec: 0,
     kwekCooldownSec: 0,
     dashActiveSec: 0,
+    speedBoostSec: 0,
+    mood: 'happy',
+    moodTimerSec: 0,
+    speechText: null,
+    speechTimerSec: 0,
     roundScore: 0,
     totalScore: 0,
     ducksPennedTotal: 0,
+    goldenDucksPenned: 0,
     ducksSaved: 0,
     catScaresTotal: 0,
   }));
@@ -615,6 +682,7 @@ export function createGiringState(
     tick: 0,
     mode,
     preset,
+    farm,
     config,
     rng,
     grid: new SpatialHashGrid<DuckEntity>(
@@ -688,6 +756,7 @@ export function triggerGiringActionPure(
     p.dashActiveSec = cfg.catDashDurationSec;
     p.kwekActiveSec = cfg.catDashDurationSec;
     p.kwekCooldownSec = cfg.catDashCooldownSec;
+    setHerderMood(p, 'cat_mischief', 1.1, 'TERKAM! 🐾', 1.0);
     events.push({ type: 'kwek_pulse', playerId, x: p.x, y: p.y, isCatDash: true });
 
     // Immediate radial "kagetin" scare check
@@ -698,6 +767,7 @@ export function triggerGiringActionPure(
       const dist = Math.hypot(duck.x - p.x, duck.y - p.y);
       if (dist <= cfg.catScareRadius) {
         duck.scareCooldownSec = 2.0;
+        duck.panicSec = Math.max(duck.panicSec, 1.25);
         p.roundScore += 1;
         p.catScaresTotal += 1;
         events.push({ type: 'cat_scared_duck', catPlayerId: p.playerId, x: duck.x, y: duck.y });
@@ -708,7 +778,18 @@ export function triggerGiringActionPure(
 
   p.kwekActiveSec = cfg.kwekDurationSec;
   p.kwekCooldownSec = cfg.kwekCooldownSec;
+  const shoutLine = state.tick % 2 === 0 ? 'KWEK! 📣' : 'SINI BEBEK!';
+  setHerderMood(p, 'excited', 1.0, shoutLine, 1.0);
   events.push({ type: 'kwek_pulse', playerId, x: p.x, y: p.y, isCatDash: false });
+
+  // Startle nearby free ducks so their 3D wings flap and "KWEK!" bubbles pop up
+  for (const duck of state.ducks) {
+    if (duck.penId !== null || duck.grabbed || duck.carriedOff) continue;
+    const dist = Math.hypot(duck.x - p.x, duck.y - p.y);
+    if (dist <= cfg.kwekRadius) {
+      duck.panicSec = Math.max(duck.panicSec, 1.05);
+    }
+  }
 
   // Rescue duck from Serigala if Kwek! pulse hits within rescue window (<= 1.5s)
   tryRescueGrabbedDuck(state, p, cfg.kwekRadius, events);
@@ -737,12 +818,14 @@ function tryRescueGrabbedDuck(
   if (duck) {
     duck.grabbed = false;
     duck.penId = null;
+    duck.panicSec = 1.2;
     duck.x = clamp(pred.x, 40, state.config.worldWidth - 40);
     duck.y = clamp(pred.y, 40, state.config.worldHeight - 40);
     for (const pen of state.pens) {
       resolveCircleOutsidePen(duck, state.config.duckRadius, pen, false);
     }
     rescuer.ducksSaved += 1;
+    setHerderMood(rescuer, 'grin', 1.8, 'SELAMAT! 🛡️', 1.6);
     events.push({ type: 'duck_saved', playerId: rescuer.playerId, duckId: duck.id, x: duck.x, y: duck.y });
   }
 
@@ -793,6 +876,7 @@ export function applyPickupEffectPure(
       remainingSec: cfg.jagungDurationSec,
       radius: cfg.jagungRadius,
     });
+    setHerderMood(player, 'grin', 1.2, 'JAGUNG! 🌽', 1.2);
   } else if (pickup.kind === 'peluit') {
     const freeDucks = state.ducks
       .filter((d) => d.penId === null && !d.grabbed && !d.carriedOff)
@@ -807,6 +891,10 @@ export function applyPickupEffectPure(
       duckIds: freeDucks,
       remainingSec: cfg.peluitDurationSec,
     });
+    setHerderMood(player, 'excited', 1.4, 'PELUIT! 🔔', 1.3);
+  } else if (pickup.kind === 'sepatu') {
+    player.speedBoostSec = Math.max(player.speedBoostSec, cfg.sepatuDurationSec);
+    setHerderMood(player, 'excited', 1.5, 'NGEBUT! 👟', 1.3);
   } else if (pickup.kind === 'pagar') {
     const aheadX = clamp(player.x + player.facingX * 48, 70, cfg.worldWidth - 70);
     const aheadY = clamp(player.y + player.facingY * 48, 70, cfg.worldHeight - 70);
@@ -824,6 +912,7 @@ export function applyPickupEffectPure(
       y2: clamp(aheadY + ty * half, 24, cfg.worldHeight - 24),
       remainingSec: cfg.pagarDurationSec,
     });
+    setHerderMood(player, 'grin', 1.1, 'PAGAR! 🚧', 1.1);
   }
 }
 
@@ -831,7 +920,7 @@ function spawnPickupPure(state: GiringState, events: GiringSimEvent[]): void {
   const cfg = state.config;
   if (state.pickups.length >= cfg.maxActivePickups) return;
 
-  const kinds: PickupKind[] = ['jagung', 'peluit', 'pagar'];
+  const kinds: PickupKind[] = ['jagung', 'peluit', 'pagar', 'sepatu'];
   const kind = kinds[state.rng.int(0, kinds.length - 1)]!;
 
   // Optional spawn bias toward trailing player's area
@@ -918,6 +1007,17 @@ export function stepPredatorPure(
       pred.grabbedDuckId = null;
       pred.targetDuckId = null;
       pred.grabElapsedSec = 0;
+
+      // Herders react expressively to incoming predator!
+      for (const pl of state.players) {
+        if (pl.isCat) continue;
+        if (kind === 'serigala') {
+          setHerderMood(pl, 'shocked', 2.2, 'AWAS SERIGALA!', 1.8);
+        } else {
+          setHerderMood(pl, 'annoyed', 1.8, 'OYEN!!', 1.5);
+        }
+      }
+
       events.push({ type: 'predator_telegraph', kind, edge, x: sx, y: sy });
     }
     return;
@@ -1002,6 +1102,7 @@ export function stepPredatorPure(
       duck.y = pred.y;
       duck.vx = pred.vx;
       duck.vy = pred.vy;
+      duck.panicSec = 0.8;
     }
     return;
   }
@@ -1103,10 +1204,18 @@ export function stepPredatorPure(
       isolated.penId = null;
     }
     isolated.grabbed = true;
+    isolated.panicSec = 1.5;
     pred.grabbedDuckId = isolated.id;
     pred.grabElapsedSec = 0;
     pred.state = 'grab';
     setPredatorNearestExit(state, pred);
+
+    for (const pl of state.players) {
+      if (!pl.isCat) {
+        setHerderMood(pl, 'shocked', 1.8, 'AWAS SERIGALA!', 1.5);
+      }
+    }
+
     events.push({ type: 'predator_grabbed', kind: 'serigala', duckId: isolated.id, x: pred.x, y: pred.y });
     return;
   }
@@ -1208,6 +1317,13 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
   state.elapsedSec += dt;
   state.timeRemainingSec = Math.max(0, state.timeRemainingSec - dt);
 
+  // Decay pen gate open timers
+  for (const pen of state.pens) {
+    if (pen.gateOpenSec > 0) {
+      pen.gateOpenSec = Math.max(0, pen.gateOpenSec - dt);
+    }
+  }
+
   // Tick temporary pickup effects & fences
   for (let i = state.jagungEffects.length - 1; i >= 0; i -= 1) {
     state.jagungEffects[i]!.remainingSec -= dt;
@@ -1235,15 +1351,30 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
     p.kwekActiveSec = Math.max(0, p.kwekActiveSec - dt);
     p.kwekCooldownSec = Math.max(0, p.kwekCooldownSec - dt);
     p.dashActiveSec = Math.max(0, p.dashActiveSec - dt);
+    p.speedBoostSec = Math.max(0, p.speedBoostSec - dt);
+
+    if (p.moodTimerSec > 0) {
+      p.moodTimerSec = Math.max(0, p.moodTimerSec - dt);
+      if (p.moodTimerSec === 0) {
+        p.mood = p.isCat ? 'cat_mischief' : 'happy';
+      }
+    }
+    if (p.speechTimerSec > 0) {
+      p.speechTimerSec = Math.max(0, p.speechTimerSec - dt);
+      if (p.speechTimerSec === 0) {
+        p.speechText = null;
+      }
+    }
 
     p.smoothX += (p.rawInputX - p.smoothX) * smoothAlpha;
     p.smoothY += (p.rawInputY - p.smoothY) * smoothAlpha;
 
+    const boostMult = p.speedBoostSec > 0 ? cfg.sepatuSpeedMultiplier : 1;
     if (p.isCat && p.dashActiveSec > 0) {
       p.vx = p.facingX * cfg.catDashSpeed;
       p.vy = p.facingY * cfg.catDashSpeed;
     } else {
-      const speed = p.isCat ? cfg.catPlayerSpeed : cfg.playerSpeed;
+      const speed = (p.isCat ? cfg.catPlayerSpeed : cfg.playerSpeed) * boostMult;
       p.vx = p.smoothX * speed;
       p.vy = p.smoothY * speed;
     }
@@ -1288,6 +1419,8 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
   for (const duck of state.ducks) {
     if (duck.carriedOff || duck.grabbed) continue;
     duck.scareCooldownSec = Math.max(0, duck.scareCooldownSec - dt);
+    duck.panicSec = Math.max(0, duck.panicSec - dt);
+    duck.celebrateSec = Math.max(0, duck.celebrateSec - dt);
 
     // Penned ducks gently wander inside their pen and CANNOT leave through the one-way gate
     if (duck.penId !== null) {
@@ -1385,6 +1518,9 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
       if (flee.fx !== 0 || flee.fy !== 0) {
         fx += flee.fx * cfg.playerFleeWeight;
         fy += flee.fy * cfg.playerFleeWeight;
+        if (pl.kwekActiveSec > 0 || pl.isCat) {
+          duck.panicSec = Math.max(duck.panicSec, 0.55);
+        }
 
         // Si Kucing scoring: +1 when cat scatters a duck near a pen gate zone
         if (pl.isCat && duck.scareCooldownSec <= 0) {
@@ -1394,6 +1530,7 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
           });
           if (nearGate) {
             duck.scareCooldownSec = 2.0;
+            duck.panicSec = Math.max(duck.panicSec, 1.1);
             pl.roundScore += 1;
             pl.catScaresTotal += 1;
             events.push({ type: 'cat_scared_duck', catPlayerId: pl.playerId, x: duck.x, y: duck.y });
@@ -1412,8 +1549,11 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
         cfg.predatorFleeRadius,
         1.0,
       );
-      fx += pf.fx * cfg.predatorFleeWeight;
-      fy += pf.fy * cfg.predatorFleeWeight;
+      if (pf.fx !== 0 || pf.fy !== 0) {
+        fx += pf.fx * cfg.predatorFleeWeight;
+        fy += pf.fy * cfg.predatorFleeWeight;
+        duck.panicSec = Math.max(duck.panicSec, 0.75);
+      }
     }
 
     // Active pickup attraction (Jagung & Peluit)
@@ -1464,7 +1604,9 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
     const maxStepAngle = cfg.duckMaxTurnRateRad * dt;
     const nextHeading = curHeading + clamp(deltaAngle, -maxStepAngle, maxStepAngle);
 
-    const targetSpeed = clamp(45 + forceMag * 52, 42, cfg.duckMaxSpeed);
+    const maxDuckSpd =
+      duck.variant === 'cheeky' ? cfg.duckMaxSpeed * cfg.cheekyDuckSpeedBonus : cfg.duckMaxSpeed;
+    const targetSpeed = clamp(45 + forceMag * 52, 42, maxDuckSpd);
     const nextSpeed = curSpeed + (targetSpeed - curSpeed) * clamp(6.5 * dt, 0, 1);
     duck.vx = Math.cos(nextHeading) * nextSpeed;
     duck.vy = Math.sin(nextHeading) * nextSpeed;
@@ -1485,16 +1627,28 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
 
     if (enteredPen) {
       duck.penId = enteredPen.id;
+      duck.panicSec = 0;
+      duck.celebrateSec = 1.05;
       const pad = cfg.duckRadius + 6;
       duck.x = clamp(duck.x, enteredPen.x + pad, enteredPen.x + enteredPen.w - pad);
       duck.y = clamp(duck.y, enteredPen.y + pad, enteredPen.y + enteredPen.h - pad);
       enteredPen.duckCount += 1;
+      enteredPen.gateOpenSec = 0.85;
+
+      const isGolden = duck.variant === 'golden';
+      const points = isGolden ? cfg.goldenDuckPoints : 1;
 
       if (enteredPen.ownerPlayerId) {
         const owner = state.players.find((pl) => pl.playerId === enteredPen!.ownerPlayerId);
         if (owner) {
-          owner.roundScore += 1;
+          owner.roundScore += points;
           owner.ducksPennedTotal += 1;
+          if (isGolden) {
+            owner.goldenDucksPenned += 1;
+            setHerderMood(owner, 'grin', 2.0, 'BEBEK EMAS! ✨', 1.6);
+          } else {
+            setHerderMood(owner, 'grin', 1.1);
+          }
         }
       } else {
         // Kerja Bareng shared pen: credit nearest herder for Penggiring Terbaik stat
@@ -1507,7 +1661,15 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
             closest = pl;
           }
         }
-        if (closest) closest.ducksPennedTotal += 1;
+        if (closest) {
+          closest.ducksPennedTotal += 1;
+          if (isGolden) {
+            closest.goldenDucksPenned += 1;
+            setHerderMood(closest, 'grin', 2.0, 'BEBEK EMAS! ✨', 1.6);
+          } else {
+            setHerderMood(closest, 'grin', 1.0);
+          }
+        }
       }
 
       events.push({
@@ -1516,6 +1678,8 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
         ownerPlayerId: enteredPen.ownerPlayerId,
         x: duck.x,
         y: duck.y,
+        points,
+        variant: duck.variant,
       });
       continue;
     }
@@ -1542,7 +1706,7 @@ export function stepGiringSimulation(state: GiringState, dt: number): GiringSimE
       duck.y = cfg.worldHeight - r;
       duck.vy = -Math.abs(duck.vy);
     }
-    // Final safety guarantee: never stuck inside any pen if still free (only checks strictly interior points so gate approach is never blocked)
+    // Final safety guarantee: never stuck inside any pen if still free
     for (const pen of state.pens) {
       if (isPointInsidePen(duck.x, duck.y, pen, 1)) {
         resolveCircleOutsidePen(duck, cfg.duckRadius, pen, false);
@@ -1570,10 +1734,12 @@ export function buildGiringSummary(state: GiringState): GiringMatchSummary {
   let bestHerder: HerderPlayer | null = null;
   let topSaver: HerderPlayer | null = null;
   let totalDucksSaved = 0;
+  let totalGoldenPenned = 0;
 
   for (const p of state.players) {
     penCountsByPlayer[p.playerId] = p.ducksPennedTotal;
     totalDucksSaved += p.ducksSaved;
+    totalGoldenPenned += p.goldenDucksPenned;
     if (
       !bestHerder ||
       p.ducksPennedTotal > bestHerder.ducksPennedTotal ||
@@ -1605,6 +1771,7 @@ export function buildGiringSummary(state: GiringState): GiringMatchSummary {
   return {
     mode: state.mode,
     preset: state.preset,
+    farm: state.farm,
     rounds: state.roundsHistory,
     sharedWin,
     penCountsByPlayer,
@@ -1613,6 +1780,7 @@ export function buildGiringSummary(state: GiringState): GiringMatchSummary {
     totalDucksSaved,
     topSaverName: topSaver?.name ?? null,
     topSaverCount: topSaver?.ducksSaved ?? 0,
+    totalGoldenPenned,
     coopStarsAvg,
     coopBestStars,
   };
@@ -1648,6 +1816,7 @@ export function replayGiringMatch(
   options: {
     mode?: GiringModeId;
     preset?: GiringPresetId;
+    farm?: GiringFarmId;
     configOverrides?: Partial<GiringBebekConfig>;
   },
   inputLog: readonly LoggedGiringInput[],

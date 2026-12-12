@@ -1,6 +1,167 @@
 export type GiringPresetId = 'santai' | 'normal' | 'rusuh';
 export type GiringModeId = 'rebutan' | 'kerja-bareng' | 'si-kucing';
+export type GiringFarmId = 'padang_pagi' | 'sawah_senja' | 'kebun_lumpur' | 'ranch_malam';
 export type GateSide = 'left' | 'right' | 'top' | 'bottom';
+
+export interface GiringFarmTheme {
+  readonly id: GiringFarmId;
+  readonly name: string;
+  readonly badge: string;
+  readonly description: string;
+  readonly accentColor: string;
+  readonly skyColor: number;
+  readonly fogColor: number;
+  readonly fogDensity: number;
+  readonly grassPrimary: string;
+  readonly grassSecondary: string;
+  readonly grassStripe: string;
+  readonly surroundColor: number;
+  readonly soilColor: number;
+  readonly pondWaterColor: number;
+  readonly pondDeepColor: number;
+  readonly pondRimColor: number;
+  readonly fenceWoodColor: number;
+  readonly ambientSky: number;
+  readonly ambientGround: number;
+  readonly ambientIntensity: number;
+  readonly sunColor: number;
+  readonly sunIntensity: number;
+  readonly exposure: number;
+  readonly isNight: boolean;
+  readonly isRainy: boolean;
+  readonly hasFireflies: boolean;
+  readonly mudPuddleCount: number;
+}
+
+export const GIRING_FARMS: Record<GiringFarmId, GiringFarmTheme> = {
+  padang_pagi: {
+    id: 'padang_pagi',
+    name: 'Padang Rumput Pagi',
+    badge: '🌾 Padang Rumput Pagi',
+    description:
+      'Pagi cerah di peternakan kayu: kincir angin berputar, lumbung merah, jerami emas, dan bunga liar.',
+    accentColor: '#74C648',
+    skyColor: 0x87d8ff,
+    fogColor: 0xbfeaff,
+    fogDensity: 0.0042,
+    grassPrimary: '#6EC243',
+    grassSecondary: '#62B53A',
+    grassStripe: '#79CC4E',
+    surroundColor: 0x55a832,
+    soilColor: 0x9c6b3b,
+    pondWaterColor: 0x38bdf8,
+    pondDeepColor: 0x0284c7,
+    pondRimColor: 0x9c6b3b,
+    fenceWoodColor: 0xb67a42,
+    ambientSky: 0xdff6ff,
+    ambientGround: 0x6ba844,
+    ambientIntensity: 0.92,
+    sunColor: 0xfff5d6,
+    sunIntensity: 1.55,
+    exposure: 1.08,
+    isNight: false,
+    isRainy: false,
+    hasFireflies: false,
+    mudPuddleCount: 2,
+  },
+  sawah_senja: {
+    id: 'sawah_senja',
+    name: 'Sawah Terasering Senja',
+    badge: '🌅 Sawah Terasering Senja',
+    description:
+      'Cahaya sore keemasan di pematang sawah bertingkat dengan gubuk bambu dan orang-orangan sawah.',
+    accentColor: '#F59E0B',
+    skyColor: 0xff9a5a,
+    fogColor: 0xffb978,
+    fogDensity: 0.0052,
+    grassPrimary: '#7FB038',
+    grassSecondary: '#709F2E',
+    grassStripe: '#95BF43',
+    surroundColor: 0x628b29,
+    soilColor: 0x8d5b34,
+    pondWaterColor: 0xf5a962,
+    pondDeepColor: 0xc26d3a,
+    pondRimColor: 0x85532d,
+    fenceWoodColor: 0x9e6333,
+    ambientSky: 0xffcfa0,
+    ambientGround: 0x7b5e2e,
+    ambientIntensity: 0.88,
+    sunColor: 0xffb866,
+    sunIntensity: 1.65,
+    exposure: 1.05,
+    isNight: false,
+    isRainy: false,
+    hasFireflies: false,
+    mudPuddleCount: 3,
+  },
+  kebun_lumpur: {
+    id: 'kebun_lumpur',
+    name: 'Peternakan Hujan & Lumpur',
+    badge: '🌧️ Peternakan Hujan & Lumpur',
+    description:
+      'Gerimis segar dengan genangan lumpur mengkilap 3D, payung warna-warni, dan lampu gantung hangat.',
+    accentColor: '#38BDF8',
+    skyColor: 0x647d96,
+    fogColor: 0x7993ab,
+    fogDensity: 0.0062,
+    grassPrimary: '#478C46',
+    grassSecondary: '#3E7E3E',
+    grassStripe: '#519650',
+    surroundColor: 0x356936,
+    soilColor: 0x5c3c24,
+    pondWaterColor: 0x568299,
+    pondDeepColor: 0x36596b,
+    pondRimColor: 0x593a22,
+    fenceWoodColor: 0x7a5131,
+    ambientSky: 0xb5cde0,
+    ambientGround: 0x4b5c42,
+    ambientIntensity: 0.84,
+    sunColor: 0xdceeff,
+    sunIntensity: 1.15,
+    exposure: 1.04,
+    isNight: false,
+    isRainy: true,
+    hasFireflies: false,
+    mudPuddleCount: 7,
+  },
+  ranch_malam: {
+    id: 'ranch_malam',
+    name: 'Ranch Lampion Malam',
+    badge: '🌙 Ranch Lampion Malam',
+    description:
+      'Peternakan malam diterangi lampion hangat & kunang-kunang 3D — hati-hati mata merah Serigala!',
+    accentColor: '#FBBF24',
+    skyColor: 0x101833,
+    fogColor: 0x172145,
+    fogDensity: 0.0058,
+    grassPrimary: '#2D5944',
+    grassSecondary: '#254C39',
+    grassStripe: '#33644C',
+    surroundColor: 0x1b3a2e,
+    soilColor: 0x453124,
+    pondWaterColor: 0x1f4e79,
+    pondDeepColor: 0x112a4a,
+    pondRimColor: 0x4d3627,
+    fenceWoodColor: 0x6e472c,
+    ambientSky: 0x6d7ec4,
+    ambientGround: 0x203038,
+    ambientIntensity: 0.72,
+    sunColor: 0xa9c3ff,
+    sunIntensity: 0.95,
+    exposure: 1.12,
+    isNight: true,
+    isRainy: false,
+    hasFireflies: true,
+    mudPuddleCount: 2,
+  },
+};
+
+export const GIRING_FARM_LIST: readonly GiringFarmTheme[] = [
+  GIRING_FARMS.padang_pagi,
+  GIRING_FARMS.sawah_senja,
+  GIRING_FARMS.kebun_lumpur,
+  GIRING_FARMS.ranch_malam,
+];
 
 export interface PenLayoutSlot {
   x: number;
@@ -155,6 +316,8 @@ export const GIRING_BEBEK_CONFIG = {
   edgeMargin: 44,
   penBounceMargin: 16,
   pennedMaxSpeed: 42,
+  goldenDuckPoints: 2,
+  cheekyDuckSpeedBonus: 1.14,
 
   // Players
   playerRadius: 22,
@@ -188,6 +351,8 @@ export const GIRING_BEBEK_CONFIG = {
   peluitPullWeight: 3.6,
   pagarLength: 130,
   pagarDurationSec: 6.0,
+  sepatuDurationSec: 5.0,
+  sepatuSpeedMultiplier: 1.38,
 
   // Active preset defaults (normal)
   ...GIRING_BEBEK_PRESETS.normal,
@@ -294,9 +459,10 @@ export const PEN_LAYOUT_TABLE: Record<number, readonly PenLayoutSlot[]> = {
   ],
 };
 
-// Host lobby mode & preset selection (no protocol or GameModule changes)
+// Host lobby mode, preset, & 3D farm selection (no protocol or GameModule changes)
 let selectedMode: GiringModeId = 'rebutan';
 let selectedPreset: GiringPresetId = 'normal';
+let selectedFarm: GiringFarmId = 'padang_pagi';
 
 export function getSelectedGiringMode(): GiringModeId {
   return selectedMode;
@@ -312,4 +478,12 @@ export function getSelectedGiringPreset(): GiringPresetId {
 
 export function setSelectedGiringPreset(preset: GiringPresetId): void {
   selectedPreset = preset;
+}
+
+export function getSelectedGiringFarm(): GiringFarmId {
+  return selectedFarm;
+}
+
+export function setSelectedGiringFarm(farm: GiringFarmId): void {
+  selectedFarm = farm;
 }

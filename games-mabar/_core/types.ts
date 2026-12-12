@@ -66,6 +66,14 @@ export interface MabarGameEngine<
   getViewFor: (state: TState, playerId: string) => TView;
   getCurrentTurnPlayerId: (state: TState) => string | null;
   getDefaultAction: (state: TState, playerId: string) => TAction | null;
+  /** Optional dynamic timeout duration (seconds) for the current phase/turn. */
+  getPhaseTimeoutSec?: (state: TState) => number;
+  /**
+   * Optional timer epoch key. When provided and unchanged across actions (for example,
+   * a shared bomb countdown or simultaneous voting window), MabarRunner keeps the
+   * existing deadline ticking instead of resetting it on every action.
+   */
+  getTimerKey?: (state: TState) => string | null;
   isOver: (state: TState) => boolean;
   getResults: (state: TState) => GameResult[];
 }

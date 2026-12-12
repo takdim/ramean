@@ -7,11 +7,17 @@ import type {
   PlayerPublic,
 } from '@ramean/shared';
 import { generateMatchSeed } from '../_shared/prng';
+import { GiringAudioEngine } from './audio';
 import {
+  GIRING_FARMS,
+  GIRING_FARM_LIST,
   buildGiringConfig,
+  getSelectedGiringFarm,
   getSelectedGiringMode,
   getSelectedGiringPreset,
+  setSelectedGiringFarm,
   type GiringBebekConfig,
+  type GiringFarmId,
   type GiringModeId,
   type GiringPresetId,
 } from './config';
@@ -29,10 +35,18 @@ import {
   type LoggedGiringInput,
 } from './simulation';
 
+export {
+  GIRING_FARMS,
+  GIRING_FARM_LIST,
+  getSelectedGiringFarm,
+  setSelectedGiringFarm,
+  type GiringFarmId,
+};
+
 const HOW_TO_PLAY = [
   '1. Dekati bebek dari belakang pakai Joystick — bebek lari menjauh ke arah kandangmu!',
-  '2. Tekan KWEK! (atau TERKAM! saat jadi Kucing) untuk pulsa halau radius besar.',
-  '3. Ambil Jagung, Peluit, & Pagar; waspadai Kucing Oyen dan selamatkan bebek dari Serigala!',
+  '2. Tekan KWEK! (atau TERKAM! saat jadi Kucing) untuk gelombang suara halau radius besar.',
+  '3. Kejar Bebek Emas (+2!), ambil Jagung, Peluit, Sepatu, & Pagar; waspadai Kucing Oyen & Serigala!',
 ].join('\n');
 
 let lastGiringSummary: GiringMatchSummary | null = null;
@@ -45,22 +59,25 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'giring-bebek',
     name: 'Giring Bebek',
-    tagline: 'Giring kawanan bebek lincah masuk kandang dalam 3 ronde seru — waspadai Kucing & Serigala!',
+    tagline:
+      'Giring kawanan bebek 3D super lincah masuk kandang di 4 peternakan bertema — waspadai Kucing Oyen & Serigala!',
     description:
-      'Giring bebek ke kandang dengan boids steering! 3 mode (Rebutan Kandang, Kerja Bareng, Si Kucing), 3 preset (Santai, Normal, Rusuh), pickup Jagung/Peluit/Pagar, dan predator aktif.',
+      'Diorama peternakan 3D penuh dengan boids steering! 4 tema peternakan 3D (Padang Pagi, Sawah Senja, Hujan Lumpur, Ranch Malam), 3 mode (Rebutan, Kerja Bareng, Si Kucing), Bebek Emas +2, pickup Jagung/Peluit/Sepatu/Pagar, dan predator aktif.',
     howToPlay: HOW_TO_PLAY,
     minPlayers: 2,
     maxPlayers: 8,
     estimatedSeconds: 240, // ~4 min for 3 rounds of 75s + countdowns
     controllerType: 'joystick+button',
-    badge: '🦆 Giring Bebek',
+    badge: '🦆 Giring Bebek 3D',
     accentColor: '#FCD03D',
   };
 
   private readonly configOverrides: Partial<GiringBebekConfig>;
   private readonly explicitMode?: GiringModeId;
   private readonly explicitPreset?: GiringPresetId;
+  private readonly explicitFarm?: GiringFarmId;
   private readonly renderer = new GiringBebekRenderer();
+  private readonly audio = new GiringAudioEngine();
 
   private hooks: GameHostHooks | null = null;
   private state: GiringState | null = null;
@@ -74,10 +91,12 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     configOverrides: Partial<GiringBebekConfig> = {},
     mode?: GiringModeId,
     preset?: GiringPresetId,
+    farm?: GiringFarmId,
   ) {
     this.configOverrides = configOverrides;
     this.explicitMode = mode;
     this.explicitPreset = preset;
+    this.explicitFarm = farm;
   }
 
   mount(container: HTMLElement, hooks: GameHostHooks): void {
@@ -89,11 +108,13 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     const seed = generateMatchSeed();
     const mode = this.explicitMode ?? getSelectedGiringMode();
     const preset = this.explicitPreset ?? getSelectedGiringPreset();
+    const farm = this.explicitFarm ?? getSelectedGiringFarm();
     const cfg = buildGiringConfig(preset, this.configOverrides);
 
     this.state = createGiringState(players, seed, {
       mode,
       preset,
+      farm,
       configOverrides: this.configOverrides,
     });
     this.inputLog = [];
@@ -104,6 +125,7 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     lastGiringSummary = null;
     this.renderer.resetVisuals();
 
+    this.audio.playCountdown(false);
     this.hooks?.playSfx('countdown');
     this.hooks?.sendFeedback({
       type: 'arena:countdown',
@@ -164,6 +186,7 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     if (this.state.round !== prevRound && this.state.phase === 'countdown') {
       this.renderer.resetVisuals();
       this.lastEventNote = '';
+      this.audio.playCountdown(false);
       this.hooks?.playSfx('countdown');
       this.hooks?.sendFeedback({
         type: 'arena:countdown',
@@ -185,6 +208,7 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     if (finishedNow && !this.completedSent) {
       this.completedSent = true;
       lastGiringSummary = buildGiringSummary(this.state);
+      this.audio.playRoundFanfare();
       this.hooks?.playSfx('fanfare');
       this.hooks?.onGameComplete(computeGiringResults(this.state));
     }
@@ -214,6 +238,7 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
     for (const ev of events) {
       switch (ev.type) {
         case 'countdown_tick':
+          this.audio.playCountdown(false);
           this.hooks.playSfx('countdown');
           this.hooks.sendFeedback({
             type: 'arena:countdown',
@@ -223,11 +248,18 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
           });
           break;
         case 'round_go':
+          this.audio.playCountdown(true);
           this.hooks.playSfx('go');
           this.renderer.showBanner(`🦆 GAS GIRING RONDE ${ev.round}!`, '#FCD03D', 1.15);
           this.hooks.sendFeedback({ type: 'haptic', pattern: [40, 25, 50] });
           break;
         case 'kwek_pulse':
+          if (ev.isCatDash) {
+            this.audio.playCatMeow(true);
+            this.renderer.triggerShake(0.35, 0.18);
+          } else {
+            this.audio.playHerderKwek();
+          }
           this.hooks.playSfx('pop');
           this.renderer.spawnPulseRing(
             ev.x,
@@ -238,37 +270,70 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
           );
           this.renderer.spawnBubble(
             ev.x,
-            ev.y - 34,
+            ev.y,
             ev.isCatDash ? 'TERKAM! 🐾' : 'KWEK! 📣',
             ev.isCatDash ? '#FF6B4A' : '#FCD03D',
+            2.9,
           );
           this.hooks.sendFeedback({ type: 'haptic', pattern: [35, 20, 45] }, ev.playerId);
           break;
-        case 'duck_scored':
+        case 'duck_scored': {
+          const isGolden = ev.variant === 'golden';
+          this.audio.playDuckScored(isGolden);
           this.hooks.playSfx('correct');
-          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FCD03D', 10, reduceMotion);
-          this.renderer.spawnBubble(ev.x, ev.y - 20, '+1 🦆', '#48BB78');
+          this.renderer.spawnWorldBurst(
+            ev.x,
+            ev.y,
+            isGolden ? '#FFD23F' : '#51CF66',
+            isGolden ? 20 : 12,
+            reduceMotion,
+          );
+          this.renderer.spawnBubble(
+            ev.x,
+            ev.y,
+            isGolden ? `+${ev.points} ✨ BEBEK EMAS!` : '+1 🦆',
+            isGolden ? '#FFD23F' : '#48BB78',
+            2.3,
+          );
+          if (isGolden) {
+            this.lastEventNote = '✨ Bebek Emas (+2) masuk kandang!';
+            this.renderer.triggerShake(0.32, 0.18);
+          }
           if (ev.ownerPlayerId) {
-            this.hooks.sendFeedback({ type: 'haptic', pattern: [25, 20, 40] }, ev.ownerPlayerId);
+            this.hooks.sendFeedback(
+              { type: 'haptic', pattern: isGolden ? [35, 20, 35, 20, 60] : [25, 20, 40] },
+              ev.ownerPlayerId,
+            );
           }
           break;
+        }
         case 'cat_scared_duck':
+          this.audio.playDuckQuack('panic');
           this.hooks.playSfx('pop');
-          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FF9F1C', 8, reduceMotion);
-          this.renderer.spawnBubble(ev.x, ev.y - 20, '+1 KAGET!', '#FF9F1C');
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#FF9F1C', 10, reduceMotion);
+          this.renderer.spawnBubble(ev.x, ev.y, '+1 KAGET!', '#FF9F1C', 2.2);
           this.hooks.sendFeedback({ type: 'haptic', pattern: [30] }, ev.catPlayerId);
           break;
         case 'pickup_collected': {
+          this.audio.playPickup(ev.kind);
           this.hooks.playSfx('correct');
           const label =
             ev.kind === 'jagung'
-              ? '🌽 Jagung aktif!'
+              ? '🌽 Jagung pemikat aktif!'
               : ev.kind === 'peluit'
                 ? '🔔 Peluit sakti!'
-                : '🚧 Pagar dipasang!';
+                : ev.kind === 'sepatu'
+                  ? '👟 Sepatu ngebut!'
+                  : '🚧 Pagar dipasang!';
+          const burstCol =
+            ev.kind === 'jagung'
+              ? '#FCD03D'
+              : ev.kind === 'sepatu'
+                ? '#FF6B4A'
+                : '#4CC9F0';
           this.lastEventNote = label;
-          this.renderer.spawnBubble(ev.x, ev.y - 26, label, '#B7EAFF');
-          this.renderer.spawnWorldBurst(ev.x, ev.y, '#4CC9F0', 10, reduceMotion);
+          this.renderer.spawnBubble(ev.x, ev.y, label, '#B7EAFF', 2.5);
+          this.renderer.spawnWorldBurst(ev.x, ev.y, burstCol, 12, reduceMotion);
           this.hooks.sendFeedback({ type: 'haptic', pattern: [28, 20, 28] }, ev.playerId);
           break;
         }
@@ -277,31 +342,46 @@ export class GiringBebekGame implements GameModule<HTMLElement> {
             ev.kind === 'serigala'
               ? '🐺 AWAS SERIGALA DATANG!'
               : '🐈 AWAS KUCING OYEN MUNCUL!';
+          if (ev.kind === 'serigala') {
+            this.audio.playWolfHowl(false);
+          } else {
+            this.audio.playCatMeow(false);
+          }
           this.lastEventNote = msg;
           this.hooks.playSfx('buzz');
           this.hooks.sendFeedback({ type: 'haptic', pattern: [70, 40, 70] });
           break;
         }
         case 'predator_spawned':
+          if (ev.kind === 'serigala') {
+            this.audio.playWolfHowl(false);
+            this.renderer.triggerShake(0.45, 0.25);
+          } else {
+            this.audio.playCatMeow(false);
+          }
           this.hooks.playSfx('buzz');
           this.lastEventNote =
             ev.kind === 'serigala' ? '🐺 Serigala mengincar bebek!' : '🐈 Kucing Oyen bikin rusuh!';
           this.hooks.sendFeedback({ type: 'haptic', pattern: [60, 35, 60] });
           break;
         case 'predator_grabbed':
+          this.audio.playWolfHowl(true);
           this.hooks.playSfx('wrong');
+          this.renderer.triggerShake(0.6, 0.3);
           this.lastEventNote = '🐺 Bebek diculik! Dekati atau KWEK!';
           this.renderer.showBanner('🐺 BEBEK DICULIK! SELAMATKAN!', '#FF6B4A', 1.4);
           this.hooks.sendFeedback({ type: 'haptic', pattern: [90, 40, 90] });
           break;
         case 'duck_saved':
+          this.audio.playDuckSaved();
           this.hooks.playSfx('correct');
           this.lastEventNote = '🛡️ Bebek berhasil diselamatkan!';
           this.renderer.showBanner('🛡️ BEBEK DISELAMATKAN!', '#48BB78', 1.3);
-          this.renderer.spawnWorldBurst(ev.x, ev.y, '#48BB78', 14, reduceMotion);
+          this.renderer.spawnWorldBurst(ev.x, ev.y, '#48BB78', 18, reduceMotion);
           this.hooks.sendFeedback({ type: 'haptic', pattern: [30, 20, 60] }, ev.playerId);
           break;
         case 'round_finished':
+          this.audio.playRoundFanfare();
           this.hooks.playSfx('fanfare');
           break;
         default:

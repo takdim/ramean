@@ -10,6 +10,10 @@ import { getLastCoretSummary } from '@games/coret-cepat/index';
 import { getLastTaliSummary } from '@games/tali-jodoh/index';
 import { getLastMalingSummary } from '@games/maling-kosan/index';
 import { getLastArungSummary } from '@games/arung-jeram/index';
+import { getLastDorongSummary } from '@games/dorong-dorongan/index';
+import { getLastRebutRecehSummary } from '@games/rebut-receh/index';
+import { getLastTetrisSummary } from '@games/tetris-battle/index';
+import { getLastBomKampungSummary } from '@games/bom-kampung/index';
 import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
 import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
@@ -101,6 +105,10 @@ export function ResultsPodium({
   const taliSummary = gameName === 'Tali Jodoh' ? getLastTaliSummary() : null;
   const malingSummary = gameName === 'Maling Kosan' ? getLastMalingSummary() : null;
   const arungSummary = gameName === 'Arung Jeram' ? getLastArungSummary() : null;
+  const dorongSummary = gameName === 'Dorong-dorongan' ? getLastDorongSummary() : null;
+  const recehSummary = gameName === 'Rebut Receh' ? getLastRebutRecehSummary() : null;
+  const tetrisSummary = gameName === 'Tetris Battle' ? getLastTetrisSummary() : null;
+  const bomSummary = gameName === 'Bom Kampung 3D' ? getLastBomKampungSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -875,6 +883,189 @@ export function ResultsPodium({
             <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
               💦 Perahu Terbalik: {arungSummary.totalCapsizes}
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* Knockout Arena Report for Dorong-dorongan 3D */}
+      {dorongSummary && (
+        <div
+          className="brutal-card bg-[#FFE5D9] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            {dorongSummary.arenaEmoji} LAPORAN KNOCKOUT 3D · {dorongSummary.arenaName.toUpperCase()} ({dorongSummary.modeLabel.toUpperCase()})
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">👑 Raja Panggung</div>
+              <div className="font-display text-xl text-ink truncate">
+                {dorongSummary.rajaPanggung?.name ?? dorongSummary.winnerName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {dorongSummary.rajaPanggung?.statLabel ?? 'Juara arena 3D'}
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">💥 Tukang Banting</div>
+              <div className="font-display text-xl text-coral truncate">
+                {dorongSummary.tukangBanting?.name ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {dorongSummary.tukangBanting?.statLabel ?? `${dorongSummary.totalKOs} total KO`}
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🦘 Akrobat Lompat</div>
+              <div className="font-display text-xl text-ink truncate">
+                {dorongSummary.akrobatLompat?.name ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {dorongSummary.akrobatLompat?.statLabel ?? `${dorongSummary.totalSlams} Ground Slam`}
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">💨 Korban Pertama</div>
+              <div className="font-display text-xl text-ink truncate">
+                {dorongSummary.korbanPertama?.name ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {dorongSummary.korbanPertama?.statLabel ?? `${dorongSummary.totalSuperPushes} Super Push`}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Treasure Island Report for Rebut Receh 3D */}
+      {recehSummary && (
+        <div
+          className="brutal-card bg-[#FFF4CC] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🪙 LAPORAN PULAU HARTA 3D · {recehSummary.mapName.toUpperCase()} ({recehSummary.modeLabel.toUpperCase()})
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            {recehSummary.awards.map((aw) => (
+              <div
+                key={aw.title}
+                className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+              >
+                <div className="text-xs font-extrabold text-muted">{aw.title}</div>
+                <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🪙 Koin Terkumpul: {recehSummary.totalCoinsCollected}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🥷 Rampok Senggol: {recehSummary.totalSteals}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              📦 Peti Hancur: {recehSummary.totalCratesSmashed}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💣 Ledakan Bom: {recehSummary.totalBombHits}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Battle Arena Report for Tetris Battle 3D */}
+      {tetrisSummary && (
+        <div
+          className="brutal-card bg-[#F3E8FF] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🧱 LAPORAN TETRIS BATTLE 3D · {tetrisSummary.modeLabel.toUpperCase()} ({tetrisSummary.themeLabel.toUpperCase()})
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">👑 Raja Blok</div>
+              <div className="font-display text-xl text-ink truncate">
+                {tetrisSummary.kingOfBlocksName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {tetrisSummary.totalLinesCleared} baris terhapus
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">💥 Mesin Tetris</div>
+              <div className="font-display text-xl text-coral truncate">
+                {tetrisSummary.tetrisMachineName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {tetrisSummary.totalTetrises}× TETRIS 4-baris
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">💀 Pembantai KO</div>
+              <div className="font-display text-xl text-ink truncate">
+                {tetrisSummary.koSlayerName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {tetrisSummary.totalKOs} total KO
+              </div>
+            </div>
+            <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
+              <div className="text-xs font-extrabold text-muted">🔥 Raja Kombo</div>
+              <div className="font-display text-xl text-ink truncate">
+                {tetrisSummary.comboKingName ?? '—'}
+              </div>
+              <div className="text-[11px] font-bold text-muted">
+                {tetrisSummary.totalGarbageSent} sampah dikirim
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bom Kampung 3D Neighborhood Battle Report */}
+      {bomSummary && (
+        <div
+          className="brutal-card bg-[#FFE8D6] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            💣 LAPORAN KAMPUNG · {bomSummary.arenaEmoji} {bomSummary.arenaName.toUpperCase()} (
+            {bomSummary.mode === 'chaos' ? 'CHAOS MANIA' : 'BATTLE ROYALE'})
+          </span>
+          {bomSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {bomSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💥 Total Ledakan: {bomSummary.totalExplosions}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⚡ Ledakan Berantai: {bomSummary.totalChainReactions}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⏱ Durasi: {bomSummary.durationSec}d
+            </span>
+            {bomSummary.suddenDeathTriggered && (
+              <span className="brutal-pill bg-coral text-white px-3 py-1 text-xs">
+                ⚠️ Sudden Death Tercapai!
+              </span>
+            )}
           </div>
         </div>
       )}

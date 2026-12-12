@@ -148,7 +148,7 @@ export function ChoiceController({
   return (
     <div className="controller-lock bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe">
       {/* Compact Header */}
-      <header className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+      <header className="px-4 pt-3 pb-2 land:pt-1.5 land:pb-1 land:px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 bg-white border-[2.5px] border-ink rounded-full px-3 py-1 shadow-brutal-xs min-w-0">
           <div
             className="w-8 h-8 rounded-full border-[2px] border-ink flex items-center justify-center shrink-0"
@@ -170,140 +170,143 @@ export function ChoiceController({
               {pingMs}ms
             </span>
           )}
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
       {/* Main Controller Body */}
-      <main className="flex-1 flex flex-col justify-between px-4 pb-4 gap-3 min-h-0">
-        {/* Progress & Timer */}
-        <div className="space-y-2 shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="brutal-pill bg-coral text-white px-3.5 py-1 text-sm font-display tracking-wider">
-              {hud.phase === 'countdown' || hud.phase === 'waiting'
-                ? hud.gameName.toUpperCase()
-                : `SOAL ${hud.questionIndex + 1} / ${hud.totalQuestions}`}
-            </span>
+      <main className="flex-1 flex flex-col justify-between px-4 pb-4 land:px-3 land:pb-2 gap-3 land:gap-1.5 min-h-0">
+        {/* Progress & Status Row (side-by-side in landscape!) */}
+        <div className="flex flex-col land:flex-row land:items-stretch gap-2 shrink-0">
+          {/* Progress & Timer */}
+          <div className="space-y-2 land:space-y-1 shrink-0 land:flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="brutal-pill bg-coral text-white px-3.5 py-1 land:py-0.5 text-sm land:text-xs font-display tracking-wider">
+                {hud.phase === 'countdown' || hud.phase === 'waiting'
+                  ? hud.gameName.toUpperCase()
+                  : `SOAL ${hud.questionIndex + 1} / ${hud.totalQuestions}`}
+              </span>
 
-            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
-              ROOM: <strong className="font-display text-sm text-coral">{roomCode}</strong>
-            </span>
+              <span className="brutal-pill bg-white text-ink px-3 py-1 land:py-0.5 text-xs">
+                ROOM: <strong className="font-display text-sm text-coral">{roomCode}</strong>
+              </span>
+            </div>
+
+            {hud.phase === 'question' && (
+              <div className="bg-white border-[3px] border-ink rounded-2xl p-2.5 land:py-1.5 land:px-2.5 shadow-brutal-sm">
+                <div className="flex items-center justify-between text-xs font-extrabold mb-1 px-0.5">
+                  <span className={hud.timeLeftSec <= 5 ? 'text-coral' : 'text-ink'}>
+                    ⏱ {Math.ceil(hud.timeLeftSec)}d tersisa
+                  </span>
+                  <span className="text-muted">
+                    {hud.answeredCount}/{hud.totalPlayers} sudah jawab
+                  </span>
+                </div>
+                <div className="w-full h-3.5 land:h-2.5 bg-cream-high border-[2px] border-ink rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-200 ${
+                      hud.timeLeftSec <= 5 ? 'bg-coral' : 'bg-mint'
+                    }`}
+                    style={{ width: `${timerPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
-          {hud.phase === 'question' && (
-            <div className="bg-white border-[3px] border-ink rounded-2xl p-2.5 shadow-brutal-sm">
-              <div className="flex items-center justify-between text-xs font-extrabold mb-1 px-0.5">
-                <span className={hud.timeLeftSec <= 5 ? 'text-coral' : 'text-ink'}>
-                  ⏱ {Math.ceil(hud.timeLeftSec)}d tersisa
-                </span>
-                <span className="text-muted">
-                  {hud.answeredCount}/{hud.totalPlayers} sudah jawab
-                </span>
+          {/* Dynamic Status Card */}
+          <div className="shrink-0 land:flex-1 land:flex land:flex-col land:justify-center">
+            {hud.phase === 'waiting' && (
+              <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 land:py-2 land:px-3 shadow-brutal text-center">
+                <div className="font-display text-2xl land:text-lg text-ink">Siap-siap ya!</div>
+                <p className="text-sm land:text-xs font-extrabold text-ink/80 mt-1 land:mt-0">{hud.instructions}</p>
               </div>
-              <div className="w-full h-3.5 bg-cream-high border-[2px] border-ink rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-200 ${
-                    hud.timeLeftSec <= 5 ? 'bg-coral' : 'bg-mint'
-                  }`}
-                  style={{ width: `${timerPct}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+            )}
 
-        {/* Dynamic Status Card */}
-        <div className="shrink-0">
-          {hud.phase === 'waiting' && (
-            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 shadow-brutal text-center">
-              <div className="font-display text-2xl text-ink">Siap-siap ya!</div>
-              <p className="text-sm font-extrabold text-ink/80 mt-1">{hud.instructions}</p>
-            </div>
-          )}
-
-          {hud.phase === 'countdown' && (
-            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 shadow-brutal text-center">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
-                {hud.gameName} dimulai dalam
-              </div>
-              <div className="font-display text-6xl text-coral leading-none my-1">
-                {hud.countdownSeconds}
-              </div>
-              <p className="text-sm font-extrabold text-ink">{hud.instructions}</p>
-            </div>
-          )}
-
-          {hud.phase === 'question' && hud.lockedChoice === null && (
-            <div className="bg-yellow border-[3px] border-ink rounded-2xl px-4 py-3 shadow-brutal flex items-center gap-3">
-              <span className="text-2xl shrink-0">👀</span>
-              <div className="min-w-0">
-                <div className="font-display text-lg text-ink leading-tight">
-                  Lihat soal di layar TV!
+            {hud.phase === 'countdown' && (
+              <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 land:py-2 land:px-3 shadow-brutal text-center land:flex land:items-center land:justify-center land:gap-3">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
+                  {hud.gameName} dimulai dalam
                 </div>
-                <p className="text-xs font-extrabold text-ink/80 leading-tight">
-                  Pencet warna &amp; simbol jawaban paling cepat!
-                </p>
-              </div>
-            </div>
-          )}
-
-          {hud.phase === 'question' && hud.lockedChoice !== null && (
-            <div className="bg-white border-[3px] border-ink rounded-2xl px-4 py-3 shadow-brutal flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-mint border-[2px] border-ink flex items-center justify-center font-black shrink-0">
-                  ✓
+                <div className="font-display text-6xl land:text-3xl text-coral leading-none my-1 land:my-0">
+                  {hud.countdownSeconds}
                 </div>
+                <p className="text-sm land:text-xs font-extrabold text-ink">{hud.instructions}</p>
+              </div>
+            )}
+
+            {hud.phase === 'question' && hud.lockedChoice === null && (
+              <div className="bg-yellow border-[3px] border-ink rounded-2xl px-4 py-3 land:py-2 land:px-3 shadow-brutal flex items-center gap-3">
+                <span className="text-2xl land:text-xl shrink-0">👀</span>
                 <div className="min-w-0">
-                  <div className="font-extrabold text-sm text-ink truncate">
-                    Jawaban terkunci: {CHOICE_META[hud.lockedChoice]?.label}{' '}
-                    {CHOICE_META[hud.lockedChoice]?.symbol}
+                  <div className="font-display text-lg land:text-base text-ink leading-tight">
+                    Lihat soal di layar TV!
                   </div>
-                  <div className="text-xs font-bold text-muted">
-                    Nunggu temen lain... ({hud.answeredCount}/{hud.totalPlayers})
-                  </div>
+                  <p className="text-xs font-extrabold text-ink/80 leading-tight truncate">
+                    Pencet warna &amp; simbol jawaban paling cepat!
+                  </p>
                 </div>
               </div>
-              {hud.lockedElapsedMs !== null && (
-                <span className="brutal-pill bg-yellow px-2.5 py-0.5 text-xs shrink-0">
-                  ⚡ {(hud.lockedElapsedMs / 1000).toFixed(2)}d
-                </span>
-              )}
-            </div>
-          )}
+            )}
 
-          {hud.phase === 'reveal' && (
-            <div
-              className={`border-[3px] border-ink rounded-2xl px-4 py-3 shadow-brutal flex items-center justify-between gap-2 ${
-                hud.isCorrect ? 'bg-mint text-ink' : 'bg-[#FFDAD6] text-[#93000A]'
-              }`}
-            >
-              <div>
-                <div className="font-display text-2xl leading-tight">
-                  {hud.isCorrect
-                    ? `🎉 BENAR! +${hud.pointsEarned}`
-                    : hud.lockedChoice === null
-                      ? '⏰ Waktu Habis!'
-                      : '😅 Kurang Tepat!'}
+            {hud.phase === 'question' && hud.lockedChoice !== null && (
+              <div className="bg-white border-[3px] border-ink rounded-2xl px-4 py-3 land:py-2 land:px-3 shadow-brutal flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-mint border-[2px] border-ink flex items-center justify-center font-black shrink-0">
+                    ✓
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-sm text-ink truncate">
+                      Jawaban terkunci: {CHOICE_META[hud.lockedChoice]?.label}{' '}
+                      {CHOICE_META[hud.lockedChoice]?.symbol}
+                    </div>
+                    <div className="text-xs font-bold text-muted">
+                      Nunggu temen lain... ({hud.answeredCount}/{hud.totalPlayers})
+                    </div>
+                  </div>
                 </div>
-                <div className="text-xs font-extrabold mt-0.5">
-                  Jawaban benar:{' '}
-                  {hud.correctIndex !== null
-                    ? `${CHOICE_META[hud.correctIndex]?.label} ${CHOICE_META[hud.correctIndex]?.symbol}`
-                    : '-'}
-                  {hud.rank ? ` · Peringkat #${hud.rank}` : ''}
-                </div>
+                {hud.lockedElapsedMs !== null && (
+                  <span className="brutal-pill bg-yellow px-2.5 py-0.5 text-xs shrink-0">
+                    ⚡ {(hud.lockedElapsedMs / 1000).toFixed(2)}d
+                  </span>
+                )}
               </div>
-              {hud.streak >= 2 && (
-                <span className="brutal-pill bg-coral text-white px-2.5 py-1 text-xs shrink-0">
-                  🔥 {hud.streak}x
-                </span>
-              )}
-            </div>
-          )}
+            )}
+
+            {hud.phase === 'reveal' && (
+              <div
+                className={`border-[3px] border-ink rounded-2xl px-4 py-3 land:py-2 land:px-3 shadow-brutal flex items-center justify-between gap-2 ${
+                  hud.isCorrect ? 'bg-mint text-ink' : 'bg-[#FFDAD6] text-[#93000A]'
+                }`}
+              >
+                <div>
+                  <div className="font-display text-2xl land:text-lg leading-tight">
+                    {hud.isCorrect
+                      ? `🎉 BENAR! +${hud.pointsEarned}`
+                      : hud.lockedChoice === null
+                        ? '⏰ Waktu Habis!'
+                        : '😅 Kurang Tepat!'}
+                  </div>
+                  <div className="text-xs font-extrabold mt-0.5">
+                    Jawaban benar:{' '}
+                    {hud.correctIndex !== null
+                      ? `${CHOICE_META[hud.correctIndex]?.label} ${CHOICE_META[hud.correctIndex]?.symbol}`
+                      : '-'}
+                    {hud.rank ? ` · Peringkat #${hud.rank}` : ''}
+                  </div>
+                </div>
+                {hud.streak >= 2 && (
+                  <span className="brutal-pill bg-coral text-white px-2.5 py-1 text-xs shrink-0">
+                    🔥 {hud.streak}x
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 2x2 Giant Tactile Answer Buttons (min 48px+, thumb-first) */}
-        <div className="grid grid-cols-2 gap-3.5 flex-1 min-h-[250px] control-surface">
+        <div className="grid grid-cols-2 gap-3.5 land:gap-2.5 flex-1 min-h-[250px] land:min-h-0 control-surface">
           {CHOICE_META.map((opt, idx) => {
             const isChosen = hud.lockedChoice === idx;
             const isCorrectBtn = hud.phase === 'reveal' && hud.correctIndex === idx;
@@ -325,7 +328,7 @@ export function ChoiceController({
                   handlePress(idx);
                 }}
                 aria-label={`Pilihan ${opt.label} ${opt.colorName}`}
-                className={`control-surface relative flex flex-col items-center justify-between p-3.5 min-h-[116px] rounded-[22px] border-[3.5px] border-ink shadow-brutal transition-transform ${
+                className={`control-surface relative flex flex-col land:flex-row items-center justify-between p-3.5 land:px-4 land:py-2 min-h-[116px] land:min-h-[72px] rounded-[22px] land:rounded-2xl border-[3.5px] border-ink shadow-brutal transition-transform ${
                   opt.bg
                 } ${opt.text} ${
                   canTap
@@ -335,7 +338,7 @@ export function ChoiceController({
                   isCorrectBtn ? 'ring-4 ring-white scale-[1.02]' : ''
                 } ${dimmed ? 'opacity-45' : ''}`}
               >
-                <div className="w-full flex items-center justify-between">
+                <div className="w-full land:w-auto flex items-center justify-between gap-1.5">
                   <span className="font-display text-xl bg-white text-ink px-3 py-0.5 rounded-lg border-[2px] border-ink shadow-brutal-xs">
                     {opt.label}
                   </span>
@@ -357,7 +360,7 @@ export function ChoiceController({
                 </div>
 
                 <span
-                  className="text-5xl sm:text-6xl leading-none my-auto drop-shadow-[2px_2px_0px_#111111]"
+                  className="text-5xl sm:text-6xl land:text-4xl leading-none my-auto drop-shadow-[2px_2px_0px_#111111]"
                   aria-hidden="true"
                 >
                   {opt.symbol}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '@ramean/shared';
-import { ARUNG_JERAM_CONFIG } from './config';
+import { ARUNG_JERAM_CONFIG, type ArungModeId } from './config';
 import { ARUNG_RIVERS, getArungRiver, sampleRiverCenterX } from './levels';
 import {
   buildArungSummary,
@@ -19,7 +19,7 @@ const TEST_PLAYERS: PlayerPublic[] = [
   { id: 'p3', name: 'Joko', avatar: 'ambis', color: '#FFD23F', connected: true, lastSeen: 0 },
 ];
 
-function startPlayingState(riverId: 'citarik' | 'rawa' | 'lahar' | 'lampion' | 'nusantara' = 'citarik', mode: 'kompak' | 'rebutan' = 'kompak') {
+function startPlayingState(riverId: 'citarik' | 'rawa' | 'lahar' | 'lampion' | 'nusantara' = 'citarik', mode: ArungModeId = 'kompak') {
   const river = getArungRiver(riverId);
   const state = createArungState(TEST_PLAYERS, river, mode, 42, {
     ...ARUNG_JERAM_CONFIG,
@@ -207,5 +207,59 @@ describe('Arung Jeram 3D simulation', () => {
     expect(summary.finishedRiver).toBe(true);
     expect(summary.riverName).toBe('Air Terjun Nusantara');
     expect(summary.stars).toBeGreaterThanOrEqual(1);
+  });
+
+  it('supports 1 Orang 1 Perahu (solo) mode with individual rafts, solo rhythm turbo, rival slap, hopping, and race finish', () => {
+    const state = startPlayingState('citarik', 'solo');
+    expect(Object.keys(state.soloRafts)).toHaveLength(3);
+
+    const r1 = state.soloRafts['p1']!;
+    const r2 = state.soloRafts['p2']!;
+    expect(r1).toBeDefined();
+    expect(r2).toBeDefined();
+    expect(r1.x).not.toBe(r2.x);
+
+    // 3 rhythmic paddles trigger Solo Turbo on p1's personal kayak only
+    let gotSoloTurbo = false;
+    for (let i = 0; i < 3; i += 1) {
+      const evs = triggerArungPrimaryA(state, 'p1');
+      if (evs.some((e) => e.type === 'sync_boost')) gotSoloTurbo = true;
+      for (let t = 0; t < 20; t += 1) stepArungSimulation(state, 0.016);
+    }
+    expect(gotSoloTurbo).toBe(true);
+    expect(r1.syncBoostTimer).toBeGreaterThan(0);
+    expect(r2.syncBoostTimer).toBe(0);
+
+    // Put p2 next to p1 and trigger B -> rival slap!
+    r2.x = r1.x + 1.8;
+    r2.s = r1.s;
+    const slapEvs = setArungSecondaryB(state, 'p1', true);
+    expect(slapEvs.some((e) => e.type === 'whack' && e.target === 'rival')).toBe(true);
+    expect(r2.waterLevel).toBeGreaterThan(0);
+
+    // Move p2 far away and hop cleanly
+    r2.x = r1.x + 6;
+    r2.waterLevel = 0;
+    const hopEvs = setArungSecondaryB(state, 'p2', true);
+    expect(hopEvs.some((e) => e.type === 'hop')).toBe(true);
+    expect(r2.vy).toBeGreaterThan(0);
+
+    // p2 crosses finish line first -> starts grace timer & ranks #1
+    r2.s = state.river.length + 0.5;
+    stepArungSimulation(state, 0.016);
+    expect(state.players.find((pl) => pl.id === 'p2')!.finishRank).toBe(1);
+    expect(state.soloFinishGraceTimer).not.toBeNull();
+
+    // Finish remaining grace timer
+    for (let i = 0; i < 800; i += 1) {
+      stepArungSimulation(state, 0.02);
+      if (state.phase === 'finished') break;
+    }
+    expect(state.phase).toBe('finished');
+    const results = computeArungResults(state);
+    expect(results[0]!.playerId).toBe('p2');
+    expect(results[0]!.rank).toBe(1);
+    expect(results[0]!.dnf).toBe(false);
+    expect(buildArungSummary(state).mode).toBe('solo');
   });
 });

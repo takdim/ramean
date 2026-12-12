@@ -5,6 +5,7 @@ import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
 import type { ControllerType } from '@ramean/shared';
 import { TopBar } from '../components/TopBar';
 import { SiteFooter } from '../components/SiteFooter';
+import { GamePreviewThumb } from '../components/GamePreviewThumb';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 import { playCue, unlockAudio } from '../lib/audio';
 
@@ -35,13 +36,15 @@ function controllerLabel(type: ControllerType): string {
       return 'Setir Tombol / Tilt + Nitro';
     case 'draw':
       return 'Kanvas Gambar + Ketik Tebakan';
+    case 'tetris':
+      return 'Tombol Blok Arcade + Putar + Hard Drop';
     default:
       return type;
   }
 }
 
 export function GamesPage() {
-  useDocumentTitle('Katalog 12 Party Game Browser Gratis — Ramean');
+  useDocumentTitle('Katalog 18 Party Game Browser Gratis — Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
@@ -147,9 +150,15 @@ export function GamesPage() {
               {filtered.map((game) => (
                 <article
                   key={game.meta.id}
-                  className="brutal-card p-6 flex flex-col justify-between gap-5"
+                  className="group brutal-card p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-3">
+                    <GamePreviewThumb
+                      gameId={game.meta.id}
+                      title={game.meta.name}
+                      badge={game.meta.badge}
+                      accentColor={game.meta.accentColor}
+                    />
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className="brutal-pill px-3 py-1 text-xs text-ink"
@@ -214,9 +223,15 @@ export function GamesPage() {
               {mabarGames.map((game) => (
                 <article
                   key={game.id}
-                  className="brutal-card p-6 flex flex-col justify-between gap-5"
+                  className="group brutal-card p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-3">
+                    <GamePreviewThumb
+                      gameId={game.id}
+                      title={game.title}
+                      badge={game.badge}
+                      accentColor={game.accentColor}
+                    />
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className="brutal-pill px-3 py-1 text-xs text-ink"

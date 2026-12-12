@@ -49,6 +49,7 @@
 /* Mobile controller lock: no accidental scroll, zoom, or text selection */
 .controller-lock {
   height: 100dvh;
+  width: 100%;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -132,6 +133,15 @@
   }
 }
 
+@keyframes bomb-strike-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-8px, 3px, 0); }
+  30% { transform: translate3d(8px, -3px, 0); }
+  45% { transform: translate3d(-6px, -2px, 0); }
+  60% { transform: translate3d(6px, 2px, 0); }
+  75% { transform: translate3d(-3px, 1px, 0); }
+}
+
 .animate-stage-enter {
   animation: brutal-stage-enter 340ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
 }
@@ -146,6 +156,10 @@
 
 .animate-confetti-bob {
   animation: confetti-bob 2.4s ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: bomb-strike-shake 420ms ease-in-out both;
 }
 
 /* Honor BOTH the in-app "Kurangi Animasi" toggle AND OS prefers-reduced-motion */

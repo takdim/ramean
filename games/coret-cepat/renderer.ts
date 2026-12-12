@@ -10,6 +10,55 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+let cachedInkCanvas: HTMLCanvasElement | null = null;
+
+function renderStrokePaths(
+  targetCtx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  strokes: readonly StrokeRecord[],
+  useDestinationOut: boolean,
+): void {
+  targetCtx.lineCap = 'round';
+  targetCtx.lineJoin = 'round';
+
+  for (const stroke of strokes) {
+    if (stroke.points.length === 0) continue;
+    const isEraser = Boolean(stroke.isEraser) || stroke.color.toUpperCase() === '#FFFFFF';
+    const lw = Math.max(2, stroke.size * width);
+    targetCtx.globalCompositeOperation =
+      useDestinationOut && isEraser ? 'destination-out' : 'source-over';
+    targetCtx.strokeStyle = useDestinationOut && isEraser ? 'rgba(0,0,0,1)' : stroke.color;
+    targetCtx.fillStyle = useDestinationOut && isEraser ? 'rgba(0,0,0,1)' : stroke.color;
+    targetCtx.lineWidth = lw;
+
+    if (stroke.points.length === 1) {
+      const [nx, ny] = stroke.points[0]!;
+      targetCtx.beginPath();
+      targetCtx.arc(nx * width, ny * height, lw * 0.5, 0, Math.PI * 2);
+      targetCtx.fill();
+      continue;
+    }
+
+    targetCtx.beginPath();
+    const [x0, y0] = stroke.points[0]!;
+    targetCtx.moveTo(x0 * width, y0 * height);
+
+    for (let i = 1; i < stroke.points.length - 1; i += 1) {
+      const [cx, cy] = stroke.points[i]!;
+      const [nx, ny] = stroke.points[i + 1]!;
+      const midX = ((cx + nx) * 0.5) * width;
+      const midY = ((cy + ny) * 0.5) * height;
+      targetCtx.quadraticCurveTo(cx * width, cy * height, midX, midY);
+    }
+
+    const [lastX, lastY] = stroke.points[stroke.points.length - 1]!;
+    targetCtx.lineTo(lastX * width, lastY * height);
+    targetCtx.stroke();
+  }
+  targetCtx.globalCompositeOperation = 'source-over';
+}
+
 /**
  * Shared smooth vector-stroke renderer used by both the TV live canvas and the
  * post-game Masterpiece Gallery thumbnails.
@@ -33,41 +82,30 @@ export function drawStrokesOnCanvas(
     }
   }
 
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const hasEraser = strokes.some(
+    (s) => Boolean(s.isEraser) || s.color.toUpperCase() === '#FFFFFF',
+  );
 
-  for (const stroke of strokes) {
-    if (stroke.points.length === 0) continue;
-    const lw = Math.max(2, stroke.size * width);
-    ctx.strokeStyle = stroke.color;
-    ctx.fillStyle = stroke.color;
-    ctx.lineWidth = lw;
-
-    if (stroke.points.length === 1) {
-      const [nx, ny] = stroke.points[0]!;
-      ctx.beginPath();
-      ctx.arc(nx * width, ny * height, lw * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      continue;
+  // Use an offscreen ink layer when erasing so the notebook paper dots stay clean
+  if (hasEraser && typeof document !== 'undefined') {
+    if (!cachedInkCanvas) {
+      cachedInkCanvas = document.createElement('canvas');
     }
-
-    ctx.beginPath();
-    const [x0, y0] = stroke.points[0]!;
-    ctx.moveTo(x0 * width, y0 * height);
-
-    for (let i = 1; i < stroke.points.length - 1; i += 1) {
-      const [cx, cy] = stroke.points[i]!;
-      const [nx, ny] = stroke.points[i + 1]!;
-      const midX = ((cx + nx) * 0.5) * width;
-      const midY = ((cy + ny) * 0.5) * height;
-      ctx.quadraticCurveTo(cx * width, cy * height, midX, midY);
+    if (cachedInkCanvas.width !== width || cachedInkCanvas.height !== height) {
+      cachedInkCanvas.width = width;
+      cachedInkCanvas.height = height;
     }
-
-    const [lastX, lastY] = stroke.points[stroke.points.length - 1]!;
-    ctx.lineTo(lastX * width, lastY * height);
-    ctx.stroke();
+    const inkCtx = cachedInkCanvas.getContext('2d');
+    if (inkCtx) {
+      inkCtx.clearRect(0, 0, width, height);
+      renderStrokePaths(inkCtx, width, height, strokes, true);
+      ctx.drawImage(cachedInkCanvas, 0, 0);
+      ctx.restore();
+      return;
+    }
   }
 
+  renderStrokePaths(ctx, width, height, strokes, false);
   ctx.restore();
 }
 

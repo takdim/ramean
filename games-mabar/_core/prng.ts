@@ -2,6 +2,8 @@ export interface PureRng {
   readonly seed: number;
   next: () => number;
   int: (min: number, max: number) => number;
+  pick: <T>(items: readonly T[]) => T;
+  shuffle: <T>(items: readonly T[]) => T[];
 }
 
 /**
@@ -19,9 +21,26 @@ export function createPureRng(seed: number): PureRng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
+  const int = (min: number, max: number) => Math.floor(min + (max - min + 1) * next());
+
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length) % items.length]!;
+
+  const shuffle = <T>(items: readonly T[]): T[] => {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(next() * (i + 1));
+      const tmp = out[i]!;
+      out[i] = out[j]!;
+      out[j] = tmp;
+    }
+    return out;
+  };
+
   return {
     seed: normalized,
     next,
-    int: (min: number, max: number) => Math.floor(min + (max - min + 1) * next()),
+    int,
+    pick,
+    shuffle,
   };
 }

@@ -6,87 +6,99 @@ import type {
   PlayerInputData,
   PlayerPublic,
 } from '@ramean/shared';
+import { generateMatchSeed } from '../_shared/prng';
+import { DorongAudioEngine } from './audio';
 import {
-  drawBlobCharacter,
-  drawBurstParticles,
-  drawRoundRectPath,
-  escapeHtml,
-  getCanvasRenderScale,
-  isLowQualityMode,
-  spawnBurstParticles,
-  stepBurstParticles,
-  type BurstParticle,
-} from '../_shared/canvas';
+  DORONG_CONFIG,
+  DORONG_MODES,
+  getSelectedDorongArenaId,
+  getSelectedDorongMode,
+  setSelectedDorongArenaId,
+  setSelectedDorongMode,
+  type DorongArenaId,
+  type DorongConfig,
+  type DorongModeId,
+} from './config';
+import { DORONG_ARENAS, getDorongArena, type DorongArenaDef } from './levels';
 import {
   ARENA_MIN_RADIUS,
   ARENA_START_RADIUS,
-  BLOB_RADIUS,
   FIXED_DT,
-  MATCH_DURATION_SEC,
-  PUSH_COOLDOWN_SEC,
-  PUSH_HALF_ANGLE_RAD,
-  PUSH_RANGE,
+  buildDorongSummary,
   computeArenaResults,
   createArenaState,
   getAliveCount,
+  setPlayerPushHold,
   setPlayerStick,
   stepArenaPhysics,
+  triggerPlayerJumpOrSlam,
   triggerPlayerPush,
   type ArenaState,
-  type ShockwaveFx,
+  type DorongAwardEntry,
+  type DorongMatchSummary,
+  type DorongPlayerStatSummary,
+  type DorongSimEvent,
 } from './physics';
+import {
+  DorongArenaRenderer,
+  type ReplayFrameSnapshot,
+} from './renderer';
+
+export {
+  DORONG_ARENAS,
+  DORONG_CONFIG,
+  DORONG_MODES,
+  getDorongArena,
+  getSelectedDorongArenaId,
+  getSelectedDorongMode,
+  setSelectedDorongArenaId,
+  setSelectedDorongMode,
+};
+export type {
+  DorongArenaDef,
+  DorongArenaId,
+  DorongAwardEntry,
+  DorongConfig,
+  DorongMatchSummary,
+  DorongModeId,
+  DorongPlayerStatSummary,
+};
 
 type Phase = 'idle' | 'countdown' | 'playing' | 'ko-followthrough' | 'replay' | 'finished';
 
-const COUNTDOWN_SECONDS = 3;
-const KO_FOLLOWTHROUGH_SEC = 0.55;
-const REPLAY_BUFFER_MAX_FRAMES = 165; // ~2.75s at 60Hz
-const REPLAY_SPEED = 0.35;
-const REPLAY_MAX_DURATION_SEC = 4.2;
+const HOW_TO_PLAY = [
+  '1. Joystick kiri buat lari 3D di atas ubin heksagonal (awas lantai es licin & ubin merah retak!).',
+  '2. Tombol A (💥 DORONG): tap cepat untuk dorong biasa, atau TAHAN & LEPAS untuk SUPER PUSH bertenaga!',
+  '3. Tombol B (🦘 LOMPAT / SLAM): lompat 3D lewati palang putar & celah ubin — tekan B lagi di udara buat GROUND SLAM!',
+].join('\n');
 
-interface ReplayBlobFrame {
-  id: string;
-  name: string;
-  color: string;
-  x: number;
-  y: number;
-  fx: number;
-  fy: number;
-  alive: boolean;
-  fallProgress: number;
-  pushing: boolean;
-  hitFlash: boolean;
-}
+let lastDorongSummary: DorongMatchSummary | null = null;
 
-interface ReplayFrame {
-  arenaRadius: number;
-  blobs: ReplayBlobFrame[];
-  shockwaves: ShockwaveFx[];
+export function getLastDorongSummary(): DorongMatchSummary | null {
+  return lastDorongSummary;
 }
 
 export class DorongDoronganGame implements GameModule<HTMLElement> {
   readonly meta: GameMeta = {
     id: 'dorong-dorongan',
     name: 'Dorong-dorongan',
-    tagline: 'Arena bulat menyusut — yang terakhir bertahan menang!',
+    tagline: 'Arena 3D bergaya Fall Guys! Super Push, Lompat 3D, Ground Slam, & 4 panggung rusuh!',
     description:
-      'Gerak pakai joystick, pencet DORONG pas nempel lawan biar terpental keluar pulau sebelum waktu 90 detik habis!',
+      'Adu dorong 3D di 4 arena bertema (Pulau Awan, Gletser Licin, Arena Palang Putar, & Kawah Trampolin)! Tahan A untuk Super Push, lompati palang putar & ubin rontok pakai B, lalu tekan B lagi di udara untuk Ground Slam gelombang kejut!',
+    howToPlay: HOW_TO_PLAY,
     minPlayers: 2,
     maxPlayers: 8,
-    estimatedSeconds: MATCH_DURATION_SEC,
-    controllerType: 'joystick+button',
-    badge: '💥 Ribut di Arena',
+    estimatedSeconds: DORONG_CONFIG.lastStandingDurationSec,
+    controllerType: 'joystick+2buttons',
+    badge: '💥 3D Knockout',
     accentColor: '#FF6B4A',
   };
 
-  private container: HTMLElement | null = null;
-  private canvas: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private hudTimerEl: HTMLElement | null = null;
-  private hudAliveEl: HTMLElement | null = null;
-  private hudBannerEl: HTMLElement | null = null;
-  private hudChipsEl: HTMLElement | null = null;
-  private overlayEl: HTMLElement | null = null;
+  private readonly config: DorongConfig;
+  private readonly explicitArenaId?: DorongArenaId;
+  private readonly explicitMode?: DorongModeId;
+  private readonly renderer = new DorongArenaRenderer();
+  private readonly audio = new DorongAudioEngine();
 
   private hooks: GameHostHooks | null = null;
   private state: ArenaState | null = null;
@@ -94,51 +106,70 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
   private phaseElapsed = 0;
   private accumulator = 0;
   private lastBroadcastSecond = -1;
+  private hudSyncTimer = 0;
   private hitstopTimer = 0;
-  private shakeIntensity = 0;
 
-  private particles: BurstParticle[] = [];
-  private replayBuffer: ReplayFrame[] = [];
+  private replayBuffer: ReplayFrameSnapshot[] = [];
   private replayCursor = 0;
   private replayElapsed = 0;
-  private koFocus = { x: 0, y: 0 };
-  private bannerMessage = 'Dorong lawan sampai keluar pulau!';
+  private koFocus = { x: 0, y: 0, z: 0 };
+  private bannerMessage = 'Dorong, Super Push, & Lompat 3D di panggung!';
   private bannerTimer = 0;
   private finalResults: GameResult[] = [];
+  private completedSent = false;
+
+  constructor(
+    configOverrides: Partial<DorongConfig> = {},
+    arenaId?: DorongArenaId,
+    mode?: DorongModeId,
+  ) {
+    this.config = { ...DORONG_CONFIG, ...configOverrides };
+    this.explicitArenaId = arenaId;
+    this.explicitMode = mode;
+  }
 
   mount(container: HTMLElement, hooks: GameHostHooks): void {
-    this.container = container;
     this.hooks = hooks;
-    this.setupDom();
+    if (container) {
+      this.renderer.mount(container);
+    }
   }
 
   start(players: PlayerPublic[]): void {
-    this.state = createArenaState(players);
+    const arenaId = this.explicitArenaId ?? getSelectedDorongArenaId();
+    const mode = this.explicitMode ?? getSelectedDorongMode();
+    const seed = generateMatchSeed();
+
+    this.state = createArenaState(players, {
+      arenaId,
+      mode,
+      seed,
+      config: this.config,
+    });
     this.phase = 'countdown';
     this.phaseElapsed = 0;
     this.accumulator = 0;
-    this.lastBroadcastSecond = COUNTDOWN_SECONDS;
+    this.lastBroadcastSecond = Math.ceil(this.config.countdownSec);
+    this.hudSyncTimer = 0;
     this.hitstopTimer = 0;
-    this.shakeIntensity = 0;
-    this.particles = [];
     this.replayBuffer = [];
     this.replayCursor = 0;
     this.replayElapsed = 0;
-    this.koFocus = { x: 0, y: 0 };
-    this.bannerMessage = 'Dorong lawan keluar pulau sebelum menyusut!';
+    this.koFocus = { x: 0, y: 0, z: 0 };
+    this.bannerMessage = `${this.state.arena.emoji} ${this.state.arena.name}: ${this.state.arena.tagline}`;
     this.bannerTimer = 0;
     this.finalResults = [];
+    this.completedSent = false;
+    lastDorongSummary = null;
 
+    this.renderer.resetVisuals();
     this.hooks?.playSfx('countdown');
     this.hooks?.sendFeedback({
       type: 'arena:countdown',
-      secondsLeft: COUNTDOWN_SECONDS,
-      gameName: this.meta.name,
-      instructions: 'Gerak pakai stik kiri, pencet DORONG pas nempel lawan!',
+      secondsLeft: Math.ceil(this.config.countdownSec),
+      gameName: `${this.meta.name} · ${this.state.arena.name}`,
+      instructions: HOW_TO_PLAY,
     });
-
-    this.updateOverlay();
-    this.updateHudDom();
   }
 
   onInput(playerId: string, data: PlayerInputData): void {
@@ -149,101 +180,104 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
       return;
     }
 
-    if (data.type === 'button' && (data.buttonId === 'push' || data.buttonId === 'action') && data.pressed) {
-      const result = triggerPlayerPush(this.state, playerId);
-      if (!result.triggered) return;
-
-      this.hooks?.playSfx(result.hits.length > 0 ? 'buzz' : 'pop');
-
-      if (result.hits.length > 0) {
-        this.hitstopTimer = 0.04;
-        if (!this.hooks?.isReduceMotion()) {
-          this.shakeIntensity = Math.min(12, this.shakeIntensity + 7);
+    if (data.type === 'button') {
+      // Button A (with 'push' and 'action' as backward-compatible aliases)
+      if (data.buttonId === 'a') {
+        const res = setPlayerPushHold(this.state, playerId, data.pressed);
+        if (res.events.length > 0) {
+          this.handleEvents(res.events);
         }
-
-        const pusher = this.state.blobs.find((b) => b.id === playerId);
-        for (const hit of result.hits) {
-          this.spawnParticles(hit.x, hit.y, pusher?.color ?? '#FFD23F', 10);
-          this.hooks?.sendFeedback({ type: 'haptic', pattern: [70, 30, 90] }, hit.targetId);
-          this.hooks?.sendFeedback(
-            { type: 'toast', message: `💥 Kena dorong ${pusher?.name ?? 'lawan'}!` },
-            hit.targetId,
-          );
-        }
-
-        this.hooks?.sendFeedback(
-          { type: 'toast', message: '🔥 Dorongan kena telak!' },
-          playerId,
-        );
+        this.broadcastArenaState();
+        return;
       }
 
-      this.broadcastArenaState();
+      if (data.buttonId === 'push' || data.buttonId === 'action') {
+        if (data.pressed) {
+          const res = triggerPlayerPush(this.state, playerId, 0);
+          if (res.events.length > 0) {
+            this.handleEvents(res.events);
+          }
+          this.broadcastArenaState();
+        } else {
+          // If somehow charging, release gracefully
+          const res = setPlayerPushHold(this.state, playerId, false);
+          if (res.events.length > 0) {
+            this.handleEvents(res.events);
+          }
+        }
+        return;
+      }
+
+      // Button B: 3D Jump & Mid-air Ground Slam
+      if (data.buttonId === 'b' && data.pressed) {
+        const res = triggerPlayerJumpOrSlam(this.state, playerId);
+        if (res.events.length > 0) {
+          this.handleEvents(res.events);
+          this.broadcastArenaState();
+        }
+      }
     }
   }
 
-  update(dt: number): void {
+  update(rawDt: number): void {
     if (!this.state || this.phase === 'idle' || this.phase === 'finished') return;
+    const dt = Math.min(Math.max(0, rawDt), this.config.maxAccumulatorDt);
 
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
       if (this.bannerTimer === 0 && this.phase === 'playing') {
-        this.bannerMessage = 'Awas tepi pulau makin menyusut!';
-        this.updateHudDom();
+        this.bannerMessage =
+          this.state.mode === 'ko-mania'
+            ? '💥 KO Mania! Dorong & Ground Slam buat borong skor KO!'
+            : `${this.state.arena.emoji} Awas ubin merah retak — tahan A buat Super Push!`;
       }
     }
 
-    if (this.shakeIntensity > 0) {
-      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 32);
-    }
-
-    // Countdown phase (3..2..1)
+    // Countdown 3..2..1
     if (this.phase === 'countdown') {
       this.phaseElapsed += dt;
-      const remaining = Math.ceil(COUNTDOWN_SECONDS - this.phaseElapsed);
+      const remaining = Math.ceil(this.config.countdownSec - this.phaseElapsed);
       if (remaining > 0 && remaining !== this.lastBroadcastSecond) {
         this.lastBroadcastSecond = remaining;
         this.hooks?.playSfx('countdown');
         this.hooks?.sendFeedback({
           type: 'arena:countdown',
           secondsLeft: remaining,
-          gameName: this.meta.name,
-          instructions: 'Gerak pakai stik kiri, pencet DORONG pas nempel lawan!',
+          gameName: `${this.meta.name} · ${this.state.arena.name}`,
+          instructions: HOW_TO_PLAY,
         });
-        this.updateOverlay();
       }
 
-      if (this.phaseElapsed >= COUNTDOWN_SECONDS) {
+      if (this.phaseElapsed >= this.config.countdownSec) {
         this.phase = 'playing';
         this.phaseElapsed = 0;
-        this.lastBroadcastSecond = MATCH_DURATION_SEC;
+        this.lastBroadcastSecond = Math.ceil(this.state.durationSec);
         this.hooks?.playSfx('go');
-        this.updateOverlay();
         this.broadcastArenaState();
       }
       return;
     }
 
-    // Slow-motion KO replay phase
+    // Slow-motion 3D KO replay
     if (this.phase === 'replay') {
       this.replayElapsed += dt;
-      this.replayCursor += REPLAY_SPEED * (dt / FIXED_DT);
-
+      this.replayCursor += this.config.replaySpeed * (dt / FIXED_DT);
       if (
         this.replayCursor >= this.replayBuffer.length - 1 ||
-        this.replayElapsed >= REPLAY_MAX_DURATION_SEC
+        this.replayElapsed >= this.config.replayMaxDurationSec
       ) {
         this.finishMatch();
       }
       return;
     }
 
-    // Brief hitstop freeze-frame on big push impacts
+    // Brief hitstop on big Super Push / Ground Slam impacts
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       return;
     }
 
-    // Fixed-timestep 60Hz simulation loop
+    // Fixed-timestep 60Hz 3D physics loop
     this.accumulator += dt;
     while (this.accumulator >= FIXED_DT) {
       this.accumulator -= FIXED_DT;
@@ -253,272 +287,76 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
       }
     }
 
-    this.stepParticles(dt);
-
-    // 1Hz timer/HUD sync to phones & host strip
+    // Frequent HUD sync to phone controllers (for charge bar, air-slam button label, timer)
     if (this.phase === 'playing') {
-      const timeLeft = Math.max(0, Math.ceil(MATCH_DURATION_SEC - this.state.elapsedSec));
-      if (timeLeft !== this.lastBroadcastSecond) {
+      this.hudSyncTimer += dt;
+      const timeLeft = Math.max(0, Math.ceil(this.state.durationSec - this.state.elapsedSec));
+      const secTick = timeLeft !== this.lastBroadcastSecond;
+      if (secTick) {
         this.lastBroadcastSecond = timeLeft;
         if (timeLeft > 0 && timeLeft <= 10) {
           this.hooks?.playSfx('tick');
         }
-        this.updateHudDom();
+      }
+      if (secTick || this.hudSyncTimer >= 0.14) {
+        this.hudSyncTimer = 0;
         this.broadcastArenaState();
       }
     }
   }
 
   render(): void {
-    if (!this.canvas || !this.ctx || !this.state) return;
+    if (!this.state) return;
+    const replayFrame =
+      this.phase === 'replay' && this.replayBuffer.length > 0
+        ? this.replayBuffer[
+            Math.min(this.replayBuffer.length - 1, Math.max(0, Math.floor(this.replayCursor)))
+          ]!
+        : null;
 
-    // Resize backing buffer cleanly for sharp HiDPI (or 0.75x in Low Quality mode)
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = getCanvasRenderScale();
-    const targetW = Math.max(1, Math.round(rect.width * dpr));
-    const targetH = Math.max(1, Math.round(rect.height * dpr));
-    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
-      this.canvas.width = targetW;
-      this.canvas.height = targetH;
-    }
-
-    const ctx = this.ctx;
-    const width = rect.width;
-    const height = rect.height;
-    if (width <= 0 || height <= 0) return;
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-
-    const frame = this.getRenderFrame();
-    const minDim = Math.min(width, height);
-    const baseScale = (minDim * 0.44) / ARENA_START_RADIUS;
-
-    // Camera zoom on KO point during slow-mo replay (skipped when Reduce Motion is enabled)
-    const isReplay = this.phase === 'replay';
-    const zoom = isReplay && !this.hooks?.isReduceMotion() ? 1.24 : 1;
-    const scale = baseScale * zoom;
-
-    const shakeX =
-      this.shakeIntensity > 0 && !this.hooks?.isReduceMotion()
-        ? (Math.random() - 0.5) * this.shakeIntensity * 2
-        : 0;
-    const shakeY =
-      this.shakeIntensity > 0 && !this.hooks?.isReduceMotion()
-        ? (Math.random() - 0.5) * this.shakeIntensity * 2
-        : 0;
-
-    const centerX =
-      width * 0.5 - (isReplay && zoom > 1 ? this.koFocus.x * scale * 0.35 : 0) + shakeX;
-    const centerY =
-      height * 0.5 - (isReplay && zoom > 1 ? this.koFocus.y * scale * 0.35 : 0) + shakeY;
-
-    // 1. Out-of-bounds coral lava sea background
-    ctx.fillStyle = '#FF6B4A';
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle playful wave rings in the outer hazard zone (skipped in Low Quality mode)
-    if (!isLowQualityMode()) {
-      ctx.strokeStyle = 'rgba(17, 17, 17, 0.14)';
-      ctx.lineWidth = 3;
-      const pulse = (performance.now() * 0.025) % 42;
-      for (let ring = 1; ring <= 4; ring += 1) {
-        ctx.beginPath();
-        ctx.arc(
-          centerX,
-          centerY,
-          (frame.arenaRadius + ring * 42 + (this.hooks?.isReduceMotion() ? 0 : pulse)) * scale,
-          0,
-          Math.PI * 2,
-        );
-        ctx.stroke();
-      }
-    }
-
-    ctx.save();
-    ctx.translate(centerX, centerY);
-    ctx.scale(scale, scale);
-
-    // 2. Hard neo-brutalist offset shadow beneath island
-    ctx.beginPath();
-    ctx.arc(10, 14, frame.arenaRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#111111';
-    ctx.fill();
-
-    // 3. Shrinking danger rim (yellow outer band)
-    ctx.beginPath();
-    ctx.arc(0, 0, frame.arenaRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFD23F';
-    ctx.fill();
-
-    // 4. Safe cream island surface
-    const innerSafeRadius = Math.max(24, frame.arenaRadius - 18);
-    ctx.beginPath();
-    ctx.arc(0, 0, innerSafeRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFF8E7';
-    ctx.fill();
-
-    // Sumo center ring markings
-    ctx.strokeStyle = 'rgba(17, 17, 17, 0.15)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, innerSafeRadius * 0.52, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(17, 17, 17, 0.12)';
-    ctx.fill();
-
-    // Outer island 4px ink border
-    ctx.beginPath();
-    ctx.arc(0, 0, frame.arenaRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-
-    // 5. Push shockwave cones
-    for (const fx of frame.shockwaves) {
-      const t = Math.min(1, fx.age / fx.duration);
-      const radius = BLOB_RADIUS + PUSH_RANGE * (0.35 + 0.75 * t);
-      const facingAngle = Math.atan2(fx.fy, fx.fx);
-      ctx.save();
-      ctx.globalAlpha = 1 - t;
-      ctx.beginPath();
-      ctx.arc(
-        fx.x,
-        fx.y,
-        radius,
-        facingAngle - PUSH_HALF_ANGLE_RAD,
-        facingAngle + PUSH_HALF_ANGLE_RAD,
-      );
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 10 * (1 - t * 0.5);
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      ctx.strokeStyle = '#FFD23F';
-      ctx.lineWidth = 5 * (1 - t * 0.5);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 6. Blobs (draw falling blobs underneath alive blobs)
-    const orderedBlobs = [...frame.blobs].sort((a, b) => Number(a.alive) - Number(b.alive));
-    for (const blob of orderedBlobs) {
-      if (!blob.alive && blob.fallProgress >= 1) continue;
-      this.drawBlob(ctx, blob);
-    }
-
-    // 7. Impact particles (only in live play)
-    if (!isReplay) {
-      drawBurstParticles(ctx, this.particles);
-    }
-
-    ctx.restore();
-
-    // 8. Slow-Motion Replay Overlay Badge
-    if (isReplay) {
-      ctx.save();
-      // Subtle dark frame border
-      ctx.strokeStyle = '#FFD23F';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, width - 10, height - 10);
-
-      const pillW = 290;
-      const pillH = 46;
-      const pillX = 20;
-      const pillY = 20;
-
-      // Hard shadow
-      ctx.fillStyle = '#111111';
-      drawRoundRectPath(ctx, pillX + 4, pillY + 4, pillW, pillH, 23);
-      ctx.fill();
-
-      // Yellow pill
-      ctx.fillStyle = '#FFD23F';
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 3.5;
-      drawRoundRectPath(ctx, pillX, pillY, pillW, pillH, 23);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#111111';
-      ctx.font = '900 20px "Lilita One", Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🎬 REPLAY KO · SLOW-MO 0.35x', pillX + pillW / 2, pillY + pillH / 2 + 1);
-      ctx.restore();
-    }
-
-    ctx.restore();
+    this.renderer.render(this.state, FIXED_DT, {
+      phase: this.phase,
+      countdownSeconds: Math.max(1, Math.ceil(this.config.countdownSec - this.phaseElapsed)),
+      bannerMessage: this.bannerMessage,
+      koFocus: this.koFocus,
+      reduceMotion: this.hooks?.isReduceMotion() ?? false,
+      replayFrame,
+    });
   }
 
   end(): void {
     this.phase = 'idle';
-    if (this.container) {
-      this.container.innerHTML = '';
-    }
-    this.canvas = null;
-    this.ctx = null;
+    this.audio.dispose();
+    this.renderer.unmount();
+    this.state = null;
+    this.hooks = null;
   }
 
   getResults(): GameResult[] {
-    if (this.finalResults.length > 0) {
-      return this.finalResults;
-    }
+    if (this.finalResults.length > 0) return this.finalResults;
     if (!this.state) return [];
     return computeArenaResults(this.state);
   }
 
   private stepSimulationFrame(): void {
     if (!this.state) return;
-
-    const events = stepArenaPhysics(this.state, FIXED_DT);
+    const { events } = stepArenaPhysics(this.state, FIXED_DT);
     this.recordReplayFrame();
 
-    if (events.eliminations.length > 0) {
-      for (const elim of events.eliminations) {
-        const victim = this.state.blobs.find((b) => b.id === elim.playerId);
-        const killer = elim.killerId
-          ? this.state.blobs.find((b) => b.id === elim.killerId)
-          : null;
-
-        this.spawnParticles(elim.x, elim.y, victim?.color ?? '#FF6B4A', 16);
-        this.hooks?.playSfx('wrong');
-        this.hooks?.sendFeedback({ type: 'haptic', pattern: [120, 40, 180] }, elim.playerId);
-
-        if (killer) {
-          this.bannerMessage = `💥 ${killer.name} menjatuhkan ${victim?.name ?? 'lawan'}!`;
-          this.hooks?.sendFeedback(
-            { type: 'toast', message: `🏆 KO! Kamu menjatuhkan ${victim?.name ?? 'lawan'}!` },
-            killer.id,
-          );
-        } else {
-          this.bannerMessage = `🌊 ${victim?.name ?? 'Pemain'} jatuh dari pulau!`;
-        }
-        this.bannerTimer = 2.6;
-        this.koFocus = { x: elim.x, y: elim.y };
-      }
-
-      if (!this.hooks?.isReduceMotion()) {
-        this.shakeIntensity = 12;
-      }
-      this.updateHudDom();
-      this.broadcastArenaState();
+    if (events.length > 0) {
+      this.handleEvents(events);
     }
 
     const aliveCount = getAliveCount(this.state);
 
     if (this.phase === 'playing') {
-      if (aliveCount <= 1) {
+      if (this.state.mode === 'last-standing' && aliveCount <= 1) {
         this.phase = 'ko-followthrough';
         this.phaseElapsed = 0;
         return;
       }
 
-      if (this.state.elapsedSec >= MATCH_DURATION_SEC) {
-        // Time expired with >1 survivors: skip KO replay and show final rankings
+      if (this.state.elapsedSec >= this.state.durationSec) {
         this.finishMatch();
       }
       return;
@@ -526,14 +364,13 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
 
     if (this.phase === 'ko-followthrough') {
       this.phaseElapsed += FIXED_DT;
-      if (this.phaseElapsed >= KO_FOLLOWTHROUGH_SEC) {
-        if (this.replayBuffer.length >= 10) {
+      if (this.phaseElapsed >= this.config.koFollowthroughSec) {
+        if (this.replayBuffer.length >= 12) {
           this.phase = 'replay';
-          this.replayCursor = Math.max(0, this.replayBuffer.length - 120);
+          this.replayCursor = Math.max(0, this.replayBuffer.length - 115);
           this.replayElapsed = 0;
-          this.bannerMessage = '🎬 Tayangan ulang eliminasi terakhir!';
+          this.bannerMessage = '🎬 Tayangan ulang eliminasi terakhir (Slow-Mo 3D)!';
           this.hooks?.playSfx('go');
-          this.updateHudDom();
           this.broadcastArenaState();
         } else {
           this.finishMatch();
@@ -542,98 +379,234 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
     }
   }
 
+  private handleEvents(events: DorongSimEvent[]): void {
+    if (!this.state) return;
+    const reduceMotion = this.hooks?.isReduceMotion() ?? false;
+    this.renderer.spawnEventEffects(events, reduceMotion);
+
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'push': {
+          this.audio.playPush(ev.isSuper);
+          if (ev.hits.length > 0) {
+            this.audio.playHit(ev.isSuper);
+            this.hooks?.playSfx('buzz');
+            this.hitstopTimer = Math.max(this.hitstopTimer, ev.isSuper ? 0.055 : 0.032);
+            const pusher = this.state.blobs.find((b) => b.id === ev.playerId);
+            for (const hit of ev.hits) {
+              this.hooks?.sendFeedback(
+                { type: 'haptic', pattern: ev.isSuper ? [90, 35, 110] : [55, 25, 70] },
+                hit.targetId,
+              );
+              this.hooks?.sendFeedback(
+                {
+                  type: 'toast',
+                  message: ev.isSuper
+                    ? `💥 Kena SUPER PUSH ${pusher?.name ?? 'lawan'}!`
+                    : `💥 Kena dorong ${pusher?.name ?? 'lawan'}!`,
+                },
+                hit.targetId,
+              );
+            }
+            this.hooks?.sendFeedback(
+              {
+                type: 'toast',
+                message: ev.isSuper ? '⚡ SUPER PUSH TELAK!' : '🔥 Dorongan kena!',
+              },
+              ev.playerId,
+            );
+          } else {
+            this.hooks?.playSfx('pop');
+          }
+          break;
+        }
+        case 'jump':
+          this.audio.playJump();
+          break;
+        case 'slam_start':
+          this.audio.playSlamLaunch();
+          break;
+        case 'slam_land': {
+          this.audio.playSlamImpact();
+          if (ev.hitIds.length > 0) {
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+            const slammer = this.state.blobs.find((b) => b.id === ev.playerId);
+            this.bannerMessage = `☄️ ${slammer?.name ?? 'Pemain'} melepas GROUND SLAM ke ${ev.hitIds.length} lawan!`;
+            this.bannerTimer = 2.2;
+            for (const tid of ev.hitIds) {
+              this.hooks?.sendFeedback({ type: 'haptic', pattern: [80, 30, 100] }, tid);
+            }
+          }
+          break;
+        }
+        case 'trampoline':
+          this.audio.playTrampoline();
+          this.hooks?.sendFeedback({ type: 'haptic', pattern: [25, 25] }, ev.playerId);
+          break;
+        case 'bumper':
+          this.audio.playBumper();
+          this.hooks?.sendFeedback({ type: 'haptic', pattern: [35] }, ev.playerId);
+          break;
+        case 'sweeper_hit':
+          this.audio.playSweeperHit();
+          this.hooks?.sendFeedback({ type: 'haptic', pattern: [65, 25, 65] }, ev.playerId);
+          break;
+        case 'ice_slider_hit':
+          this.audio.playBumper();
+          this.hooks?.sendFeedback({ type: 'haptic', pattern: [45] }, ev.playerId);
+          break;
+        case 'tile_warn':
+          this.audio.playTileCrack();
+          break;
+        case 'bomb_explode':
+          this.audio.playBombExplode();
+          if (ev.hitIds.length > 0) {
+            this.bannerMessage = `💣 Bom kawah meledak! ${ev.hitIds.length} pemain terpental!`;
+            this.bannerTimer = 2.0;
+          }
+          break;
+        case 'wind_gust':
+          this.audio.playWindGust();
+          this.bannerMessage = '💨 Angin kencang bertiup di Pulau Awan — tahan posisi!';
+          this.bannerTimer = 2.6;
+          break;
+        case 'floor_shake':
+          this.bannerMessage = '🌋 Panggung bergetar! Jaga keseimbangan!';
+          this.bannerTimer = 2.0;
+          break;
+        case 'respawn':
+          this.audio.playRespawn();
+          break;
+        case 'ko': {
+          const elim = ev.event;
+          const victim = this.state.blobs.find((b) => b.id === elim.playerId);
+          const killer = elim.killerId
+            ? this.state.blobs.find((b) => b.id === elim.killerId)
+            : null;
+
+          this.audio.playKoFall();
+          this.hooks?.playSfx('wrong');
+          this.hooks?.sendFeedback({ type: 'haptic', pattern: [120, 40, 180] }, elim.playerId);
+
+          if (killer) {
+            this.bannerMessage = `💥 ${killer.name} membanting ${victim?.name ?? 'lawan'} keluar panggung!`;
+            this.hooks?.sendFeedback(
+              { type: 'toast', message: `🏆 KO! Kamu menjatuhkan ${victim?.name ?? 'lawan'}!` },
+              killer.id,
+            );
+          } else {
+            this.bannerMessage = `🌊 ${victim?.name ?? 'Pemain'} terjun bebas dari panggung!`;
+          }
+          this.bannerTimer = 2.5;
+          this.koFocus = { x: elim.x, y: 0, z: elim.z };
+          this.broadcastArenaState();
+          break;
+        }
+        case 'tile_fall':
+        case 'wind_warning':
+          break;
+      }
+    }
+  }
+
   private recordReplayFrame(): void {
     if (!this.state) return;
     this.replayBuffer.push({
-      arenaRadius: this.state.arenaRadius,
+      elapsedSec: this.state.elapsedSec,
+      floorShakeTimer: this.state.floorShakeTimer,
       blobs: this.state.blobs.map((b) => ({
         id: b.id,
         name: b.name,
         color: b.color,
         x: b.x,
         y: b.y,
+        z: b.z,
         fx: b.fx,
-        fy: b.fy,
+        fz: b.fz,
         alive: b.alive,
+        grounded: b.grounded,
         fallProgress: b.fallProgress,
-        pushing: b.pushActiveTimer > 0,
-        hitFlash: b.hitFlashTimer > 0,
+        pushActiveTimer: b.pushActiveTimer,
+        isChargingPush: b.isChargingPush,
+        pushChargeSec: b.pushChargeSec,
+        isSlamming: b.isSlamming,
+        hitFlashTimer: b.hitFlashTimer,
+        shieldTimer: b.shieldTimer,
+        mood: b.mood,
+        speechText: b.speechText,
+        runCycle: b.runCycle,
+        knockouts: b.knockouts,
+        score: b.score,
       })),
-      shockwaves: this.state.shockwaves.map((s) => ({ ...s })),
-    });
-
-    if (this.replayBuffer.length > REPLAY_BUFFER_MAX_FRAMES) {
-      this.replayBuffer.shift();
-    }
-  }
-
-  private getRenderFrame(): ReplayFrame {
-    if (this.phase === 'replay' && this.replayBuffer.length > 0) {
-      const idx = Math.min(
-        this.replayBuffer.length - 1,
-        Math.max(0, Math.floor(this.replayCursor)),
-      );
-      return this.replayBuffer[idx]!;
-    }
-
-    const s = this.state!;
-    return {
-      arenaRadius: s.arenaRadius,
-      blobs: s.blobs.map((b) => ({
+      tiles: this.state.tiles.map((t) => ({
+        id: t.id,
+        state: t.state,
+        fallY: t.fallY,
+        shakePhase: t.shakePhase,
+      })),
+      sweeperAngles: this.state.sweepers.map((s) => s.angle),
+      bumperHits: this.state.bumpers.map((b) => b.hitTimer),
+      trampolineBounces: this.state.trampolines.map((t) => t.bounceTimer),
+      iceSliders: this.state.iceSliders.map((s) => ({ x: s.x, z: s.z, spin: s.spin })),
+      bombs: this.state.bombs.map((b) => ({
         id: b.id,
-        name: b.name,
-        color: b.color,
         x: b.x,
         y: b.y,
-        fx: b.fx,
-        fy: b.fy,
-        alive: b.alive,
-        fallProgress: b.fallProgress,
-        pushing: b.pushActiveTimer > 0,
-        hitFlash: b.hitFlashTimer > 0,
+        z: b.z,
+        warningTimer: b.warningTimer,
+        warningTotal: b.warningTotal,
+        blastRadius: b.blastRadius,
       })),
-      shockwaves: s.shockwaves,
-    };
-  }
-
-  private drawBlob(ctx: CanvasRenderingContext2D, blob: ReplayBlobFrame): void {
-    drawBlobCharacter(ctx, {
-      name: blob.name,
-      color: blob.color,
-      x: blob.x,
-      y: blob.y,
-      radius: BLOB_RADIUS,
-      fx: blob.fx,
-      fy: blob.fy,
-      alive: blob.alive,
-      fallProgress: blob.fallProgress,
-      pushing: blob.pushing,
-      hitFlash: blob.hitFlash,
-      showDirectionArrow: true,
+      shockwaves: this.state.shockwaves.map((sw) => ({ ...sw })),
     });
-  }
 
-  private spawnParticles(x: number, y: number, color: string, count: number): void {
-    if (this.hooks?.isReduceMotion()) return;
-    spawnBurstParticles(this.particles, x, y, color, count);
-  }
-
-  private stepParticles(dt: number): void {
-    stepBurstParticles(this.particles, dt);
+    if (this.replayBuffer.length > this.config.replayBufferMaxFrames) {
+      this.replayBuffer.shift();
+    }
   }
 
   private broadcastArenaState(): void {
     if (!this.state || !this.hooks) return;
     const aliveCount = getAliveCount(this.state);
-    const timeLeftSec = Math.max(0, MATCH_DURATION_SEC - this.state.elapsedSec);
+    const timeLeftSec = Math.max(0, this.state.durationSec - this.state.elapsedSec);
     const scalePct = Math.round(
       ((this.state.arenaRadius - ARENA_MIN_RADIUS) /
-        (ARENA_START_RADIUS - ARENA_MIN_RADIUS)) *
+        Math.max(1, ARENA_START_RADIUS - ARENA_MIN_RADIUS)) *
         100,
     );
     const phase = this.phase === 'replay' ? 'replay' : 'playing';
+    const sortedByScore = [...this.state.blobs].sort((a, b) => b.score - a.score);
 
     for (const blob of this.state.blobs) {
+      const chargePct = blob.isChargingPush
+        ? Math.min(100, Math.round((blob.pushChargeSec / this.config.pushChargeMaxSec) * 100))
+        : 0;
+      const aMode = blob.isChargingPush
+        ? blob.pushChargeSec >= this.config.pushChargeMinSuperSec
+          ? 'super_ready'
+          : 'charging'
+        : blob.pushCooldown > 0
+          ? 'cooldown'
+          : 'push';
+      const bMode = !blob.grounded
+        ? blob.slamCooldown <= 0 && !blob.isSlamming
+          ? 'slam'
+          : 'air'
+        : 'jump';
+
+      const statusHead = !blob.alive
+        ? this.state.mode === 'ko-mania'
+          ? `⏳ Respawn ${Math.ceil(blob.respawnTimer)}d`
+          : '💨 Tereliminasi'
+        : blob.isChargingPush
+          ? `⚡ Charge ${chargePct}%`
+          : !blob.grounded
+            ? '☄️ Tap B buat SLAM!'
+            : `${this.state.arena.emoji} ${this.state.arena.name}`;
+
+      const rank = Math.max(1, sortedByScore.findIndex((b) => b.id === blob.id) + 1);
+      const lastEvent = `${statusHead}|${aMode}|${bMode}|${chargePct}`;
+
       this.hooks.sendFeedback(
         {
           type: 'arena:state',
@@ -644,8 +617,17 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
           timeLeftSec,
           arenaScalePct: Math.max(0, Math.min(100, scalePct)),
           pushCooldownMs: Math.round(blob.pushCooldown * 1000),
-          pushCooldownTotalMs: Math.round(PUSH_COOLDOWN_SEC * 1000),
+          pushCooldownTotalMs: Math.round(
+            (blob.lastPushWasSuper
+              ? this.config.superPushCooldownSec
+              : this.config.pushCooldownSec) * 1000,
+          ),
           knockouts: blob.knockouts,
+          coins: blob.score,
+          rank,
+          isRush: blob.alive && blob.mood === 'panic',
+          stunned: blob.hitFlashTimer > 0,
+          lastEvent,
         },
         blob.id,
       );
@@ -653,122 +635,14 @@ export class DorongDoronganGame implements GameModule<HTMLElement> {
   }
 
   private finishMatch(): void {
-    if (!this.state || this.phase === 'finished') return;
+    if (!this.state || this.completedSent) return;
+    this.completedSent = true;
     this.phase = 'finished';
     this.finalResults = computeArenaResults(this.state);
+    lastDorongSummary = buildDorongSummary(this.state, this.finalResults);
+    this.audio.playFanfare();
+    this.hooks?.playSfx('fanfare');
     this.hooks?.onGameComplete(this.finalResults);
-  }
-
-  private setupDom(): void {
-    if (!this.container) return;
-    this.container.innerHTML = `
-      <div class="flex-1 flex flex-col gap-3 min-h-[540px]">
-        <!-- Top Arena HUD -->
-        <div class="bg-white border-[4px] border-ink rounded-[22px] px-4 py-3 shadow-brutal-lg flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <span class="brutal-pill bg-coral text-white px-3.5 py-1 font-display text-lg">
-              💥 DORONG-DORONGAN
-            </span>
-            <span data-hud-alive class="brutal-pill bg-yellow text-ink px-3.5 py-1 text-sm sm:text-base">
-              👥 0/0 Bertahan
-            </span>
-          </div>
-
-          <div data-hud-banner class="font-extrabold text-sm sm:text-lg text-ink text-center flex-1 min-w-[200px] truncate">
-            Dorong lawan keluar pulau sebelum menyusut!
-          </div>
-
-          <span data-hud-timer class="font-display text-3xl sm:text-4xl px-4 py-1 rounded-2xl border-[3px] border-ink shadow-brutal-xs bg-cream text-ink">
-            ⏱ 90d
-          </span>
-        </div>
-
-        <!-- Canvas Arena Stage -->
-        <div class="relative flex-1 min-h-[400px] rounded-[28px] border-[4px] border-ink shadow-brutal-xl overflow-hidden bg-coral">
-          <canvas data-arena-canvas class="w-full h-full block"></canvas>
-          <div data-arena-overlay class="absolute inset-0 flex items-center justify-center p-6 bg-ink/45"></div>
-        </div>
-
-        <!-- Bottom Player Status Chips -->
-        <div data-hud-chips class="flex flex-wrap items-center justify-center gap-2.5"></div>
-      </div>
-    `;
-
-    this.canvas = this.container.querySelector('[data-arena-canvas]');
-    this.ctx = this.canvas?.getContext('2d') ?? null;
-    this.hudTimerEl = this.container.querySelector('[data-hud-timer]');
-    this.hudAliveEl = this.container.querySelector('[data-hud-alive]');
-    this.hudBannerEl = this.container.querySelector('[data-hud-banner]');
-    this.hudChipsEl = this.container.querySelector('[data-hud-chips]');
-    this.overlayEl = this.container.querySelector('[data-arena-overlay]');
-  }
-
-  private updateOverlay(): void {
-    if (!this.overlayEl) return;
-
-    if (this.phase === 'countdown') {
-      const secs = Math.max(1, Math.ceil(COUNTDOWN_SECONDS - this.phaseElapsed));
-      this.overlayEl.classList.remove('hidden');
-      this.overlayEl.innerHTML = `
-        <div class="bg-white border-[4px] border-ink rounded-[30px] shadow-brutal-modal p-8 max-w-xl w-full text-center space-y-5">
-          <span class="brutal-pill bg-yellow text-ink px-4 py-1 text-sm">
-            💥 DORONG-DORONGAN · 90 DETIK
-          </span>
-          <h2 class="font-display text-4xl sm:text-5xl text-ink">Pegang HP &amp; Siap Tabrak!</h2>
-          <p class="text-lg sm:text-xl font-extrabold text-muted leading-snug">
-            Arahkan <strong>joystick kiri</strong> buat gerak, pencet <strong>DORONG!</strong> pas nempel lawan. Yang terakhir bertahan di pulau menang!
-          </p>
-          <div class="w-32 h-32 mx-auto rounded-full bg-coral text-white border-[4px] border-ink shadow-brutal-lg flex items-center justify-center font-display text-7xl">
-            ${secs}
-          </div>
-        </div>
-      `;
-    } else {
-      this.overlayEl.classList.add('hidden');
-      this.overlayEl.innerHTML = '';
-    }
-  }
-
-  private updateHudDom(): void {
-    if (!this.state) return;
-
-    const aliveCount = getAliveCount(this.state);
-    const total = this.state.blobs.length;
-    const timeLeft = Math.max(0, Math.ceil(MATCH_DURATION_SEC - this.state.elapsedSec));
-
-    if (this.hudAliveEl) {
-      this.hudAliveEl.textContent = `👥 ${aliveCount}/${total} Bertahan`;
-    }
-    if (this.hudTimerEl) {
-      this.hudTimerEl.textContent =
-        this.phase === 'replay' ? '🎬 REPLAY' : `⏱ ${timeLeft}d`;
-      this.hudTimerEl.className = `font-display text-3xl sm:text-4xl px-4 py-1 rounded-2xl border-[3px] border-ink shadow-brutal-xs ${
-        this.phase === 'replay'
-          ? 'bg-yellow text-ink'
-          : timeLeft <= 15
-            ? 'bg-coral text-white'
-            : 'bg-cream text-ink'
-      }`;
-    }
-    if (this.hudBannerEl) {
-      this.hudBannerEl.textContent = this.bannerMessage;
-    }
-    if (this.hudChipsEl) {
-      this.hudChipsEl.innerHTML = this.state.blobs
-        .map(
-          (b) => `
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-[2.5px] border-ink shadow-brutal-xs font-extrabold text-sm sm:text-base ${
-              b.alive ? 'bg-white text-ink' : 'bg-cream-high text-muted line-through opacity-60'
-            }">
-              <span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-ink" style="background-color: ${b.color};"></span>
-              <span>${escapeHtml(b.name)}</span>
-              ${b.knockouts > 0 ? `<span class="text-coral">💥${b.knockouts}</span>` : ''}
-              <span>${b.alive ? '●' : '✕'}</span>
-            </div>
-          `,
-        )
-        .join('');
-    }
   }
 }
 

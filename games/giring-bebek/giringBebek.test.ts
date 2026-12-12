@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '@ramean/shared';
 import { createSeededRng } from '../_shared/prng';
-import { GIRING_BEBEK_CONFIG, computeDuckCount } from './config';
+import {
+  GIRING_BEBEK_CONFIG,
+  GIRING_FARMS,
+  GIRING_FARM_LIST,
+  computeDuckCount,
+  getSelectedGiringFarm,
+  setSelectedGiringFarm,
+  type GiringFarmId,
+} from './config';
+import { GiringBebekRenderer } from './renderer';
 import {
   applyPickupEffectPure,
   buildGiringSummary,
@@ -342,5 +351,109 @@ describe('Giring Bebek deterministic boids, gates, predators, pickups, and modes
         }
       }
     }
+  });
+
+  it('provides 4 distinct 3D farm themes with selector helpers and persists farm in state & summary', () => {
+    const farmIds: GiringFarmId[] = ['padang_pagi', 'sawah_senja', 'kebun_lumpur', 'ranch_malam'];
+    expect(GIRING_FARM_LIST.map((f) => f.id)).toEqual(farmIds);
+    expect(GIRING_FARMS.kebun_lumpur.isRainy).toBe(true);
+    expect(GIRING_FARMS.ranch_malam.isNight).toBe(true);
+    expect(GIRING_FARMS.ranch_malam.hasFireflies).toBe(true);
+
+    const prevFarm = getSelectedGiringFarm();
+    setSelectedGiringFarm('ranch_malam');
+    expect(getSelectedGiringFarm()).toBe('ranch_malam');
+
+    const state = createGiringState(makePlayers(2), 707, {
+      mode: 'rebutan',
+      preset: 'normal',
+      farm: getSelectedGiringFarm(),
+      configOverrides: { countdownSec: 0 },
+    });
+    expect(state.farm).toBe('ranch_malam');
+    const summary = buildGiringSummary(state);
+    expect(summary.farm).toBe('ranch_malam');
+
+    setSelectedGiringFarm(prevFarm);
+  });
+
+  it('spawns Golden (+2 pts) & Cheeky ducks, animates pen gate & celebration, and applies Sepatu speed boost', () => {
+    const state = createGiringState(makePlayers(4), 808, {
+      mode: 'rebutan',
+      preset: 'normal',
+      configOverrides: { countdownSec: 0 },
+    });
+    const goldenDuck = state.ducks.find((d) => d.variant === 'golden');
+    const cheekyDuck = state.ducks.find((d) => d.variant === 'cheeky');
+    expect(goldenDuck).toBeDefined();
+    expect(cheekyDuck).toBeDefined();
+
+    // Guide golden duck directly into p1's pen
+    const pen = state.pens[0]!;
+    const gate = getPenGateInfo(pen);
+    const owner = state.players[0]!;
+    goldenDuck!.penId = null;
+    goldenDuck!.x = gate.cx + 4;
+    goldenDuck!.y = gate.cy;
+    goldenDuck!.vx = -170;
+    goldenDuck!.vy = 0;
+    owner.x = gate.cx + 42;
+    owner.y = gate.cy;
+
+    let scoredEvent: { points: number; variant: string } | null = null;
+    for (let i = 0; i < 30; i += 1) {
+      const evs = stepGiringSimulation(state, GIRING_BEBEK_CONFIG.fixedDt);
+      const hit = evs.find((e) => e.type === 'duck_scored' && e.variant === 'golden');
+      if (hit && hit.type === 'duck_scored') {
+        scoredEvent = { points: hit.points, variant: hit.variant };
+        break;
+      }
+    }
+
+    expect(scoredEvent).toEqual({ points: 2, variant: 'golden' });
+    expect(owner.roundScore).toBeGreaterThanOrEqual(2);
+    expect(owner.goldenDucksPenned).toBe(1);
+    expect(owner.mood).toBe('grin');
+    expect(pen.gateOpenSec).toBeGreaterThan(0);
+    expect(goldenDuck!.celebrateSec).toBeGreaterThan(0);
+
+    // Sepatu pickup boosts player speed cleanly
+    applyPickupEffectPure(state, owner, { id: 99, kind: 'sepatu', x: owner.x, y: owner.y });
+    expect(owner.speedBoostSec).toBe(GIRING_BEBEK_CONFIG.sepatuDurationSec);
+    setGiringStick(state, owner.playerId, 1, 0);
+    for (let i = 0; i < 20; i += 1) {
+      stepGiringSimulation(state, GIRING_BEBEK_CONFIG.fixedDt);
+    }
+    expect(owner.vx).toBeGreaterThan(GIRING_BEBEK_CONFIG.playerSpeed * 1.15);
+  });
+
+  it('updates herder mood & speech on KWEK and predator telegraph, and guards renderer safely without WebGL', () => {
+    const state = createGiringState(makePlayers(2), 909, {
+      mode: 'rebutan',
+      preset: 'rusuh',
+      farm: 'sawah_senja',
+      configOverrides: { countdownSec: 0 },
+    });
+
+    const p1 = state.players[0]!;
+    triggerGiringActionPure(state, p1.playerId);
+    expect(p1.mood).toBe('excited');
+    expect(p1.speechText).toBeTruthy();
+
+    // Force Serigala telegraph -> herders look shocked!
+    state.nextPredatorToggleWolf = true;
+    state.nextPredatorTimerSec = 0.01;
+    stepGiringSimulation(state, GIRING_BEBEK_CONFIG.fixedDt);
+    expect(state.predator.kind).toBe('serigala');
+    expect(state.predator.state).toBe('telegraph');
+    expect(p1.mood).toBe('shocked');
+    expect(p1.speechText).toBe('AWAS SERIGALA!');
+
+    // Renderer guards null/missing WebGL cleanly
+    const renderer = new GiringBebekRenderer();
+    expect(() => renderer.mount(null as unknown as HTMLElement)).not.toThrow();
+    expect(() => renderer.stepVisuals(state, 1 / 60)).not.toThrow();
+    expect(() => renderer.render(state, false)).not.toThrow();
+    expect(() => renderer.unmount()).not.toThrow();
   });
 });

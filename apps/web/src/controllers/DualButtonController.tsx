@@ -4,6 +4,7 @@ import type { PlayerInputData, PlayerPublic } from '@ramean/shared';
 import { BlobAvatar } from '../components/BlobAvatar';
 import { SettingsToggles } from '../components/TopBar';
 import { playSfx, triggerHaptic, unlockAudio } from '../lib/audio';
+import { useControllerLandscape } from '../lib/useLandscape';
 import type { ArenaHudState } from './JoystickController';
 
 interface DualButtonControllerProps {
@@ -101,7 +102,7 @@ function parseArungEvent(raw: string | null): {
   label: string;
   primary: 'paddle' | 'brake' | 'pull' | 'swim';
   secondary: 'ring' | 'aiming' | 'bail' | 'whack' | 'hop' | 'swim';
-  side: 'left' | 'right';
+  side: 'left' | 'right' | 'solo';
   waterPct: number;
 } {
   if (!raw || !raw.trim()) {
@@ -137,7 +138,7 @@ function parseArungEvent(raw: string | null): {
     secondaryRaw === 'swim'
       ? secondaryRaw
       : 'hop';
-  const side = sideRaw === 'right' ? 'right' : 'left';
+  const side = sideRaw === 'solo' ? 'solo' : sideRaw === 'right' ? 'right' : 'left';
   const spaceIdx = head.indexOf(' ');
   if (spaceIdx > 0 && spaceIdx <= 6) {
     return {
@@ -152,6 +153,101 @@ function parseArungEvent(raw: string | null): {
   return { icon: '🚣', label: head, primary, secondary, side, waterPct };
 }
 
+function parseDorongEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  aMode: 'push' | 'charging' | 'super_ready' | 'cooldown';
+  bMode: 'jump' | 'slam' | 'air';
+  chargePct: number;
+} {
+  if (!raw || !raw.trim()) {
+    return { icon: '💥', label: 'Siap Dorong', aMode: 'push', bMode: 'jump', chargePct: 0 };
+  }
+  const parts = raw.split('|');
+  const head = (parts[0] ?? '💥 Siap Dorong').trim();
+  const aRaw = (parts[1] ?? 'push').trim();
+  const bRaw = (parts[2] ?? 'jump').trim();
+  const chargePct = Math.max(0, Math.min(100, Number(parts[3] ?? 0) || 0));
+  const aMode =
+    aRaw === 'charging' || aRaw === 'super_ready' || aRaw === 'cooldown' ? aRaw : 'push';
+  const bMode = bRaw === 'slam' || bRaw === 'air' ? bRaw : 'jump';
+  const spaceIdx = head.indexOf(' ');
+  if (spaceIdx > 0 && spaceIdx <= 6) {
+    return {
+      icon: head.slice(0, spaceIdx),
+      label: head.slice(spaceIdx + 1).trim() || 'Siap Dorong',
+      aMode,
+      bMode,
+      chargePct,
+    };
+  }
+  return { icon: '💥', label: head, aMode, bMode, chargePct };
+}
+
+function parseRecehEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'steal' | 'smash' | 'dash' | 'cooldown';
+  secondary: 'jump' | 'air';
+} {
+  if (!raw || !raw.trim()) {
+    return { icon: '🪙', label: 'Rebut Koin!', primary: 'dash', secondary: 'jump' };
+  }
+  const parts = raw.split('|');
+  const head = (parts[0] ?? '🪙 Rebut Koin!').trim();
+  const pRaw = (parts[1] ?? 'dash').trim();
+  const sRaw = (parts[2] ?? 'jump').trim();
+  const primary =
+    pRaw === 'steal' || pRaw === 'smash' || pRaw === 'cooldown' ? pRaw : 'dash';
+  const secondary = sRaw === 'air' ? 'air' : 'jump';
+  const spaceIdx = head.indexOf(' ');
+  if (spaceIdx > 0 && spaceIdx <= 6) {
+    return {
+      icon: head.slice(0, spaceIdx),
+      label: head.slice(spaceIdx + 1).trim() || 'Rebut Koin!',
+      primary,
+      secondary,
+    };
+  }
+  return { icon: '🪙', label: head, primary, secondary };
+}
+
+function parseBomEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  secondary: 'throw' | 'kick' | 'dash' | 'cooldown' | 'ghost';
+  isGhost: boolean;
+} {
+  if (!raw || !raw.trim()) {
+    return { icon: '💣', label: '💣×1 🔥2', secondary: 'dash', isGhost: false };
+  }
+  const pipeIdx = raw.lastIndexOf('|');
+  let head = raw.trim();
+  let secondary: 'throw' | 'kick' | 'dash' | 'cooldown' | 'ghost' = 'dash';
+  let isGhost = false;
+  if (pipeIdx > 0) {
+    head = raw.slice(0, pipeIdx).trim();
+    const parts = raw.slice(pipeIdx + 1).trim().split(':');
+    if (parts[0] === 'bom') {
+      const sec = parts[1];
+      if (sec === 'throw' || sec === 'kick' || sec === 'dash' || sec === 'cooldown' || sec === 'ghost') {
+        secondary = sec;
+      }
+      isGhost = parts[2] === 'ghost';
+    }
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || '💣×1 🔥2',
+      secondary,
+      isGhost,
+    };
+  }
+  return { icon: '💣', label: head, secondary, isGhost };
+}
+
 export function DualButtonController({
   roomCode,
   gameId = null,
@@ -163,15 +259,21 @@ export function DualButtonController({
   const isTaliJodoh = gameId === 'tali-jodoh';
   const isMalingKosan = gameId === 'maling-kosan';
   const isArungJeram = gameId === 'arung-jeram';
+  const isDorong = gameId === 'dorong-dorongan';
+  const isReceh = gameId === 'rebut-receh';
+  const isBom = gameId === 'bom-kampung';
   const zoneRef = useRef<HTMLDivElement | null>(null);
+  const { isLandscape, isCompactLandscape } = useControllerLandscape();
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
 
   const stickTargetRef = useRef({ x: 0, y: 0, angle: 0, force: 0 });
   const lastStickSentRef = useRef({ at: 0, x: 0, y: 0 });
   const actionHeldRef = useRef(false);
+  const aHeldRef = useRef(false);
 
   const [actionHeld, setActionHeld] = useState(false);
+  const [aHeld, setAHeld] = useState(false);
   const [aPressedFlash, setAPressedFlash] = useState(false);
 
   const controlsEnabled = hud.phase === 'playing' && hud.alive;
@@ -180,18 +282,38 @@ export function DualButtonController({
 
   const maling = isMalingKosan ? parseMalingEvent(hud.lastEvent) : null;
   const arung = isArungJeram ? parseArungEvent(hud.lastEvent) : null;
+  const dorong = isDorong ? parseDorongEvent(hud.lastEvent) : null;
+  const receh = isReceh ? parseRecehEvent(hud.lastEvent) : null;
+  const bom = isBom ? parseBomEvent(hud.lastEvent) : null;
   const held = isMalingKosan
     ? { icon: maling!.icon, label: maling!.label, mode: null }
     : isArungJeram
       ? { icon: arung!.icon, label: arung!.label, mode: null }
-      : parseHeldEvent(hud.lastEvent);
-  const dapurBMode = !isTaliJodoh && !isMalingKosan && !isArungJeram ? held.mode : null;
+      : isDorong
+        ? { icon: dorong!.icon, label: dorong!.label, mode: null }
+        : isReceh
+          ? { icon: receh!.icon, label: receh!.label, mode: null }
+          : isBom
+            ? { icon: bom!.icon, label: bom!.label, mode: null }
+            : parseHeldEvent(hud.lastEvent);
+  const dapurBMode =
+    !isTaliJodoh && !isMalingKosan && !isArungJeram && !isDorong && !isReceh && !isBom
+      ? held.mode
+      : null;
   const malingPrimary = maling?.primary ?? 'roll';
   const malingSecondary = maling?.secondary ?? 'can';
   const arungPrimary = arung?.primary ?? 'paddle';
   const arungSecondary = arung?.secondary ?? 'hop';
   const arungSide = arung?.side ?? 'left';
   const arungWaterPct = arung?.waterPct ?? 0;
+  const dorongAMode = dorong?.aMode ?? 'push';
+  const dorongBMode = dorong?.bMode ?? 'jump';
+  const dorongChargePct = dorong?.chargePct ?? 0;
+  const recehPrimary = receh?.primary ?? 'dash';
+  const recehSecondary = receh?.secondary ?? 'jump';
+  const bomSecondary = bom?.secondary ?? 'dash';
+  const bomIsGhost = Boolean(bom?.isGhost || (isBom && hud.stunned));
+  const bomCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
   const malingCanCdSec = Math.ceil((hud.pushCooldownMs ?? 0) / 1000);
   const taliSlingshotReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('KETEPEL SIAP'));
   const taliVaultReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('LOMPAT GENDONG'));
@@ -259,12 +381,13 @@ export function DualButtonController({
     const zone = zoneRef.current;
     if (!zone) return;
 
+    const stickSize = isCompactLandscape ? 114 : isLandscape ? 128 : 132;
     const manager = nipplejs.create({
       zone,
       mode: 'static',
       position: { left: '50%', top: '50%' },
       color: player.color || '#FF6B4A',
-      size: 132,
+      size: stickSize,
       restOpacity: 0.95,
       dynamicPage: true,
     });
@@ -296,7 +419,7 @@ export function DualButtonController({
     return () => {
       manager.destroy();
     };
-  }, [player.color]);
+  }, [player.color, isLandscape, isCompactLandscape]);
 
   const triggerPrimaryA = useCallback(() => {
     unlockAudio();
@@ -308,6 +431,22 @@ export function DualButtonController({
       type: 'button',
       buttonId: 'a',
       pressed: true,
+    });
+  }, []);
+
+  const setPrimaryAHold = useCallback((pressed: boolean) => {
+    if (aHeldRef.current === pressed) return;
+    aHeldRef.current = pressed;
+    setAHeld(pressed);
+    if (pressed) {
+      unlockAudio();
+      playSfx('pop');
+      triggerHaptic(18);
+    }
+    onInputRef.current({
+      type: 'button',
+      buttonId: 'a',
+      pressed,
     });
   }, []);
 
@@ -395,11 +534,19 @@ export function DualButtonController({
             ? 'bg-[#F3EEFF]'
             : isArungJeram
               ? 'bg-[#E6F9FF]'
-              : 'bg-[#FFF8EB]'
+              : isDorong
+                ? 'bg-[#FFF0E8]'
+                : isReceh
+                  ? 'bg-[#FFFBE0]'
+                  : isBom
+                    ? bomIsGhost
+                      ? 'bg-[#E3F2FD]'
+                      : 'bg-[#FFF1E6]'
+                    : 'bg-[#FFF8EB]'
       }`}
     >
       {/* Compact Top Bar: Player Color/Avatar, Held Item, Team Score + Connection Dot */}
-      <header className="px-3.5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+      <header className="px-3.5 pt-3 pb-2 land:pt-1.5 land:pb-1 land:px-3 flex items-center justify-between gap-2 shrink-0">
         {/* Player + Held Item */}
         <div className="flex items-center gap-2 bg-white border-[2.5px] border-ink rounded-full px-2.5 py-1 shadow-brutal-xs min-w-0">
           <div
@@ -421,7 +568,7 @@ export function DualButtonController({
         {/* Center Held-Item Pill on wider phones */}
         <div className="hidden sm:flex items-center gap-1.5 bg-yellow border-[2.5px] border-ink rounded-full px-3 py-1 shadow-brutal-xs">
           <span className="text-sm" aria-hidden="true">
-            {isMalingKosan
+            {isMalingKosan || isDorong || isReceh || isBom || (isArungJeram && arungSide === 'solo')
               ? `#${hud.rank ?? 1}`
               : stars > 0
                 ? '★'.repeat(stars) + '☆'.repeat(3 - stars)
@@ -439,28 +586,28 @@ export function DualButtonController({
             <span className={`w-2.5 h-2.5 rounded-full border border-ink ${connectionColor}`} />
             <span>{pingMs !== null ? `${pingMs}ms` : roomCode}</span>
           </span>
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
       {/* Status Banner: Countdown / Burn Warning / Held Item & Timer */}
-      <div className="px-3.5 pb-2 shrink-0">
+      <div className="px-3.5 pb-2 land:pb-1 land:px-3 shrink-0">
         {hud.phase === 'countdown' || hud.phase === 'waiting' ? (
-          <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3 shadow-brutal text-center">
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3 land:py-1.5 land:px-3 shadow-brutal text-center land:flex land:items-center land:justify-center land:gap-3">
             <div className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
               {hud.gameName} dimulai dalam
             </div>
-            <div className="font-display text-4xl text-coral leading-none my-0.5">
+            <div className="font-display text-4xl land:text-2xl text-coral leading-none my-0.5 land:my-0">
               {hud.phase === 'countdown' ? hud.countdownSeconds : '…'}
             </div>
-            <p className="text-[11px] font-extrabold text-ink whitespace-pre-line leading-snug">
+            <p className="text-[11px] font-extrabold text-ink whitespace-pre-line leading-snug land:truncate land:max-w-[50%]">
               {hud.instructions}
             </p>
           </div>
         ) : hud.isRush || (isMalingKosan && !hud.alive) ? (
           <div
             role="alert"
-            className="bg-[#FF3B30] text-white border-[3px] border-ink rounded-2xl px-3.5 py-2 shadow-brutal flex items-center justify-between gap-2 animate-pulse"
+            className="bg-[#FF3B30] text-white border-[3px] border-ink rounded-2xl px-3.5 py-2 land:py-1 land:px-3 shadow-brutal flex items-center justify-between gap-2 animate-pulse"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-2xl shrink-0" aria-hidden="true">
@@ -476,7 +623,15 @@ export function DualButtonController({
                         : arungSecondary === 'ring' || arungSecondary === 'aiming'
                           ? '🛟'
                           : '🪣'
-                      : '🔥'}
+                      : isDorong
+                        ? '⚠️'
+                        : isReceh
+                          ? '🔥'
+                          : isBom
+                            ? bomIsGhost
+                              ? '👻'
+                              : '⚠️'
+                            : '🔥'}
               </span>
               <div className="min-w-0">
                 <div className="font-display text-lg leading-none">
@@ -494,7 +649,15 @@ export function DualButtonController({
                           : arungSecondary === 'ring' || arungSecondary === 'aiming'
                             ? 'TEMAN NYEBUR!'
                             : `PERAHU PENUH AIR (${arungWaterPct}%)!`
-                        : 'AWAS GOSONG!'}
+                        : isDorong
+                          ? 'AWAS PINGGIR / UBIN RETAK!'
+                          : isReceh
+                            ? '🔥 FEVER 2× KOIN & HUJAN PETI!'
+                            : isBom
+                              ? bomIsGhost
+                                ? '👻 MODE HANTU BALAS DENDAM!'
+                                : '⚠️ SUDDEN DEATH! TEMBOK BESI JATUH!'
+                              : 'AWAS GOSONG!'}
                 </div>
                 <div className="text-[11px] font-extrabold opacity-95 truncate">
                   {isTaliJodoh
@@ -511,7 +674,15 @@ export function DualButtonController({
                           : arungSecondary === 'ring' || arungSecondary === 'aiming'
                             ? 'Tahan & lepas B buat lempar 🛟 PELAMPUNG 3D!'
                             : 'Cepat tap B buat 🪣 TIMBA AIR sebelum perahu terbalik!'
-                        : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
+                        : isDorong
+                          ? 'Lari ke tengah & tap B buat 🦘 LOMPAT selamatkan diri!'
+                          : isReceh
+                            ? 'Senggol lawan (A) buat rampok koin + lompat (B) sambar mahkota!'
+                            : isBom
+                              ? bomIsGhost
+                                ? 'Geser di pinggir arena & tap A untuk lempar BOM HANTU 3D!'
+                                : 'Lari ke tengah! Hindari bayangan merah tembok besi!'
+                              : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
                 </div>
               </div>
             </div>
@@ -520,10 +691,10 @@ export function DualButtonController({
             </span>
           </div>
         ) : (
-          <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2 shadow-brutal-sm flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2 land:py-1 land:px-3 shadow-brutal-sm flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 land:gap-2 min-w-0">
               <div
-                className={`w-10 h-10 rounded-xl border-[2.5px] border-ink flex items-center justify-center text-2xl shrink-0 ${
+                className={`w-10 h-10 land:w-8 land:h-8 rounded-xl border-[2.5px] border-ink flex items-center justify-center text-2xl land:text-lg shrink-0 ${
                   isTaliJodoh
                     ? 'bg-[#FFE4EC]'
                     : isMalingKosan
@@ -542,8 +713,18 @@ export function DualButtonController({
                     : isMalingKosan
                       ? 'Status Tas Maling'
                       : isArungJeram
-                        ? `Posisi Perahu · Progres ${hud.arenaScalePct}%`
-                        : 'Sedang Pegang'}
+                        ? arungSide === 'solo'
+                          ? `Kayak Solo · Progres ${hud.arenaScalePct}%`
+                          : `Posisi Perahu · Progres ${hud.arenaScalePct}%`
+                        : isDorong
+                          ? `Arena 3D · ${hud.aliveCount}/${hud.totalPlayers} Bertahan`
+                          : isReceh
+                            ? 'Pulau Harta 3D'
+                            : isBom
+                              ? bomIsGhost
+                                ? '👻 Hantu Pinggir Arena'
+                                : `Bom Kampung · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
+                              : 'Sedang Pegang'}
                 </div>
                 <div className="font-display text-lg text-ink leading-tight truncate">
                   {held.label}
@@ -552,6 +733,18 @@ export function DualButtonController({
                   {isMalingKosan ? (
                     <>
                       Skor {teamScore} · Peringkat #{hud.rank ?? 1} · {hud.knockouts} setor
+                    </>
+                  ) : isDorong || isBom ? (
+                    <>
+                      Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 💥 {hud.knockouts} KO
+                    </>
+                  ) : isReceh ? (
+                    <>
+                      🪙 {teamScore} Koin · Peringkat #{hud.rank ?? 1} · 🥷 {hud.knockouts} rampok
+                    </>
+                  ) : isArungJeram && arungSide === 'solo' ? (
+                    <>
+                      Posisi #{hud.rank ?? 1} · Skor {teamScore} · {hud.knockouts} aksi
                     </>
                   ) : isArungJeram ? (
                     <>
@@ -580,7 +773,7 @@ export function DualButtonController({
       </div>
 
       {/* Main Dual-Thumb Controller Surface */}
-      <main className="flex-1 flex items-center justify-around gap-3 px-3.5 pb-4 control-surface">
+      <main className="flex-1 min-h-0 flex items-center justify-around land:justify-between gap-3 px-3.5 pb-4 land:px-6 land:pb-2 land:max-w-4xl land:mx-auto land:w-full control-surface">
         {/* Left Thumb: Virtual Joystick */}
         <div
           className={`flex flex-col items-center gap-1.5 ${
@@ -603,10 +796,20 @@ export function DualButtonController({
               : isMalingKosan
                 ? '🕵️ Endap / Lari 3D'
                 : isArungJeram
-                  ? '⚖️ Imbang / Bidik 3D'
-                  : '🕹️ Gerak Koki'}
+                  ? arungSide === 'solo'
+                    ? '🏎️ Kemudi Kayak 3D'
+                    : '⚖️ Imbang / Bidik 3D'
+                  : isDorong
+                    ? '🏟️ Gerak Arena 3D'
+                    : isReceh
+                      ? '🪙 Lari Pulau 3D'
+                      : isBom
+                        ? bomIsGhost
+                          ? '👻 Geser Pinggir'
+                          : '💣 Lari Lorong 3D'
+                        : '🕹️ Gerak Koki'}
           </span>
-          <div className="relative rounded-full border-[3.5px] border-ink shadow-brutal-lg bg-white flex items-center justify-center control-surface w-[158px] h-[158px] sm:w-[178px] sm:h-[178px]">
+          <div className="relative rounded-full border-[3.5px] border-ink shadow-brutal-lg bg-white flex items-center justify-center control-surface w-[158px] h-[158px] sm:w-[178px] sm:h-[178px] land:w-[154px] land:h-[154px] land-xs:w-[136px] land-xs:h-[136px]">
             <span
               className="absolute top-2 font-black text-xs text-muted/60 pointer-events-none"
               aria-hidden="true"
@@ -640,10 +843,10 @@ export function DualButtonController({
         </div>
 
         {/* Right Thumb: Two Large Tactile Buttons (A = AMBIL tap, B = AKSI hold) */}
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex flex-col sm:flex-row land:flex-row items-center gap-3 land:gap-4">
           {/* Button B (Coral): Hold-to-work AKSI */}
           <div
-            className={`flex flex-col items-center gap-1 ${
+            className={`flex flex-col items-center gap-1 land:translate-y-2.5 ${
               !controlsEnabled ? 'opacity-45 pointer-events-none' : ''
             }`}
           >
@@ -686,15 +889,33 @@ export function DualButtonController({
                       : arungSecondary === 'bail'
                         ? 'TAP · KURAS AIR!'
                         : arungSecondary === 'whack'
-                          ? 'TAP · USIR!'
+                          ? arungSide === 'solo'
+                            ? 'TAP · SENGGOL!'
+                            : 'TAP · USIR!'
                           : arungSecondary === 'swim'
                             ? 'TAP · RENANG!'
                             : 'TAP · LOMPAT 3D'
-                    : dapurBMode === 'throw'
-                      ? 'TAP · LEMPAR 3D'
-                      : dapurBMode === 'dash'
-                        ? 'TAP · DASH'
-                        : 'TAHAN · B'}
+                    : isDorong
+                      ? dorongBMode === 'slam'
+                        ? 'TAP · GROUND SLAM!'
+                        : 'TAP · LOMPAT 3D'
+                      : isReceh
+                        ? 'TAP · LOMPAT 3D'
+                        : isBom
+                          ? bomSecondary === 'throw'
+                            ? 'TAP · LEMPAR 3D!'
+                            : bomSecondary === 'kick'
+                              ? 'TAP · TENDANG!'
+                              : bomSecondary === 'ghost'
+                                ? 'TAP · BOM HANTU'
+                                : bomSecondary === 'dash'
+                                  ? 'TAP · DASH KABUR'
+                                  : `ISI ${bomCdSec}D`
+                          : dapurBMode === 'throw'
+                          ? 'TAP · LEMPAR 3D'
+                          : dapurBMode === 'dash'
+                            ? 'TAP · DASH'
+                            : 'TAHAN · B'}
             </span>
             <button
               type="button"
@@ -726,7 +947,7 @@ export function DualButtonController({
               }}
               onPointerCancel={() => setActionHoldState(false)}
               onLostPointerCapture={() => setActionHoldState(false)}
-              className={`control-surface w-[114px] h-[114px] sm:w-[132px] sm:h-[132px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
+              className={`control-surface w-[114px] h-[114px] sm:w-[132px] sm:h-[132px] land:w-[116px] land:h-[116px] land-xs:w-[102px] land-xs:h-[102px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
                 actionHeld
                   ? isMalingKosan || isArungJeram
                     ? 'bg-mint text-ink translate-x-[4px] translate-y-[4px] shadow-none ring-4 ring-yellow'
@@ -749,14 +970,28 @@ export function DualButtonController({
                             : arungSecondary === 'whack'
                               ? 'bg-[#FF9F1C] text-ink shadow-brutal-lg ring-4 ring-yellow'
                               : 'bg-[#48CAE4] text-ink shadow-brutal-lg'
-                        : dapurBMode === 'throw'
+                        : isDorong
+                          ? dorongBMode === 'slam'
+                            ? 'bg-coral text-white shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                            : 'bg-sky text-ink shadow-brutal-lg'
+                          : isReceh
+                            ? 'bg-sky text-ink shadow-brutal-lg'
+                            : isBom
+                              ? bomSecondary === 'throw'
+                                ? 'bg-[#C77DFF] text-ink shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                : bomSecondary === 'kick'
+                                  ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow'
+                                  : bomSecondary === 'cooldown'
+                                    ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                    : 'bg-sky text-ink shadow-brutal-lg'
+                              : dapurBMode === 'throw'
                           ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow'
                           : dapurBMode === 'wash'
                             ? 'bg-[#4CC9F0] text-ink shadow-brutal-lg'
                             : 'bg-coral text-white shadow-brutal-lg'
               }`}
             >
-              <span className="text-3xl leading-none" aria-hidden="true">
+              <span className="text-3xl land:text-2xl leading-none" aria-hidden="true">
                 {isTaliJodoh
                   ? '⚓'
                   : isMalingKosan
@@ -779,7 +1014,23 @@ export function DualButtonController({
                             : arungSecondary === 'swim'
                               ? '🏊'
                               : '🌊'
-                      : dapurBMode === 'throw'
+                      : isDorong
+                        ? dorongBMode === 'slam'
+                          ? '☄️'
+                          : '🦘'
+                        : isReceh
+                          ? '🦘'
+                          : isBom
+                            ? bomSecondary === 'throw'
+                              ? '🧤'
+                              : bomSecondary === 'kick'
+                                ? '🥾'
+                                : bomSecondary === 'ghost'
+                                  ? '👻'
+                                  : bomSecondary === 'cooldown'
+                                    ? '⏳'
+                                    : '💨'
+                            : dapurBMode === 'throw'
                         ? '🎯'
                         : dapurBMode === 'wash'
                           ? '🫧'
@@ -814,11 +1065,29 @@ export function DualButtonController({
                           : arungSecondary === 'bail'
                             ? 'TIMBA!'
                             : arungSecondary === 'whack'
-                              ? 'PUKUL!'
+                              ? arungSide === 'solo'
+                                ? 'SENGGOL!'
+                                : 'PUKUL!'
                               : arungSecondary === 'swim'
                                 ? 'RENANG!'
                                 : 'LOMPAT!'
-                      : dapurBMode === 'throw'
+                      : isDorong
+                        ? dorongBMode === 'slam'
+                          ? 'SLAM!'
+                          : 'LOMPAT!'
+                        : isReceh
+                          ? 'LOMPAT!'
+                          : isBom
+                            ? bomSecondary === 'throw'
+                              ? 'LEMPAR!'
+                              : bomSecondary === 'kick'
+                                ? 'TENDANG!'
+                                : bomSecondary === 'ghost'
+                                  ? 'LEMPAR!'
+                                  : bomSecondary === 'cooldown'
+                                    ? `${bomCdSec}D`
+                                    : 'DASH!'
+                            : dapurBMode === 'throw'
                         ? 'LEMPAR!'
                         : dapurBMode === 'wash'
                           ? 'CUCI!'
@@ -828,7 +1097,7 @@ export function DualButtonController({
                               ? 'DASH!'
                               : 'AKSI'}
               </span>
-              <span className="text-[10px] font-black uppercase tracking-wider opacity-95">
+              <span className="text-[10px] land:text-[9px] font-black uppercase tracking-wider opacity-95 px-1 text-center leading-tight">
                 {isTaliJodoh
                   ? actionHeld
                     ? 'Kuat Menahan!'
@@ -851,11 +1120,31 @@ export function DualButtonController({
                         : arungSecondary === 'bail'
                           ? 'Kuras Air'
                           : arungSecondary === 'whack'
-                            ? 'Usir Buaya!'
+                            ? arungSide === 'solo'
+                              ? 'Tabrak Lawan!'
+                              : 'Usir Buaya!'
                             : arungSecondary === 'swim'
                               ? 'Kejar Perahu'
                               : 'Ombak 3D'
-                      : actionHeld
+                      : isDorong
+                        ? dorongBMode === 'slam'
+                          ? 'Hantam 360°!'
+                          : 'Lewati Palang'
+                        : isReceh
+                          ? recehSecondary === 'air'
+                            ? 'Di Udara!'
+                            : 'Naik Teras 3D'
+                          : isBom
+                            ? bomSecondary === 'throw'
+                              ? 'Lewati Tembok!'
+                              : bomSecondary === 'kick'
+                                ? 'Luncurkan Bom!'
+                                : bomSecondary === 'ghost'
+                                  ? 'Bom Hantu 3D'
+                                  : bomSecondary === 'cooldown'
+                                    ? 'Isi Dash'
+                                    : 'Kabur Cepat'
+                            : actionHeld
                         ? 'Kerja...'
                         : dapurBMode === 'throw'
                           ? 'Oper / Dunk 3D'
@@ -870,10 +1159,16 @@ export function DualButtonController({
             </button>
           </div>
 
-          {/* Button A (Yellow): Tap AMBIL / TARIK / DAYUNG */}
-          <div className="flex flex-col items-center gap-1">
+          {/* Button A (Yellow): Tap AMBIL / TARIK / DAYUNG / Chargeable DORONG */}
+          <div className="flex flex-col items-center gap-1 land:-translate-y-2.5">
             <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-[10px] uppercase">
-              TAP · A
+              {isDorong
+                ? aHeld
+                  ? dorongAMode === 'super_ready' || dorongChargePct >= 95
+                    ? '🔥 LEPAS SUPER!'
+                    : `⚡ CHARGE ${dorongChargePct}%`
+                  : 'TAP / TAHAN · A'
+                : 'TAP · A'}
             </span>
             <button
               type="button"
@@ -884,31 +1179,58 @@ export function DualButtonController({
                     ? 'Tombol A Ambil jarahan, Sembunyi di kardus, tekan Saklar, atau Guling'
                     : isArungJeram
                       ? 'Tombol A Dayung perahu, Rem arus, Renang saat nyebur, atau Tarik teman naik'
-                      : 'Tombol A Ambil, Taruh, atau Sajikan'
+                      : isDorong
+                        ? 'Tombol A Dorong lawan: tap untuk dorong cepat, tahan dan lepas untuk Super Push'
+                        : isReceh
+                          ? 'Tombol A Senggol / Dash untuk rampok koin lawan atau hancurkan peti'
+                          : 'Tombol A Ambil, Taruh, atau Sajikan'
               }
               onPointerDown={(e) => {
                 e.preventDefault();
-                triggerPrimaryA();
+                if (isDorong) {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore
+                  }
+                  setPrimaryAHold(true);
+                } else {
+                  triggerPrimaryA();
+                }
               }}
-              className={`control-surface w-[124px] h-[124px] sm:w-[140px] sm:h-[140px] rounded-full border-[4px] border-ink text-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
+              onPointerUp={(e) => {
+                if (!isDorong) return;
+                e.preventDefault();
+                setPrimaryAHold(false);
+              }}
+              onPointerCancel={() => {
+                if (isDorong) setPrimaryAHold(false);
+              }}
+              onLostPointerCapture={() => {
+                if (isDorong) setPrimaryAHold(false);
+              }}
+              className={`control-surface w-[124px] h-[124px] sm:w-[140px] sm:h-[140px] land:w-[124px] land:h-[124px] land-xs:w-[110px] land-xs:h-[110px] rounded-full border-[4px] border-ink text-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
                 taliSlingshotReady ||
                 taliVaultReady ||
                 (isMalingKosan && (malingPrimary === 'pickup' || malingPrimary === 'switch')) ||
-                (isArungJeram && arungPrimary === 'pull')
+                (isArungJeram && arungPrimary === 'pull') ||
+                (isReceh && (recehPrimary === 'steal' || recehPrimary === 'smash'))
                   ? 'bg-mint ring-4 ring-yellow animate-pulse'
-                  : taliRescueReady || (isArungJeram && arungPrimary === 'swim')
+                  : taliRescueReady ||
+                      (isArungJeram && arungPrimary === 'swim') ||
+                      (isDorong && (aHeld || dorongAMode === 'super_ready'))
                     ? 'bg-coral text-white ring-4 ring-yellow animate-pulse'
                     : (isMalingKosan && (malingPrimary === 'hide' || malingPrimary === 'unhide')) ||
                         (isArungJeram && arungPrimary === 'brake')
                       ? 'bg-[#4CC9F0]'
                       : 'bg-yellow'
               } ${
-                aPressedFlash
+                aPressedFlash || aHeld
                   ? 'translate-x-[4px] translate-y-[4px] shadow-none'
                   : 'shadow-brutal-lg active:translate-x-[4px] active:translate-y-[4px] active:shadow-none'
               }`}
             >
-              <span className="text-3xl leading-none" aria-hidden="true">
+              <span className="text-3xl land:text-2xl leading-none" aria-hidden="true">
                 {isTaliJodoh
                   ? taliSlingshotReady
                     ? '🚀'
@@ -935,9 +1257,23 @@ export function DualButtonController({
                           : arungPrimary === 'brake'
                             ? '🛑'
                             : '🚣'
-                      : '🖐️'}
+                      : isDorong
+                        ? aHeld || dorongAMode === 'super_ready'
+                          ? '🔥'
+                          : '💥'
+                        : isReceh
+                          ? recehPrimary === 'steal'
+                            ? '🥷'
+                            : recehPrimary === 'smash'
+                              ? '📦'
+                              : '💨'
+                          : isBom
+                            ? bomIsGhost
+                              ? '👻'
+                              : '💣'
+                            : '🖐️'}
               </span>
-              <span className="font-display text-2xl tracking-wide leading-tight mt-0.5">
+              <span className="font-display text-2xl land:text-xl tracking-wide leading-tight mt-0.5">
                 {isTaliJodoh
                   ? taliSlingshotReady
                     ? 'LONTAR!'
@@ -964,9 +1300,23 @@ export function DualButtonController({
                           : arungPrimary === 'brake'
                             ? 'REM!'
                             : 'DAYUNG!'
-                      : 'AMBIL'}
+                      : isDorong
+                        ? aHeld || dorongAMode === 'super_ready'
+                          ? 'SUPER!'
+                          : 'DORONG!'
+                        : isReceh
+                          ? recehPrimary === 'steal'
+                            ? 'RAMPOK!'
+                            : recehPrimary === 'smash'
+                              ? 'PECAH!'
+                              : 'SENGGOL!'
+                          : isBom
+                            ? bomIsGhost
+                              ? 'LEMPAR!'
+                              : 'BOM!'
+                            : 'AMBIL'}
               </span>
-              <span className="text-[10px] font-black uppercase tracking-wider opacity-90">
+              <span className="text-[10px] land:text-[9px] font-black uppercase tracking-wider opacity-90 px-1 text-center leading-tight">
                 {isTaliJodoh
                   ? taliSlingshotReady
                     ? 'Ketepel 3D!'
@@ -994,10 +1344,26 @@ export function DualButtonController({
                           ? 'Ke Perahu!'
                           : arungPrimary === 'brake'
                             ? 'Tahan Arus'
-                            : arungSide === 'left'
-                              ? '⬅️ Sisi Kiri'
-                              : '➡️ Sisi Kanan'
-                      : 'Ambil · Taruh'}
+                            : arungSide === 'solo'
+                              ? '🏎️ Kayak Solo'
+                              : arungSide === 'left'
+                                ? '⬅️ Sisi Kiri'
+                                : '➡️ Sisi Kanan'
+                      : isDorong
+                        ? aHeld
+                          ? 'Lepas Pental!'
+                          : 'Tahan = Super'
+                        : isReceh
+                          ? recehPrimary === 'steal'
+                            ? 'Curi Koin!'
+                            : recehPrimary === 'smash'
+                              ? 'Buka Peti!'
+                              : 'Dash Cepat'
+                          : isBom
+                            ? bomIsGhost
+                              ? 'Lempar ke Arena!'
+                              : 'Taruh Bom 3D'
+                            : 'Ambil · Taruh'}
               </span>
             </button>
           </div>
@@ -1005,7 +1371,7 @@ export function DualButtonController({
       </main>
 
       {/* Bottom Eyes-Up Tip */}
-      <footer className="px-3.5 pb-2.5 shrink-0">
+      <footer className="px-3.5 pb-2.5 shrink-0 land:hidden">
         <div
           className={`border-[2.5px] border-ink rounded-2xl px-3 py-1.5 text-center text-[11px] font-extrabold text-ink/80 ${
             isTaliJodoh
@@ -1030,11 +1396,36 @@ export function DualButtonController({
               <strong>Lempar Kaleng 3D</strong>!
             </>
           ) : isArungJeram ? (
+            arungSide === 'solo' ? (
+              <>
+                🏎️ Mode <strong>1 Orang 1 Perahu</strong>! Tap <strong>A</strong> ritmis 3x buat{' '}
+                <strong>⚡ TURBO</strong> · <strong>B</strong> buat <strong>Lompat 3D</strong>,{' '}
+                <strong>Timba Air</strong>, &amp; <strong>Senggol Lawan</strong>!
+              </>
+            ) : (
+              <>
+                🚣 Tap <strong>DAYUNG (A)</strong> kompak buat <strong>⚡ TURBO</strong> (tarik bawah+A
+                buat REM) · <strong>B</strong> buat <strong>Lompat 3D</strong>,{' '}
+                <strong>Timba Air</strong>, <strong>Usir Buaya</strong>, &amp;{' '}
+                <strong>Lempar Pelampung</strong>!
+              </>
+            )
+          ) : isDorong ? (
             <>
-              🚣 Tap <strong>DAYUNG (A)</strong> kompak buat <strong>⚡ TURBO</strong> (tarik bawah+A
-              buat REM) · <strong>B</strong> buat <strong>Lompat 3D</strong>,{' '}
-              <strong>Timba Air</strong>, <strong>Usir Buaya</strong>, &amp;{' '}
-              <strong>Lempar Pelampung</strong>!
+              🏟️ Tap <strong>DORONG (A)</strong> atau tahan untuk <strong>🔥 SUPER PUSH</strong> ·{' '}
+              <strong>B</strong> buat <strong>🦘 LOMPAT 3D</strong> &amp; tap lagi di udara untuk{' '}
+              <strong>☄️ GROUND SLAM</strong>!
+            </>
+          ) : isReceh ? (
+            <>
+              🪙 Tap <strong>SENGGOL (A)</strong> buat <strong>Rampok Koin</strong> &amp; pecahkan peti ·{' '}
+              <strong>B</strong> buat <strong>🦘 LOMPAT 3D</strong> ke teras tinggi &amp; hindari bom!
+            </>
+          ) : isBom ? (
+            <>
+              💣 Tap <strong>BOM (A)</strong> ledakkan peti &amp; lawan · <strong>B</strong> buat{' '}
+              <strong>🥾 Tendang Bom</strong>, <strong>🧤 Lempar 3D</strong> lewati tembok, &amp;{' '}
+              <strong>💨 Dash Kabur</strong>!
             </>
           ) : (
             <>

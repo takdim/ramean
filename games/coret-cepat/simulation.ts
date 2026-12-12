@@ -32,6 +32,7 @@ export interface StrokeRecord {
   color: string;
   size: number;
   points: Array<[number, number]>;
+  isEraser?: boolean;
 }
 
 export interface GuessFeedItem {
@@ -317,8 +318,14 @@ export class CoretCepatSimulation {
         if (!Array.isArray(data.points) || data.points.length === 0) return;
 
         const colorUpper = typeof data.color === 'string' ? data.color.toUpperCase() : '#111111';
-        const safeColor = VALID_COLORS.has(colorUpper) ? colorUpper : '#111111';
-        const safeSize = Math.max(0.004, Math.min(0.05, Number(data.size) || 0.015));
+        const isEraser = Boolean(data.isEraser) || colorUpper === '#FFFFFF';
+        const safeColor = isEraser
+          ? '#FFFFFF'
+          : VALID_COLORS.has(colorUpper)
+            ? colorUpper
+            : '#111111';
+        const maxSize = isEraser ? 0.075 : 0.05;
+        const safeSize = Math.max(0.004, Math.min(maxSize, Number(data.size) || 0.015));
 
         const cleanPoints: Array<[number, number]> = [];
         for (const pt of data.points.slice(0, 64)) {
@@ -341,6 +348,7 @@ export class CoretCepatSimulation {
             color: safeColor,
             size: safeSize,
             points: cleanPoints.slice(0, MAX_POINTS_PER_STROKE),
+            ...(isEraser ? { isEraser: true } : {}),
           });
           this.canvasDirty = true;
         }

@@ -220,7 +220,7 @@ export function FishingController({
   return (
     <div className="controller-lock flex flex-col pt-safe pb-safe pl-safe pr-safe bg-[#FFF9EC] select-none touch-none">
       {/* Top Bar matching design/pancing_rusuh_controller_mobile_gamepad */}
-      <header className="px-3.5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+      <header className="px-3.5 pt-3 pb-2 land:pt-1.5 land:pb-1 land:px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 bg-white border-[2.5px] border-ink rounded-full px-2.5 py-1 shadow-brutal-xs min-w-0">
           <div
             className="w-8 h-8 rounded-full border-[2px] border-ink flex items-center justify-center shrink-0"
@@ -246,20 +246,20 @@ export function FishingController({
           <span className="brutal-pill bg-white text-ink px-2.5 py-1 font-display text-sm">
             ⏱ {formatTimer(hud.timeLeftSec)}
           </span>
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
       {/* Main Single-Screen Phase Content */}
-      <main className="flex-1 flex flex-col gap-2.5 px-3.5 pb-3 overflow-hidden">
+      <main className="flex-1 min-h-0 flex flex-col gap-2.5 land:gap-1.5 px-3.5 pb-3 land:px-3 land:pb-2 overflow-hidden">
         {/* Countdown Overlay Card + Pre-Round Bait Picker */}
         {(hud.phase === 'countdown' || hud.phase === 'waiting') && (
-          <div className="flex-1 flex flex-col justify-center gap-3">
-            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 shadow-brutal text-center">
+          <div className="flex-1 min-h-0 flex flex-col land:flex-row justify-center items-stretch gap-3 land:gap-2.5">
+            <div className="bg-yellow border-[3px] border-ink rounded-2xl p-4 land:p-3 land:flex-1 land:flex land:flex-col land:justify-center shadow-brutal text-center">
               <div className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
                 {hud.gameName} dimulai dalam
               </div>
-              <div className="font-display text-5xl text-coral leading-none my-1">
+              <div className="font-display text-5xl land:text-4xl text-coral leading-none my-1">
                 {hud.phase === 'countdown' ? hud.countdownSeconds : '…'}
               </div>
               <p className="text-xs font-extrabold text-ink whitespace-pre-line">
@@ -268,7 +268,7 @@ export function FishingController({
             </div>
 
             {/* Optional Bait Choice (once per round) */}
-            <div className="bg-white border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2">
+            <div className="bg-white border-[3px] border-ink rounded-2xl p-3 land:flex-1 land:flex land:flex-col land:justify-center shadow-brutal-sm space-y-2">
               <div className="text-xs font-black uppercase text-ink text-center">
                 🪱 Pilih Umpan Ronde Ini (Opsional)
               </div>
@@ -321,9 +321,9 @@ export function FishingController({
 
             {/* PHASE 1: CAST (Swipe Up + Power Arc + Optional Bait Picker) */}
             {(pkt.ph === 'idle_cast' || pkt.ph === 'casting') && (
-              <div className="flex-1 flex flex-col gap-2.5">
+              <div className="flex-1 min-h-0 flex flex-col land:flex-row gap-2.5">
                 {pkt.bl === 0 && (
-                  <div className="grid grid-cols-3 gap-1.5 shrink-0">
+                  <div className="grid grid-cols-3 land:grid-cols-1 land:w-[156px] gap-1.5 shrink-0">
                     {BAIT_CATALOG.map((b, idx) => {
                       const active = pkt.bt === b.id;
                       return (
@@ -351,35 +351,37 @@ export function FishingController({
                   onPointerMove={handleCastPointerMove}
                   onPointerUp={handleCastPointerEnd}
                   onPointerCancel={handleCastPointerEnd}
-                  className="flex-1 bg-[#B7EAFF] border-[3.5px] border-ink rounded-3xl shadow-brutal p-4 flex flex-col items-center justify-between relative overflow-hidden"
+                  className="flex-1 min-h-0 bg-[#B7EAFF] border-[3.5px] border-ink rounded-3xl shadow-brutal p-4 land:p-3 flex flex-col items-center justify-between relative overflow-hidden"
                 >
                   <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
                     FASE 1 · LEMPAR KAIL {pkt.bs === 1 ? '· 🐋 BOSS AKTIF!' : ''}
                   </span>
 
-                  <div className="flex flex-col items-center gap-2 text-center">
+                  <div className="flex flex-col land:flex-row items-center gap-2 land:gap-4 text-center land:text-left">
                     <div
-                      className={`w-24 h-24 rounded-full border-[4px] border-ink bg-yellow shadow-brutal flex items-center justify-center text-4xl transition-transform ${
+                      className={`w-24 h-24 land:w-16 land:h-16 rounded-full border-[4px] border-ink bg-yellow shadow-brutal flex items-center justify-center text-4xl land:text-3xl shrink-0 transition-transform ${
                         castPreview.active ? '-translate-y-4 scale-110' : ''
                       }`}
                     >
                       🎣
                     </div>
-                    <div className="font-display text-2xl text-ink">
-                      {pkt.ph === 'casting'
-                        ? 'MELEMPAR...'
-                        : castPreview.active
-                          ? `DAYA ${Math.round(castPreview.power * 100)}%`
-                          : 'GESER KE ATAS ▲'}
+                    <div>
+                      <div className="font-display text-2xl land:text-xl text-ink">
+                        {pkt.ph === 'casting'
+                          ? 'MELEMPAR...'
+                          : castPreview.active
+                            ? `DAYA ${Math.round(castPreview.power * 100)}%`
+                            : 'GESER KE ATAS ▲'}
+                      </div>
+                      <p className="text-xs font-extrabold text-ink/80">
+                        Geser cepat ke atas untuk lempar jauh ke ikan besar!
+                      </p>
                     </div>
-                    <p className="text-xs font-extrabold text-ink/80">
-                      Geser cepat ke atas untuk lempar jauh ke ikan besar!
-                    </p>
                   </div>
 
                   {/* Power Bar + Tap Cast Fallback */}
-                  <div className="w-full space-y-2">
-                    <div className="w-full h-4 bg-white border-[2.5px] border-ink rounded-full overflow-hidden">
+                  <div className="w-full space-y-2 land:space-y-1.5">
+                    <div className="w-full h-4 land:h-3 bg-white border-[2.5px] border-ink rounded-full overflow-hidden">
                       <div
                         className="h-full bg-coral transition-all duration-75"
                         style={{ width: `${Math.round(castPreview.power * 100)}%` }}
@@ -395,7 +397,7 @@ export function FishingController({
                         triggerHaptic(22);
                         onInput({ type: 'button', buttonId: 'cast', pressed: true });
                       }}
-                      className="w-full min-h-[48px] bg-white border-[2.5px] border-ink rounded-full font-display text-sm text-ink shadow-brutal-xs cursor-pointer"
+                      className="w-full min-h-[48px] land:min-h-[38px] bg-white border-[2.5px] border-ink rounded-full font-display text-sm text-ink shadow-brutal-xs cursor-pointer"
                     >
                       🎯 Atau Tap Lempar Cepat
                     </button>
@@ -406,27 +408,29 @@ export function FishingController({
 
             {/* PHASE 2A: WAITING FOR BITE */}
             {pkt.ph === 'waiting' && (
-              <div className="flex-1 bg-[#38BDF8] border-[3.5px] border-ink rounded-3xl shadow-brutal p-5 flex flex-col items-center justify-between text-center">
+              <div className="flex-1 min-h-0 bg-[#38BDF8] border-[3.5px] border-ink rounded-3xl shadow-brutal p-5 land:p-3 flex flex-col items-center justify-between text-center">
                 <span className="brutal-pill bg-white text-ink px-3.5 py-1 text-xs">
                   FASE 2 · MENUNGGU GIGITAN · {pkt.dm.toFixed(1)}m
                 </span>
 
-                <div className="flex flex-col items-center gap-3">
-                  <div className="w-28 h-28 rounded-full bg-white/30 border-[3px] border-white flex items-center justify-center animate-pulse">
+                <div className="flex flex-col land:flex-row items-center gap-3 land:gap-5">
+                  <div className="w-28 h-28 land:w-20 land:h-20 rounded-full bg-white/30 border-[3px] border-white flex items-center justify-center animate-pulse shrink-0">
                     <div
-                      className="w-14 h-14 rounded-full border-[3.5px] border-ink shadow-brutal-sm flex items-center justify-center text-2xl"
+                      className="w-14 h-14 land:w-11 land:h-11 rounded-full border-[3.5px] border-ink shadow-brutal-sm flex items-center justify-center text-2xl land:text-xl"
                       style={{ backgroundColor: player.color }}
                     >
                       🎈
                     </div>
                   </div>
-                  <div className="font-display text-3xl text-white drop-shadow-[2px_2px_0px_#1A1A1A]">
-                    Tunggu Pelampung Goyang...
+                  <div className="land:text-left">
+                    <div className="font-display text-3xl land:text-2xl text-white drop-shadow-[2px_2px_0px_#1A1A1A]">
+                      Tunggu Pelampung Goyang...
+                    </div>
+                    <p className="text-xs font-extrabold text-white/95 max-w-xs mt-1">
+                      HP bakal bergetar lembut pas ikan mendekat, lalu siap tap{' '}
+                      <strong>TARIK!</strong> secepatnya!
+                    </p>
                   </div>
-                  <p className="text-xs font-extrabold text-white/95 max-w-xs">
-                    HP bakal bergetar lembut pas ikan mendekat, lalu siap tap{' '}
-                    <strong>TARIK!</strong> secepatnya!
-                  </p>
                 </div>
 
                 <div className="w-full bg-white/90 border-[2.5px] border-ink rounded-2xl px-3.5 py-2 text-xs font-extrabold text-ink">
@@ -448,58 +452,62 @@ export function FishingController({
                   triggerHaptic([55, 25, 65]);
                   onInput({ type: 'button', buttonId: 'strike', pressed: true });
                 }}
-                className="flex-1 bg-yellow border-[4px] border-ink rounded-3xl shadow-brutal-xl p-6 flex flex-col items-center justify-center gap-3 active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer animate-pulse"
+                className="flex-1 min-h-0 bg-yellow border-[4px] border-ink rounded-3xl shadow-brutal-xl p-6 land:p-3 flex flex-col land:flex-row items-center justify-center gap-3 land:gap-6 active:translate-x-[4px] active:translate-y-[4px] active:shadow-none cursor-pointer animate-pulse"
               >
-                <span className="brutal-pill bg-coral text-white px-4 py-1 text-sm">
-                  ⚡ IKAN MENGGIGIT!
-                </span>
-                <span className="text-6xl leading-none">🎣</span>
-                <span className="font-display text-5xl text-ink leading-none">TARIK!</span>
-                <span className="text-sm font-black uppercase text-ink/85">
-                  TAP SEKARANG SEBELUM KABUR!
-                </span>
+                <span className="text-6xl land:text-5xl leading-none">🎣</span>
+                <div className="flex flex-col items-center land:items-start gap-1">
+                  <span className="brutal-pill bg-coral text-white px-4 py-1 text-sm">
+                    ⚡ IKAN MENGGIGIT!
+                  </span>
+                  <span className="font-display text-5xl land:text-4xl text-ink leading-none">TARIK!</span>
+                  <span className="text-sm font-black uppercase text-ink/85">
+                    TAP SEKARANG SEBELUM KABUR!
+                  </span>
+                </div>
               </button>
             )}
 
             {/* PHASE 3: REEL TENSION MINI-GAME (matching design/pancing_rusuh_controller_mobile_gamepad) */}
             {pkt.ph === 'reeling' && (
-              <div className="flex-1 flex flex-col gap-2">
-                {/* HP / Stamina Ikan Header */}
-                <div className="bg-white border-[3px] border-ink rounded-2xl p-2.5 shadow-brutal-xs space-y-1.5 shrink-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="brutal-pill bg-coral text-white px-2.5 py-0.5 text-[11px]">
-                      FASE 3 · GULUNG!
-                    </span>
-                    <span className="brutal-pill bg-mint text-ink px-2.5 py-0.5 text-xs">
-                      🐟 {pkt.fn || 'Ikan'} · +{pkt.fv} PTS
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-black text-ink shrink-0">HP IKAN:</span>
-                    <div className="flex-1 h-4 bg-cream border-[2px] border-ink rounded-full overflow-hidden relative">
-                      <div
-                        className="h-full bg-coral transition-all duration-100"
-                        style={{ width: `${staminaPct}%` }}
-                      />
-                      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-ink">
-                        {staminaPct}% TERSISA
+              <div className="flex-1 min-h-0 flex flex-col gap-2 land:gap-1.5">
+                {/* HP / Stamina Ikan Header + Direction Strip */}
+                <div className="grid grid-cols-1 land:grid-cols-2 gap-1.5 shrink-0">
+                  <div className="bg-white border-[3px] border-ink rounded-2xl p-2.5 land:py-1.5 land:px-2.5 shadow-brutal-xs space-y-1.5 land:space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="brutal-pill bg-coral text-white px-2.5 py-0.5 text-[11px]">
+                        FASE 3 · GULUNG!
+                      </span>
+                      <span className="brutal-pill bg-mint text-ink px-2.5 py-0.5 text-xs truncate">
+                        🐟 {pkt.fn || 'Ikan'} · +{pkt.fv} PTS
                       </span>
                     </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-black text-ink shrink-0">HP IKAN:</span>
+                      <div className="flex-1 h-4 land:h-3.5 bg-cream border-[2px] border-ink rounded-full overflow-hidden relative">
+                        <div
+                          className="h-full bg-coral transition-all duration-100"
+                          style={{ width: `${staminaPct}%` }}
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-ink">
+                          {staminaPct}% TERSISA
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                {/* Fish Direction Alert Banner */}
-                <div
-                  className={`border-[3px] border-ink rounded-xl px-3 py-1.5 shadow-brutal-xs flex items-center justify-between gap-2 shrink-0 ${
-                    tensionPct >= 80 ? 'bg-[#FF4D36] text-white' : 'bg-yellow text-ink'
-                  }`}
-                >
-                  <span className="text-xs font-black truncate">⚠️ {fishDirText}</span>
-                  {tensionPct >= 80 && (
-                    <span className="bg-ink text-white text-[10px] font-black px-2 py-0.5 rounded-md shrink-0">
-                      AWAS PUTUS!
-                    </span>
-                  )}
+                  {/* Fish Direction Alert Banner */}
+                  <div
+                    className={`border-[3px] border-ink rounded-xl px-3 py-1.5 shadow-brutal-xs flex items-center justify-between gap-2 ${
+                      tensionPct >= 80 ? 'bg-[#FF4D36] text-white' : 'bg-yellow text-ink'
+                    }`}
+                  >
+                    <span className="text-xs font-black truncate">⚠️ {fishDirText}</span>
+                    {tensionPct >= 80 && (
+                      <span className="bg-ink text-white text-[10px] font-black px-2 py-0.5 rounded-md shrink-0">
+                        AWAS PUTUS!
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Split Control Grid: Left Tension + Geser | Right Hold-to-Reel */}
@@ -537,7 +545,7 @@ export function FishingController({
                     </div>
 
                     {/* Vertical 3-Zone Meter (Putus / Optimal / Aman) */}
-                    <div className="flex-1 min-h-[96px] border-[2.5px] border-ink rounded-xl overflow-hidden relative flex flex-col">
+                    <div className="flex-1 min-h-[96px] land:min-h-[64px] border-[2.5px] border-ink rounded-xl overflow-hidden relative flex flex-col">
                       <div className="h-[20%] bg-[#FFDAD6] border-b border-dashed border-ink/40 flex items-center justify-center text-[9px] font-black text-[#93000A]">
                         PUTUS! 80-100%
                       </div>
@@ -569,7 +577,7 @@ export function FishingController({
                           sendRodDir(0);
                         }}
                         onPointerCancel={() => sendRodDir(0)}
-                        className={`min-h-[48px] rounded-xl border-[2.5px] border-ink font-black text-xs cursor-pointer ${
+                        className={`min-h-[48px] land:min-h-[38px] rounded-xl border-[2.5px] border-ink font-black text-xs cursor-pointer ${
                           rodDir === -1 ? 'bg-sky text-ink shadow-none translate-y-[2px]' : 'bg-cream text-ink shadow-brutal-xs'
                         }`}
                       >
@@ -588,7 +596,7 @@ export function FishingController({
                           sendRodDir(0);
                         }}
                         onPointerCancel={() => sendRodDir(0)}
-                        className={`min-h-[48px] rounded-xl border-[2.5px] border-ink font-black text-xs cursor-pointer ${
+                        className={`min-h-[48px] land:min-h-[38px] rounded-xl border-[2.5px] border-ink font-black text-xs cursor-pointer ${
                           rodDir === 1 ? 'bg-sky text-ink shadow-none translate-y-[2px]' : 'bg-cream text-ink shadow-brutal-xs'
                         }`}
                       >
@@ -627,18 +635,18 @@ export function FishingController({
                       }}
                       onPointerCancel={() => sendReelHeld(false)}
                       onLostPointerCapture={() => sendReelHeld(false)}
-                      className={`control-surface w-[124px] h-[124px] sm:w-[138px] sm:h-[138px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
+                      className={`control-surface w-[124px] h-[124px] sm:w-[138px] sm:h-[138px] land:w-[106px] land:h-[106px] land-xs:w-[92px] land-xs:h-[92px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform cursor-pointer ${
                         reelHeld
                           ? 'bg-coral text-white translate-x-[4px] translate-y-[4px] shadow-none ring-4 ring-yellow'
                           : 'bg-yellow text-ink shadow-brutal-lg'
                       }`}
                     >
-                      <span className="text-3xl leading-none">🌀</span>
-                      <span className="font-display text-xl leading-tight mt-0.5">TAHAN</span>
-                      <span className="font-display text-xl leading-none">GULUNG!</span>
+                      <span className="text-3xl land:text-2xl leading-none">🌀</span>
+                      <span className="font-display text-xl land:text-base leading-tight mt-0.5">TAHAN</span>
+                      <span className="font-display text-xl land:text-base leading-none">GULUNG!</span>
                     </button>
 
-                    <div className="w-full text-center bg-cream border-[2px] border-ink rounded-xl py-1 px-2 text-[10px] font-extrabold text-ink">
+                    <div className="w-full text-center bg-cream border-[2px] border-ink rounded-xl py-1 px-2 text-[10px] font-extrabold text-ink land:hidden">
                       Lepas untuk ulur senar ({pkt.dm.toFixed(1)}m)
                     </div>
                   </div>

@@ -1,6 +1,8 @@
+import { useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useSettings } from '../lib/settings';
 import { playCue, unlockAudio } from '../lib/audio';
+import { useControllerLandscape } from '../lib/useLandscape';
 
 interface TopBarProps {
   onCreateRoom?: () => void;
@@ -12,17 +14,61 @@ interface TopBarProps {
 export function SettingsToggles({
   compact = false,
   showLowQuality = false,
+  showLandscape = false,
 }: {
   compact?: boolean;
   showLowQuality?: boolean;
+  showLandscape?: boolean;
 }) {
   const [
     settings,
     { toggleSound, toggleReduceMotion, toggleLowQuality, toggleColorblindMode },
   ] = useSettings();
+  const { isLandscape, isFullscreen, toggleLandscapeMode } = useControllerLandscape();
+  const [orientHint, setOrientHint] = useState<string | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+
+  const handleLandscapeClick = async () => {
+    unlockAudio();
+    playCue('ui_click');
+    const note = await toggleLandscapeMode();
+    if (note) {
+      setOrientHint(note);
+      if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = window.setTimeout(() => setOrientHint(null), 2600);
+    }
+  };
+
+  const compactSizeCls = compact
+    ? 'min-h-[44px] min-w-[44px] land:min-h-[34px] land:min-w-[34px] px-2.5 py-1 land:px-2 land:py-0.5'
+    : 'min-h-[48px] min-w-[48px] px-3 py-1.5';
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="relative flex items-center gap-1.5 land:gap-1">
+      {showLandscape && (
+        <button
+          type="button"
+          onClick={handleLandscapeClick}
+          aria-pressed={isFullscreen || isLandscape}
+          aria-label={
+            isFullscreen
+              ? 'Keluar dari layar penuh landscape'
+              : 'Aktifkan mode landscape layar penuh'
+          }
+          title={
+            isFullscreen
+              ? 'Keluar layar penuh'
+              : 'Mode Landscape & Layar Penuh (bisa juga langsung putar HP ke samping)'
+          }
+          className={`inline-flex items-center justify-center gap-1 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+            isFullscreen || isLandscape ? 'bg-mint text-ink' : 'bg-white text-ink'
+          }`}
+        >
+          <span aria-hidden="true">{isFullscreen ? '↙️' : '📲'}</span>
+          {!compact && <span>{isFullscreen ? 'Normal' : 'Landscape'}</span>}
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => {
@@ -35,7 +81,7 @@ export function SettingsToggles({
         aria-pressed={settings.soundEnabled}
         aria-label={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
         title={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
           settings.soundEnabled ? 'bg-yellow text-ink' : 'bg-cream-high text-muted'
         }`}
       >
@@ -55,7 +101,7 @@ export function SettingsToggles({
           settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'
         }
         title={settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'}
-        className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
           settings.reduceMotion ? 'bg-sky text-ink' : 'bg-white text-ink'
         }`}
       >
@@ -66,6 +112,15 @@ export function SettingsToggles({
           </span>
         )}
       </button>
+
+      {orientHint && (
+        <div
+          role="status"
+          className="fixed top-14 right-3 z-50 max-w-[260px] bg-yellow text-ink border-[2.5px] border-ink rounded-2xl px-3 py-2 text-xs font-extrabold shadow-brutal-sm animate-brutal-pop"
+        >
+          📲 {orientHint}
+        </div>
+      )}
 
       {showLowQuality && (
         <>

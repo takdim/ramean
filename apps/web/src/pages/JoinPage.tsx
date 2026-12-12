@@ -45,6 +45,12 @@ import {
   type DrawHudState,
 } from '../controllers/DrawController';
 import {
+  INITIAL_TETRIS_HUD,
+  reduceTetrisHud,
+  TetrisController,
+  type TetrisHudState,
+} from '../controllers/TetrisController';
+import {
   INITIAL_RACE_HUD,
   RacingController,
   reduceRaceHud,
@@ -124,6 +130,7 @@ export function JoinPage() {
   const [arenaHud, setArenaHud] = useState<ArenaHudState>(INITIAL_ARENA_HUD);
   const [raceHud, setRaceHud] = useState<RaceHudState>(INITIAL_RACE_HUD);
   const [drawHud, setDrawHud] = useState<DrawHudState>(INITIAL_DRAW_HUD);
+  const [tetrisHud, setTetrisHud] = useState<TetrisHudState>(INITIAL_TETRIS_HUD);
   const [results, setResults] = useState<GameResult[]>([]);
 
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -266,6 +273,7 @@ export function JoinPage() {
       setArenaHud(INITIAL_ARENA_HUD);
       setRaceHud(INITIAL_RACE_HUD);
       setDrawHud(INITIAL_DRAW_HUD);
+      setTetrisHud(INITIAL_TETRIS_HUD);
       triggerHaptic([40, 30, 60]);
       playSfx('go');
     };
@@ -282,6 +290,7 @@ export function JoinPage() {
       setArenaHud(INITIAL_ARENA_HUD);
       setRaceHud(INITIAL_RACE_HUD);
       setDrawHud(INITIAL_DRAW_HUD);
+      setTetrisHud(INITIAL_TETRIS_HUD);
     };
 
     const onHostFeedback = (payload: HostFeedbackPayload) => {
@@ -314,6 +323,7 @@ export function JoinPage() {
       setArenaHud((prev) => reduceArenaHud(prev, payload));
       setRaceHud((prev) => reduceRaceHud(prev, payload));
       setDrawHud((prev) => reduceDrawHud(prev, payload));
+      setTetrisHud((prev) => reduceTetrisHud(prev, payload));
     };
 
     const onRoomClosed = ({ message }: { message: string }) => {
@@ -664,10 +674,19 @@ export function JoinPage() {
     const usesDualButton = room.controllerType === 'joystick+2buttons';
     const usesFishing = room.controllerType === 'gesture+button';
     const usesDraw = room.controllerType === 'draw';
+    const usesTetris = room.controllerType === 'tetris';
     const usesJoystick =
       room.controllerType === 'joystick' || room.controllerType === 'joystick+button';
 
-    const controller = usesDraw ? (
+    const controller = usesTetris ? (
+      <TetrisController
+        roomCode={room.code}
+        player={currentPlayer}
+        hud={tetrisHud}
+        pingMs={pingMs}
+        onInput={handleSendInput}
+      />
+    ) : usesDraw ? (
       <DrawController
         roomCode={room.code}
         player={currentPlayer}
@@ -782,6 +801,8 @@ export function JoinPage() {
     const isCoopTali = room.currentGameId === 'tali-jodoh';
     const isMalingKosan = room.currentGameId === 'maling-kosan';
     const isArungJeram = room.currentGameId === 'arung-jeram';
+    const isTetrisBattle = room.currentGameId === 'tetris-battle';
+    const isBomKampung = room.currentGameId === 'bom-kampung';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
@@ -796,7 +817,11 @@ export function JoinPage() {
                     ? '🕵️ OPERASI MALING SELESAI!'
                     : isArungJeram
                       ? '🚣 EKSPEDISI SUNGAI SELESAI!'
-                      : '🏆 PERMAINAN SELESAI'}
+                      : isTetrisBattle
+                        ? '🧱 TETRIS BATTLE SELESAI!'
+                        : isBomKampung
+                          ? '💣 BOM KAMPUNG SELESAI!'
+                          : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div

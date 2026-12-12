@@ -24,6 +24,8 @@ import {
   computeArungStars,
   createArungState,
   getArungContextActions,
+  getPlayerRaft,
+  getSoloRaceRank,
   setArungSecondaryB,
   setArungStick,
   stepArungSimulation,
@@ -268,40 +270,54 @@ export class ArungJeramGame implements GameModule<HTMLElement> {
     if (!this.state || !this.hooks) return;
     if (this.state.phase !== 'playing') return;
 
-    const progressPct = Math.min(
-      100,
-      Math.max(0, Math.round((this.state.raft.s / this.state.river.length) * 100)),
-    );
-    const waterPct = Math.min(100, Math.round(this.state.raft.waterLevel));
+    const isSolo = this.state.mode === 'solo';
     const stars = computeArungStars(this.state);
 
     for (const p of this.state.players) {
+      const myRaft = getPlayerRaft(this.state, p.id);
+      const progressPct = Math.min(
+        100,
+        Math.max(0, Math.round((myRaft.s / this.state.river.length) * 100)),
+      );
+      const waterPct = Math.min(100, Math.round(myRaft.waterLevel));
       const ctx = getArungContextActions(this.state, p.id);
-      const seatLabel = p.overboard
-        ? '🏊 NYEBUR! RENANG!'
-        : p.side === 'left'
-          ? `⬅️ Kiri · Air ${waterPct}%`
-          : `➡️ Kanan · Air ${waterPct}%`;
+      const soloRank = isSolo ? getSoloRaceRank(this.state, p.id) : stars;
+
+      const seatLabel = isSolo
+        ? p.finishRank !== null
+          ? `🏁 FINISH #${p.finishRank}!`
+          : `🏎️ Posisi #${soloRank} · Air ${waterPct}%`
+        : p.overboard
+          ? '🏊 NYEBUR! RENANG!'
+          : p.side === 'left'
+            ? `⬅️ Kiri · Air ${waterPct}%`
+            : `➡️ Kanan · Air ${waterPct}%`;
 
       // Encoded format: "<seatLabel>|<primary>|<secondary>|<side>|<waterPct>"
-      const lastEvent = `${seatLabel}|${ctx.primary}|${ctx.secondary}|${p.side}|${waterPct}`;
+      const sideCode = isSolo ? 'solo' : p.side;
+      const lastEvent = `${seatLabel}|${ctx.primary}|${ctx.secondary}|${sideCode}|${waterPct}`;
 
       this.hooks.sendFeedback(
         {
           type: 'arena:state',
           phase: 'playing',
-          alive: this.state.raft.capsizeTimer <= 0,
-          aliveCount: this.state.players.filter((pl) => !pl.overboard).length,
+          alive: myRaft.capsizeTimer <= 0,
+          aliveCount: isSolo
+            ? this.state.players.filter((pl) => pl.finishRank === null).length
+            : this.state.players.filter((pl) => !pl.overboard).length,
           totalPlayers: this.state.players.length,
-          timeLeftSec: this.state.timeLeftSec,
+          timeLeftSec:
+            isSolo && this.state.soloFinishGraceTimer !== null
+              ? this.state.soloFinishGraceTimer
+              : this.state.timeLeftSec,
           arenaScalePct: progressPct,
           pushCooldownMs: Math.round(p.ringCooldown * 1000),
           pushCooldownTotalMs: Math.round(this.config.ringCooldownSec * 1000),
           knockouts: p.rescues + p.crocsWhacked,
-          coins: this.state.mode === 'rebutan' ? p.score : this.state.teamScore,
-          rank: stars,
-          isRush: p.overboard || ctx.anyOverboard || ctx.waterDanger,
-          stunned: p.overboard,
+          coins: this.state.mode === 'kompak' ? this.state.teamScore : p.score,
+          rank: soloRank,
+          isRush: (!isSolo && (p.overboard || ctx.anyOverboard)) || ctx.waterDanger,
+          stunned: !isSolo && p.overboard,
           lastEvent,
         },
         p.id,

@@ -8,6 +8,7 @@ import type {
 import { BlobAvatar } from '../components/BlobAvatar';
 import { SettingsToggles } from '../components/TopBar';
 import { playSfx, triggerHaptic, unlockAudio } from '../lib/audio';
+import { useControllerLandscape } from '../lib/useLandscape';
 
 export interface ArenaHudState {
   phase: 'waiting' | 'countdown' | 'playing' | 'replay';
@@ -124,6 +125,7 @@ export function JoystickController({
   const isGiringBebek = gameId === 'giring-bebek';
   const isCatPlayer = isGiringBebek && hud.stunned;
   const zoneRef = useRef<HTMLDivElement | null>(null);
+  const { isLandscape, isCompactLandscape } = useControllerLandscape();
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
 
@@ -190,12 +192,19 @@ export function JoystickController({
     const zone = zoneRef.current;
     if (!zone) return;
 
+    const stickSize = isCompactLandscape
+      ? 114
+      : isLandscape
+        ? 130
+        : showActionButton
+          ? 136
+          : 168;
     const manager = nipplejs.create({
       zone,
       mode: 'static',
       position: { left: '50%', top: '50%' },
       color: isRebutPetak ? player.color : '#4CC9F0',
-      size: showActionButton ? 136 : 168,
+      size: stickSize,
       restOpacity: 0.95,
       dynamicPage: true,
     });
@@ -227,7 +236,7 @@ export function JoystickController({
     return () => {
       manager.destroy();
     };
-  }, [showActionButton, isRebutPetak, player.color]);
+  }, [showActionButton, isRebutPetak, player.color, isLandscape, isCompactLandscape]);
 
   // Optional keyboard fallback (WASD / Arrow keys + Space) for desktop browser testing
   useEffect(() => {
@@ -325,7 +334,7 @@ export function JoystickController({
       }`}
     >
       {/* Compact Header */}
-      <header className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+      <header className="px-4 pt-3 pb-2 land:pt-1.5 land:pb-1 land:px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 bg-white border-[2.5px] border-ink rounded-full px-3 py-1 shadow-brutal-xs min-w-0">
           <div
             className="w-8 h-8 rounded-full border-[2px] border-ink flex items-center justify-center shrink-0"
@@ -403,26 +412,26 @@ export function JoystickController({
               )}
             </>
           )}
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
       {/* Arena Status Strip */}
-      <div className="px-4 pb-2 shrink-0 space-y-2">
+      <div className="px-4 pb-2 land:pb-1 land:px-3 shrink-0 space-y-2 land:space-y-1">
         {hud.phase === 'countdown' || hud.phase === 'waiting' ? (
-          <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3.5 shadow-brutal text-center">
+          <div className="bg-yellow border-[3px] border-ink rounded-2xl p-3.5 land:py-1.5 land:px-3 shadow-brutal text-center land:flex land:items-center land:justify-center land:gap-3">
             <div className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
               {hud.gameName} dimulai dalam
             </div>
-            <div className="font-display text-5xl text-coral leading-none my-0.5">
+            <div className="font-display text-5xl land:text-2xl text-coral leading-none my-0.5 land:my-0">
               {hud.phase === 'countdown' ? hud.countdownSeconds : '…'}
             </div>
-            <p className="text-xs font-extrabold text-ink whitespace-pre-line">
+            <p className="text-xs font-extrabold text-ink whitespace-pre-line land:truncate land:max-w-[50%]">
               {hud.instructions}
             </p>
           </div>
         ) : hud.phase === 'replay' ? (
-          <div className="bg-coral text-white border-[3px] border-ink rounded-2xl p-3.5 shadow-brutal text-center">
+          <div className="bg-coral text-white border-[3px] border-ink rounded-2xl p-3.5 land:py-1.5 shadow-brutal text-center">
             <div className="font-display text-2xl">
               {isRebutPetak ? '🗺️ PETA AKHIR!' : '🎬 REPLAY KO!'}
             </div>
@@ -467,7 +476,7 @@ export function JoystickController({
             </span>
           </div>
         ) : (
-          <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2.5 shadow-brutal-sm flex items-center justify-between gap-2">
+          <div className="bg-white border-[3px] border-ink rounded-2xl px-3.5 py-2.5 land:py-1 land:px-3 shadow-brutal-sm flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xl shrink-0">
                 {isGiringBebek
@@ -530,14 +539,14 @@ export function JoystickController({
 
       {/* Main Controller Surface */}
       <main
-        className={`flex-1 flex items-center ${
-          showActionButton ? 'justify-around' : 'justify-center'
-        } gap-3 px-4 pb-5 control-surface ${
+        className={`flex-1 min-h-0 flex items-center ${
+          showActionButton ? 'justify-around land:justify-between' : 'justify-center'
+        } gap-3 px-4 pb-5 land:px-10 land:pb-2 land:max-w-4xl land:mx-auto land:w-full control-surface ${
           !controlsEnabled ? 'opacity-45 pointer-events-none' : ''
         }`}
       >
         {/* Joystick */}
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2 land:gap-1">
           <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-[11px] uppercase">
             {isRebutPetak ? '🎮 Gerak Blob' : showActionButton ? 'Gerak' : 'Joystick Gerak'}
           </span>
@@ -546,8 +555,8 @@ export function JoystickController({
               isRebutPetak ? 'bg-[#2A2A33]' : 'bg-white'
             } ${
               showActionButton
-                ? 'w-[166px] h-[166px] sm:w-[184px] sm:h-[184px]'
-                : 'w-[224px] h-[224px] sm:w-[248px] sm:h-[248px]'
+                ? 'w-[166px] h-[166px] sm:w-[184px] sm:h-[184px] land:w-[154px] land:h-[154px] land-xs:w-[136px] land-xs:h-[136px]'
+                : 'w-[224px] h-[224px] sm:w-[248px] sm:h-[248px] land:w-[164px] land:h-[164px] land-xs:w-[144px] land-xs:h-[144px]'
             }`}
           >
             <span
@@ -598,7 +607,7 @@ export function JoystickController({
                   : 'SIAP GAS!'
                 : `ISI ${(localCooldownMs / 1000).toFixed(1)}d`}
             </span>
-            <div className="relative flex items-center justify-center w-[166px] h-[166px] sm:w-[182px] sm:h-[182px]">
+            <div className="relative flex items-center justify-center w-[166px] h-[166px] sm:w-[182px] sm:h-[182px] land:w-[154px] land:h-[154px] land-xs:w-[136px] land-xs:h-[136px]">
               {/* Circular SVG Cooldown Ring (Stitch Rebut Petak & Giring Bebek design) */}
               {(isRebutPetak || isGiringBebek) && (
                 <svg
@@ -654,7 +663,7 @@ export function JoystickController({
                       ? 'Dash cepat klaim jalur'
                       : 'Dorong lawan'
                 }
-                className={`control-surface relative overflow-hidden w-[144px] h-[144px] sm:w-[158px] sm:h-[158px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform ${
+                className={`control-surface relative overflow-hidden w-[144px] h-[144px] sm:w-[158px] sm:h-[158px] land:w-[134px] land:h-[134px] land-xs:w-[118px] land-xs:h-[118px] rounded-full border-[4px] border-ink flex flex-col items-center justify-center transition-transform ${
                   pushReady
                     ? isGiringBebek
                       ? isCatPlayer
@@ -702,7 +711,7 @@ export function JoystickController({
       </main>
 
       {/* Bottom Eyes-Up Tip */}
-      <footer className="px-4 pb-3 shrink-0">
+      <footer className="px-4 pb-3 shrink-0 land:hidden">
         <div className="bg-cream-dim border-[2.5px] border-ink rounded-2xl px-3.5 py-2 text-center text-xs font-extrabold text-muted">
           {isGiringBebek
             ? isCatPlayer

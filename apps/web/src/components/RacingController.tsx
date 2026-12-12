@@ -372,9 +372,9 @@ export function RacingController({
   const rpmSegments = Math.min(6, Math.max(1, Math.round((hud.speedKmh / 240) * 6)));
 
   return (
-    <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe select-none touch-none overflow-hidden px-3 py-2.5">
+    <div className="min-h-[100dvh] land:h-[100dvh] land:min-h-0 bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe select-none touch-none overflow-hidden px-3 py-2.5 land:py-1.5">
       {/* TOP STATUS BAR: Car Color, Position, Lap, Tilt Toggle */}
-      <header className="w-full max-w-4xl mx-auto bg-white border-[3px] border-ink rounded-2xl shadow-brutal-sm px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <header className="w-full max-w-4xl mx-auto bg-white border-[3px] border-ink rounded-2xl shadow-brutal-sm px-3 py-2 land:py-1 land:px-2.5 flex flex-wrap land:flex-nowrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <div
             className="w-10 h-10 rounded-xl border-[2.5px] border-ink shadow-brutal-xs flex items-center justify-center text-xl shrink-0"
@@ -420,16 +420,16 @@ export function RacingController({
           <button
             type="button"
             onClick={handleToggleTilt}
-            className={`min-h-[48px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink shadow-brutal-xs text-left cursor-pointer active:translate-y-0.5 ${
+            className={`min-h-[48px] land:min-h-[34px] px-3 py-1.5 land:px-2.5 land:py-1 rounded-xl border-[2.5px] border-ink shadow-brutal-xs text-left cursor-pointer active:translate-y-0.5 ${
               controlMode === 'tilt' ? 'bg-sky text-ink' : 'bg-cream text-ink'
             }`}
           >
-            <div className="text-[9px] font-black uppercase leading-none">SETIR HP</div>
+            <div className="text-[9px] font-black uppercase leading-none land:hidden">SETIR HP</div>
             <div className="text-xs font-black leading-tight">
               {controlMode === 'tilt' ? '📱 TILT: AKTIF' : '🎮 TILT: OFF'}
             </div>
           </button>
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
@@ -444,22 +444,22 @@ export function RacingController({
 
       {/* COUNTDOWN OVERLAY BANNER */}
       {hud.phase === 'countdown' && (
-        <div className="max-w-4xl mx-auto w-full mt-2 bg-yellow border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm text-center">
-          <div className="font-display text-3xl text-ink">
+        <div className="max-w-4xl mx-auto w-full mt-2 land:mt-1 bg-yellow border-[3px] border-ink rounded-2xl p-3 land:py-1.5 shadow-brutal-sm text-center land:flex land:items-center land:justify-center land:gap-3 shrink-0">
+          <div className="font-display text-3xl land:text-xl text-ink">
             🚦 MULAI DALAM {Math.max(1, hud.countdownSec)}...
           </div>
-          <p className="text-xs font-extrabold text-ink/85 whitespace-pre-line mt-1">
+          <p className="text-xs font-extrabold text-ink/85 whitespace-pre-line mt-1 land:mt-0 land:truncate">
             {hud.instructions}
           </p>
         </div>
       )}
 
       {/* MAIN DUAL-THUMB COCKPIT */}
-      <main className="w-full max-w-4xl mx-auto flex-1 grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch mt-2.5">
+      <main className="w-full max-w-4xl mx-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-12 land:grid-cols-12 gap-3 land:gap-2 items-stretch mt-2.5 land:mt-1.5">
         {/* LEFT CLUSTER: Steering Buttons (Mode A) OR Tilt Gauge (Mode B) */}
-        <section className="sm:col-span-5 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-display text-base text-ink uppercase">
+        <section className="sm:col-span-5 land:col-span-5 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 land:p-2 flex flex-col justify-between min-h-0">
+          <div className="flex items-center justify-between mb-2 land:mb-1 shrink-0">
+            <span className="font-display text-base land:text-sm text-ink uppercase">
               {controlMode === 'tilt' ? '📱 SETIR TILT' : '🕹️ KEMUDI STIR'}
             </span>
             <span className="bg-cream-dim border border-ink rounded-full px-2 py-0.5 text-[10px] font-black text-ink">
@@ -468,7 +468,7 @@ export function RacingController({
           </div>
 
           {controlMode === 'buttons' ? (
-            <div className="grid grid-cols-2 gap-3 flex-1 min-h-[132px]">
+            <div className="grid grid-cols-2 gap-3 land:gap-2 flex-1 min-h-[132px] land:min-h-0">
               <button
                 type="button"
                 aria-label="Belok kiri"
@@ -497,7 +497,7 @@ export function RacingController({
                     maybeEmitContinuous(true);
                   }
                 }}
-                className={`min-h-[124px] rounded-2xl border-[3px] border-ink flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform ${
+                className={`min-h-[124px] land:min-h-0 rounded-2xl border-[3px] border-ink flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform ${
                   leftHeld
                     ? 'bg-coral text-ink translate-x-1 translate-y-1 shadow-none'
                     : 'bg-cream text-ink shadow-brutal'
@@ -535,7 +535,7 @@ export function RacingController({
                     maybeEmitContinuous(true);
                   }
                 }}
-                className={`min-h-[124px] rounded-2xl border-[3px] border-ink flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform ${
+                className={`min-h-[124px] land:min-h-0 rounded-2xl border-[3px] border-ink flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform ${
                   rightHeld
                     ? 'bg-coral text-ink translate-x-1 translate-y-1 shadow-none'
                     : 'bg-cream text-ink shadow-brutal'
@@ -571,7 +571,7 @@ export function RacingController({
         </section>
 
         {/* CENTER TELEMETRY POD */}
-        <section className="sm:col-span-3 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 flex flex-col items-center justify-between text-center gap-2">
+        <section className="sm:col-span-3 land:col-span-3 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 land:p-2 flex flex-col items-center justify-between text-center gap-2 land:gap-1 min-h-0">
           <div
             className={`w-full rounded-full border-[2px] border-ink px-2.5 py-1 text-[11px] font-black uppercase ${
               hud.finished
@@ -597,10 +597,10 @@ export function RacingController({
           </div>
 
           <div className="my-auto">
-            <div className="font-display text-5xl text-coral-dark leading-none">
+            <div className="font-display text-5xl land:text-4xl text-coral-dark leading-none">
               {hud.speedKmh}
             </div>
-            <div className="font-display text-sm text-ink uppercase">KM/H</div>
+            <div className="font-display text-sm land:text-xs text-ink uppercase">KM/H</div>
           </div>
 
           {/* Chunky RPM Rev Bar */}
@@ -624,17 +624,17 @@ export function RacingController({
         </section>
 
         {/* RIGHT CLUSTER: Circular NITRO Gauge + REM/DRIFT Bar */}
-        <section className="sm:col-span-4 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 flex flex-col justify-between gap-2.5">
-          <div className="flex items-center justify-between">
+        <section className="sm:col-span-4 land:col-span-4 bg-white border-[3px] border-ink rounded-2xl shadow-brutal p-3 land:p-2 flex flex-col justify-between gap-2.5 land:gap-1.5 min-h-0">
+          <div className="flex items-center justify-between shrink-0">
             <span className="bg-cream-dim border border-ink rounded-full px-2 py-0.5 text-[10px] font-black text-ink">
               Jempol Kanan
             </span>
-            <span className="font-display text-base text-ink uppercase">⚡ AKSI</span>
+            <span className="font-display text-base land:text-sm text-ink uppercase">⚡ AKSI</span>
           </div>
 
           {/* Giant Circular Nitro Button with Radial SVG Gauge */}
-          <div className="relative flex items-center justify-center">
-            <svg className="w-32 h-32 -rotate-90 pointer-events-none" viewBox="0 0 120 120">
+          <div className="relative flex items-center justify-center flex-1 min-h-0">
+            <svg className="w-32 h-32 land:w-24 land:h-24 land-xs:w-20 land-xs:h-20 -rotate-90 pointer-events-none" viewBox="0 0 120 120">
               <circle cx="60" cy="60" r="52" fill="none" stroke="#EEE8D7" strokeWidth="11" />
               <circle
                 cx="60"
@@ -659,7 +659,7 @@ export function RacingController({
               onPointerUp={() => setNitroState(false)}
               onPointerCancel={() => setNitroState(false)}
               onPointerLeave={() => setNitroState(false)}
-              className={`absolute w-24 h-24 rounded-full border-[3px] border-ink flex flex-col items-center justify-center cursor-pointer transition-transform ${
+              className={`absolute w-24 h-24 land:w-[74px] land:h-[74px] land-xs:w-[64px] land-xs:h-[64px] rounded-full border-[3px] border-ink flex flex-col items-center justify-center cursor-pointer transition-transform ${
                 nitroHeld || hud.nitroActive
                   ? 'bg-sky text-ink translate-x-0.5 translate-y-0.5 shadow-none'
                   : hud.nitroPct >= 20
@@ -688,7 +688,7 @@ export function RacingController({
             onPointerUp={() => setBrakeState(false)}
             onPointerCancel={() => setBrakeState(false)}
             onPointerLeave={() => setBrakeState(false)}
-            className={`w-full min-h-[54px] rounded-2xl border-[3px] border-ink font-display text-lg uppercase flex items-center justify-center gap-2 cursor-pointer transition-transform ${
+            className={`w-full min-h-[54px] land:min-h-[42px] land-xs:min-h-[38px] rounded-2xl border-[3px] border-ink font-display text-lg land:text-sm uppercase flex items-center justify-center gap-2 cursor-pointer transition-transform shrink-0 ${
               brakeHeld
                 ? 'bg-coral text-ink translate-x-0.5 translate-y-0.5 shadow-none'
                 : 'bg-yellow text-ink shadow-brutal-sm'

@@ -9,13 +9,25 @@ import {
   type PancingModeId,
   type PancingPresetId,
   type PancingRusuhConfig,
+  type PancingVenueId,
   type SpeciesDefinition,
 } from './config';
 
 export type MatchPhase = 'countdown' | 'playing' | 'round_end' | 'finished';
 export type FisherPhase = 'idle_cast' | 'casting' | 'waiting' | 'biting' | 'reeling' | 'catch_popup';
+export type FisherMood = 'chill' | 'focus' | 'shock' | 'strain' | 'happy' | 'panic';
 export type FishPullDir = -1 | 0 | 1;
 export type HazardPhase = 'idle' | 'telegraph' | 'active';
+
+export interface SweetSpotRipple {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  lifeSec: number;
+  maxLifeSec: number;
+  bonusPoints: number;
+}
 
 export interface CaughtFishRecord {
   speciesId: string;
@@ -26,6 +38,8 @@ export interface CaughtFishRecord {
   round: number;
   isBoss: boolean;
   isJunk: boolean;
+  sweetSpotBonus?: boolean;
+  quickStrikeBonus?: boolean;
 }
 
 export interface FishAgent {
@@ -46,6 +60,9 @@ export interface FishAgent {
   bossContributions: Record<string, number>;
   alive: boolean;
   bossLifeSec: number;
+  /** 0 = underwater, 1..0 = leaping above surface during reel fight */
+  jumpPhase: number;
+  jumpCooldownSec: number;
 }
 
 export interface FisherPlayer {
@@ -75,6 +92,11 @@ export interface FisherPlayer {
   castTargetX: number;
   castTargetY: number;
 
+  // Active Skill Bonus state
+  sweetSpotCast: boolean;
+  biteElapsedSec: number;
+  quickStrikeBonus: boolean;
+
   // Hook & Reel state
   targetFishId: number | null;
   tension: number; // [0, 1]
@@ -84,12 +106,21 @@ export interface FisherPlayer {
   lastNotice: string;
   lastCatch: CaughtFishRecord | null;
 
+  // Dynamic 3D Character Expressions & Speech Bubbles
+  mood: FisherMood;
+  moodOverride: FisherMood | null;
+  moodOverrideTimerSec: number;
+  bubbleText: string;
+  bubbleTimerSec: number;
+
   // Stats
   roundScore: number;
   totalScore: number;
   catches: CaughtFishRecord[];
   lostFish: number;
   pelicansScared: number;
+  quickStrikes: number;
+  sweetSpotHits: number;
 }
 
 export interface PelikanHazard {
@@ -135,6 +166,7 @@ export interface PancingRoundSummary {
 export interface PancingMatchSummary {
   mode: PancingModeId;
   preset: PancingPresetId;
+  venue: PancingVenueId;
   rounds: PancingRoundSummary[];
   sharedWin: boolean;
   rajaMancingName: string | null;
@@ -153,6 +185,8 @@ export interface PancingMatchSummary {
   } | null;
   catchesByPlayer: Record<string, CaughtFishRecord[]>;
   coopBestStars: number;
+  quickStrikesTotal: number;
+  sweetSpotTotal: number;
 }
 
 export interface LoggedPancingInput {
@@ -169,11 +203,21 @@ export interface LoggedPancingInput {
 export type PancingSimEvent =
   | { type: 'countdown_tick'; secondsLeft: number }
   | { type: 'round_go'; round: number }
-  | { type: 'line_cast'; playerId: string; x: number; y: number }
+  | { type: 'line_cast'; playerId: string; x: number; y: number; sweetSpot?: boolean }
+  | { type: 'sweet_spot_cast'; playerId: string; x: number; y: number; bonusPoints: number }
+  | { type: 'bobber_landed'; playerId: string; x: number; y: number; sweetSpot: boolean }
   | { type: 'fish_approach'; playerId: string }
   | { type: 'fish_bite'; playerId: string; fishId: number; x: number; y: number }
-  | { type: 'strike_hit'; playerId: string; fishId: number; speciesName: string; isBoss: boolean }
+  | {
+      type: 'strike_hit';
+      playerId: string;
+      fishId: number;
+      speciesName: string;
+      isBoss: boolean;
+      quickStrike: boolean;
+    }
   | { type: 'strike_miss'; playerId: string }
+  | { type: 'fish_jump'; fishId: number; playerId: string; x: number; y: number; isBoss: boolean }
   | { type: 'near_snap'; playerId: string }
   | { type: 'line_snap'; playerId: string; reason: string; x: number; y: number }
   | { type: 'fish_caught'; playerId: string; record: CaughtFishRecord; x: number; y: number }
@@ -193,6 +237,7 @@ export interface PancingState {
   tick: number;
   mode: PancingModeId;
   preset: PancingPresetId;
+  venue: PancingVenueId;
   config: PancingRusuhConfig;
   rng: SeededRng;
 
@@ -210,6 +255,9 @@ export interface PancingState {
   nextFishId: number;
   bossSpawnedThisRound: boolean;
 
+  sweetSpots: SweetSpotRipple[];
+  nextSweetSpotId: number;
+
   pelikan: PelikanHazard;
   ubur: UburHazard;
   ombak: OmbakHazard;
@@ -220,6 +268,43 @@ export interface PancingState {
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+function setBubble(p: FisherPlayer, text: string, durationSec = 1.6): void {
+  p.bubbleText = text;
+  p.bubbleTimerSec = durationSec;
+}
+
+function setMoodOverride(p: FisherPlayer, mood: FisherMood, durationSec = 1.15): void {
+  p.moodOverride = mood;
+  p.moodOverrideTimerSec = durationSec;
+  p.mood = mood;
+}
+
+export function computeFisherMoodPure(p: FisherPlayer, state: PancingState): FisherMood {
+  if (p.moodOverride && p.moodOverrideTimerSec > 0) {
+    return p.moodOverride;
+  }
+  const pelicanOnMe =
+    (state.pelikan.phase === 'telegraph' || state.pelikan.phase === 'active') &&
+    state.pelikan.targetPlayerId === p.playerId;
+  if (pelicanOnMe) return 'panic';
+
+  switch (p.phase) {
+    case 'casting':
+      return 'focus';
+    case 'waiting':
+      return p.approachTickCooldownSec > 0.25 ? 'focus' : 'chill';
+    case 'biting':
+      return 'shock';
+    case 'reeling':
+      return p.tension >= state.config.redZoneThreshold ? 'panic' : 'strain';
+    case 'catch_popup':
+      return p.lastCatch?.isJunk ? 'panic' : 'happy';
+    case 'idle_cast':
+    default:
+      return Math.abs(p.aimOffsetX) > 0.15 ? 'focus' : 'chill';
+  }
 }
 
 export function computeCoopQuotaStars(score: number, quota: number): number {
@@ -303,7 +388,7 @@ export function computeTensionStepPure(params: {
 }
 
 /**
- * Pure bite roll with bait attraction and pacing guard (guarantees no wait > 10s).
+ * Pure bite roll with bait attraction, Sweet-Spot cast boost, and pacing guard (guarantees no wait > 10s).
  */
 export function resolveBiteRollPure(
   species: SpeciesDefinition,
@@ -311,11 +396,13 @@ export function resolveBiteRollPure(
   waitElapsedSec: number,
   rngRoll: number,
   cfg: PancingRusuhConfig,
+  sweetSpotActive = false,
 ): boolean {
   if (waitElapsedSec >= cfg.pacingMaxWaitSec) {
     return true;
   }
   const baitMult = species.preferredBait === bait ? cfg.preferredBaitBonus : 1.0;
+  const sweetMult = sweetSpotActive ? cfg.sweetSpotBiteBoost : 1.0;
   let pacingMult = 1.0;
   if (waitElapsedSec > cfg.pacingBoostStartSec) {
     const t =
@@ -323,7 +410,11 @@ export function resolveBiteRollPure(
       Math.max(0.5, cfg.pacingMaxWaitSec - cfg.pacingBoostStartSec);
     pacingMult = 1 + t * 2.8;
   }
-  const prob = clamp(species.bite_rate * baitMult * pacingMult * cfg.biteCheckIntervalSec, 0, 0.98);
+  const prob = clamp(
+    species.bite_rate * baitMult * sweetMult * pacingMult * cfg.biteCheckIntervalSec,
+    0,
+    0.98,
+  );
   return rngRoll < prob;
 }
 
@@ -364,6 +455,22 @@ function pickWeightedSpecies(rng: SeededRng): SpeciesDefinition {
   return SPECIES_LIST[0]!;
 }
 
+function spawnSweetSpot(state: PancingState): SweetSpotRipple {
+  const cfg = state.config;
+  const waterSpan = cfg.waterMaxY - cfg.waterMinY;
+  const x = state.rng.range(130, cfg.worldWidth - 130);
+  const y = cfg.waterMinY + state.rng.range(0.24, 0.82) * waterSpan;
+  return {
+    id: state.nextSweetSpotId++,
+    x,
+    y,
+    radius: cfg.sweetSpotRadius,
+    lifeSec: cfg.sweetSpotLifeSec,
+    maxLifeSec: cfg.sweetSpotLifeSec,
+    bonusPoints: cfg.sweetSpotBonusPoints,
+  };
+}
+
 function spawnFishAgent(
   state: PancingState,
   species: SpeciesDefinition,
@@ -396,6 +503,8 @@ function spawnFishAgent(
     bossContributions: {},
     alive: true,
     bossLifeSec: isBoss ? cfg.bossDurationSec : 0,
+    jumpPhase: 0,
+    jumpCooldownSec: state.rng.range(1.1, 2.4),
   };
 }
 
@@ -404,6 +513,9 @@ function resetPlayerLine(p: FisherPlayer, notice = ''): void {
   p.phaseTimerSec = 0;
   p.waitElapsedSec = 0;
   p.biteCheckTimerSec = 0;
+  p.biteElapsedSec = 0;
+  p.sweetSpotCast = false;
+  p.quickStrikeBonus = false;
   p.targetFishId = null;
   p.tension = 0;
   p.redZoneSec = 0;
@@ -417,6 +529,7 @@ function resetPlayerLine(p: FisherPlayer, notice = ''): void {
 function setupRound(state: PancingState): void {
   const cfg = state.config;
   state.fish = [];
+  state.sweetSpots = [];
   state.bossSpawnedThisRound = false;
   state.roundElapsedSec = 0;
   state.timeRemainingSec = cfg.roundDurationSec;
@@ -435,14 +548,21 @@ function setupRound(state: PancingState): void {
     p.baitLockedForRound = false;
     p.lastCatch = null;
     p.lastNotice = 'Geser ke atas untuk lempar kail!';
+    p.mood = 'chill';
+    p.moodOverride = null;
+    p.moodOverrideTimerSec = 0;
+    p.bubbleText = '';
+    p.bubbleTimerSec = 0;
     resetPlayerLine(p);
   });
 
   for (let i = 0; i < cfg.targetFishCount; i += 1) {
     state.fish.push(spawnFishAgent(state, pickWeightedSpecies(state.rng), false));
   }
+  for (let i = 0; i < cfg.sweetSpotCount; i += 1) {
+    state.sweetSpots.push(spawnSweetSpot(state));
+  }
 
-  // Boss-focused mode spawns Ikan Raksasa early (after 8s)
   state.pelikan = {
     phase: 'idle',
     timerSec: 0,
@@ -478,11 +598,13 @@ export function createPancingState(
   options: {
     mode?: PancingModeId;
     preset?: PancingPresetId;
+    venue?: PancingVenueId;
     configOverrides?: Partial<PancingRusuhConfig>;
   } = {},
 ): PancingState {
   const preset = options.preset ?? 'normal';
   const mode = options.mode ?? 'lomba';
+  const venue = options.venue ?? 'dermaga_senja';
   const config = buildPancingConfig(preset, options.configOverrides);
   const rng = createSeededRng(seed);
 
@@ -508,6 +630,9 @@ export function createPancingState(
     castStartY: config.dockY,
     castTargetX: 600,
     castTargetY: 360,
+    sweetSpotCast: false,
+    biteElapsedSec: 0,
+    quickStrikeBonus: false,
     targetFishId: null,
     tension: 0,
     redZoneSec: 0,
@@ -515,11 +640,18 @@ export function createPancingState(
     rodDir: 0,
     lastNotice: '',
     lastCatch: null,
+    mood: 'chill',
+    moodOverride: null,
+    moodOverrideTimerSec: 0,
+    bubbleText: '',
+    bubbleTimerSec: 0,
     roundScore: 0,
     totalScore: 0,
     catches: [],
     lostFish: 0,
     pelicansScared: 0,
+    quickStrikes: 0,
+    sweetSpotHits: 0,
   }));
 
   const state: PancingState = {
@@ -527,6 +659,7 @@ export function createPancingState(
     tick: 0,
     mode,
     preset,
+    venue,
     config,
     rng,
     phase: config.countdownSec > 0 ? 'countdown' : 'playing',
@@ -541,6 +674,8 @@ export function createPancingState(
     fish: [],
     nextFishId: 1,
     bossSpawnedThisRound: false,
+    sweetSpots: [],
+    nextSweetSpotId: 1,
     pelikan: { phase: 'idle', timerSec: 0, cooldownSec: Infinity, targetPlayerId: null, x: -80, y: 40, startX: -80, startY: 40 },
     ubur: { phase: 'idle', timerSec: 0, cooldownSec: Infinity, fromLeft: true, x: -60, y: 380, vx: 90, baseY: 380 },
     ombak: { phase: 'idle', timerSec: 0, cooldownSec: Infinity, dir: 1, waveX: 0 },
@@ -557,6 +692,7 @@ export function selectBaitPure(state: PancingState, playerId: string, bait: Bait
   if (!p || p.baitLockedForRound) return false;
   if (state.phase !== 'countdown' && p.phase !== 'idle_cast') return false;
   p.bait = bait;
+  setBubble(p, bait === 'udang' ? '🦐 Umpan Udang!' : bait === 'roti' ? '🍞 Umpan Roti!' : '🪱 Umpan Cacing!', 1.2);
   return true;
 }
 
@@ -587,9 +723,47 @@ export function castLinePure(
   p.bobberY = p.castStartY;
   p.phase = 'casting';
   p.phaseTimerSec = cfg.castAnimSec;
-  p.lastNotice = 'Melempar kail...';
+  p.sweetSpotCast = false;
+  p.quickStrikeBonus = false;
+  p.biteElapsedSec = 0;
 
-  events.push({ type: 'line_cast', playerId, x: p.castTargetX, y: p.castTargetY });
+  // Check Sweet-Spot Golden Ripple hit!
+  let hitSpotIndex = -1;
+  for (let i = 0; i < state.sweetSpots.length; i += 1) {
+    const sp = state.sweetSpots[i]!;
+    if (Math.hypot(p.castTargetX - sp.x, p.castTargetY - sp.y) <= sp.radius) {
+      hitSpotIndex = i;
+      break;
+    }
+  }
+
+  if (hitSpotIndex >= 0) {
+    const spot = state.sweetSpots[hitSpotIndex]!;
+    state.sweetSpots.splice(hitSpotIndex, 1);
+    p.sweetSpotCast = true;
+    p.sweetSpotHits += 1;
+    p.lastNotice = `🎯 LEMPARAN EMAS! +${spot.bonusPoints} Bonus & Gigitan Cepat!`;
+    setBubble(p, '🎯 PAS EMAS!', 1.8);
+    setMoodOverride(p, 'happy', 0.9);
+    events.push({
+      type: 'sweet_spot_cast',
+      playerId,
+      x: p.castTargetX,
+      y: p.castTargetY,
+      bonusPoints: spot.bonusPoints,
+    });
+  } else {
+    p.lastNotice = 'Melempar kail...';
+    setBubble(p, 'Wuuush! 🎣', 0.9);
+  }
+
+  events.push({
+    type: 'line_cast',
+    playerId,
+    x: p.castTargetX,
+    y: p.castTargetY,
+    sweetSpot: p.sweetSpotCast,
+  });
   return events;
 }
 
@@ -603,6 +777,8 @@ export function strikeHookPure(state: PancingState, playerId: string): PancingSi
   if (!fish) {
     resetPlayerLine(p, 'Ikan keburu kabur!');
     p.lostFish += 1;
+    setMoodOverride(p, 'panic', 1.1);
+    setBubble(p, '😭 KABUR!', 1.3);
     events.push({ type: 'strike_miss', playerId });
     return events;
   }
@@ -612,6 +788,7 @@ export function strikeHookPure(state: PancingState, playerId: string): PancingSi
     resetPlayerLine(p, 'Keduluan pemain lain!');
     p.phase = 'waiting';
     p.phaseTimerSec = state.config.waitTimeoutSec;
+    setBubble(p, 'Eh keduluan!', 1.2);
     return events;
   }
 
@@ -629,13 +806,30 @@ export function strikeHookPure(state: PancingState, playerId: string): PancingSi
     }
   }
 
+  const cfg = state.config;
+  const quickStrike = p.biteElapsedSec <= cfg.quickStrikeWindowSec;
+  p.quickStrikeBonus = quickStrike;
+
+  if (quickStrike) {
+    p.quickStrikes += 1;
+    const pct = fish.isBoss ? cfg.quickStrikeBossStaminaPct : cfg.quickStrikeStaminaPct;
+    const burst = fish.maxStamina * pct;
+    fish.stamina = Math.max(1, fish.stamina - burst);
+    if (fish.isBoss) {
+      fish.bossContributions[playerId] = (fish.bossContributions[playerId] ?? 0) + burst;
+    }
+  }
+
   p.phase = 'reeling';
-  p.phaseTimerSec = state.config.reelTimeoutSec;
-  p.tension = 0.32;
+  p.phaseTimerSec = cfg.reelTimeoutSec;
+  p.tension = quickStrike ? 0.44 : 0.32;
   p.redZoneSec = 0;
   p.reelingHeld = false;
   p.rodDir = 0;
-  p.lastNotice = `Kait kena ${fish.species.name}!`;
+  p.lastNotice = quickStrike
+    ? `⚡ REFLEKS KILAT! Kait kena ${fish.species.name}!`
+    : `Kait kena ${fish.species.name}!`;
+  setBubble(p, quickStrike ? '⚡ KILAT!!' : '💪 KENA!', 1.4);
 
   events.push({
     type: 'strike_hit',
@@ -643,6 +837,7 @@ export function strikeHookPure(state: PancingState, playerId: string): PancingSi
     fishId: fish.id,
     speciesName: fish.species.name,
     isBoss: fish.isBoss,
+    quickStrike,
   });
   return events;
 }
@@ -675,6 +870,8 @@ export function scarePelikanPure(state: PancingState, playerId: string): Pancing
     if (p) {
       p.pelicansScared += 1;
       p.lastNotice = '🦅 Pelikan berhasil diusir!';
+      setMoodOverride(p, 'happy', 0.9);
+      setBubble(p, '😎 HUS HUS!', 1.4);
     }
     events.push({ type: 'pelikan_scared', playerId });
   }
@@ -700,10 +897,12 @@ function snapPlayerLine(
   unhookPlayerFromFish(state, p);
   p.lostFish += 1;
   resetPlayerLine(p, reason);
+  setMoodOverride(p, 'panic', 1.35);
+  setBubble(p, reason.includes('Pelikan') ? '🦅 DICURI!' : reason.includes('Ubur') ? '🪼 KESETRUM!' : '💥 PUTUS!', 1.5);
   events.push({ type: 'line_snap', playerId: p.playerId, reason, x: bx, y: by });
 }
 
-function stepFishPopulation(state: PancingState, dt: number): void {
+function stepFishPopulation(state: PancingState, dt: number, events: PancingSimEvent[]): void {
   const cfg = state.config;
 
   // Respawn to keep target population alive
@@ -715,6 +914,10 @@ function stepFishPopulation(state: PancingState, dt: number): void {
   for (const fish of state.fish) {
     if (!fish.alive) continue;
 
+    if (fish.jumpPhase > 0) {
+      fish.jumpPhase = Math.max(0, fish.jumpPhase - dt * 1.55);
+    }
+
     if (fish.isBoss) {
       fish.bossLifeSec -= dt;
       if (fish.bossLifeSec <= 0 && fish.hookedByPlayerIds.length === 0) {
@@ -723,7 +926,7 @@ function stepFishPopulation(state: PancingState, dt: number): void {
       }
     }
 
-    // Update pull direction during reel fight
+    // Update pull direction & dramatic surface breaching during reel fight
     if (fish.hookedByPlayerIds.length > 0) {
       fish.pullDirTimerSec -= dt;
       if (fish.pullDirTimerSec <= 0) {
@@ -731,9 +934,30 @@ function stepFishPopulation(state: PancingState, dt: number): void {
         const dirs: FishPullDir[] = [-1, 0, 1];
         fish.pullDir = dirs[state.rng.int(0, 2)]!;
       }
+
+      if (!fish.species.isJunk) {
+        fish.jumpCooldownSec -= dt;
+        if (fish.jumpCooldownSec <= 0 && fish.jumpPhase <= 0) {
+          fish.jumpPhase = 1.0;
+          fish.jumpCooldownSec = state.rng.range(1.6, 3.1);
+          events.push({
+            type: 'fish_jump',
+            fishId: fish.id,
+            playerId: fish.hookedByPlayerIds[0]!,
+            x: fish.x,
+            y: fish.y,
+            isBoss: fish.isBoss,
+          });
+        }
+      }
+
       // Subtle struggling motion around hooked area
       fish.x = clamp(fish.x + fish.pullDir * fish.species.speed * 0.45 * dt, 40, cfg.worldWidth - 40);
-      fish.y = clamp(fish.y + Math.sin(state.tick * 0.25 + fish.id) * 18 * dt, cfg.waterMinY + 12, cfg.waterMaxY - 12);
+      fish.y = clamp(
+        fish.y + Math.sin(state.tick * 0.25 + fish.id) * 18 * dt,
+        cfg.waterMinY + 12,
+        cfg.waterMaxY - 12,
+      );
       continue;
     }
 
@@ -793,6 +1017,19 @@ function stepFishPopulation(state: PancingState, dt: number): void {
   }
 }
 
+function stepSweetSpots(state: PancingState, dt: number): void {
+  const cfg = state.config;
+  for (let i = state.sweetSpots.length - 1; i >= 0; i -= 1) {
+    state.sweetSpots[i]!.lifeSec -= dt;
+    if (state.sweetSpots[i]!.lifeSec <= 0) {
+      state.sweetSpots.splice(i, 1);
+    }
+  }
+  while (state.sweetSpots.length < cfg.sweetSpotCount) {
+    state.sweetSpots.push(spawnSweetSpot(state));
+  }
+}
+
 export function stepHazardsPure(
   state: PancingState,
   dt: number,
@@ -816,6 +1053,7 @@ export function stepHazardsPure(
           pel.startY = 36;
           pel.x = pel.startX;
           pel.y = pel.startY;
+          setBubble(target, '🦅 AWAS PELIKAN!', 1.8);
           events.push({ type: 'pelikan_telegraph', targetPlayerId: target.playerId });
         } else {
           pel.cooldownSec = 3.0; // Retry soon when someone reels
@@ -1003,6 +1241,13 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
       state.lastCountdownInteger = 0;
       events.push({ type: 'round_go', round: state.round });
     }
+    for (const p of state.players) {
+      if (p.bubbleTimerSec > 0) {
+        p.bubbleTimerSec = Math.max(0, p.bubbleTimerSec - dt);
+        if (p.bubbleTimerSec <= 0) p.bubbleText = '';
+      }
+      p.mood = computeFisherMoodPure(p, state);
+    }
     return events;
   }
 
@@ -1031,13 +1276,22 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
     events.push({ type: 'boss_spawned', x: boss.x, y: boss.y });
   }
 
-  // Step fish steering & hazards
-  stepFishPopulation(state, dt);
+  // Step fish steering, sweet spots & hazards
+  stepFishPopulation(state, dt, events);
+  stepSweetSpots(state, dt);
   stepHazardsPure(state, dt, events);
 
   // Step each player's fishing state machine
   for (const p of state.players) {
     p.approachTickCooldownSec = Math.max(0, p.approachTickCooldownSec - dt);
+    if (p.moodOverrideTimerSec > 0) {
+      p.moodOverrideTimerSec = Math.max(0, p.moodOverrideTimerSec - dt);
+      if (p.moodOverrideTimerSec <= 0) p.moodOverride = null;
+    }
+    if (p.bubbleTimerSec > 0) {
+      p.bubbleTimerSec = Math.max(0, p.bubbleTimerSec - dt);
+      if (p.bubbleTimerSec <= 0) p.bubbleText = '';
+    }
 
     if (p.phase === 'casting') {
       p.phaseTimerSec -= dt;
@@ -1049,8 +1303,18 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
         p.phaseTimerSec = cfg.waitTimeoutSec;
         p.waitElapsedSec = 0;
         p.biteCheckTimerSec = 0.1;
-        p.lastNotice = 'Menunggu ikan menggigit...';
+        p.lastNotice = p.sweetSpotCast
+          ? '✨ Di Riak Emas! Menunggu gigitan...'
+          : 'Menunggu ikan menggigit...';
+        events.push({
+          type: 'bobber_landed',
+          playerId: p.playerId,
+          x: p.bobberX,
+          y: p.bobberY,
+          sweetSpot: p.sweetSpotCast,
+        });
       }
+      p.mood = computeFisherMoodPure(p, state);
       continue;
     }
 
@@ -1059,6 +1323,7 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
       p.phaseTimerSec -= dt;
       if (p.phaseTimerSec <= 0) {
         resetPlayerLine(p, 'Umpan ditarik ulang!');
+        p.mood = computeFisherMoodPure(p, state);
         continue;
       }
 
@@ -1075,7 +1340,11 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
           if (!f.alive) continue;
           if (!f.isBoss && f.hookedByPlayerIds.length > 0) continue;
           const d = Math.hypot(f.x - p.bobberX, f.y - p.bobberY);
-          const effectiveBiteR = f.isBoss ? cfg.biteRadius * 1.45 : cfg.biteRadius;
+          const effectiveBiteR = f.isBoss
+            ? cfg.biteRadius * 1.45
+            : p.sweetSpotCast
+              ? cfg.biteRadius * 1.2
+              : cfg.biteRadius;
           if (d <= effectiveBiteR && d < closestDist) {
             closestDist = d;
             closestFish = f;
@@ -1106,11 +1375,22 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
 
         if (closestFish) {
           const roll = state.rng.next();
-          if (resolveBiteRollPure(closestFish.species, p.bait, p.waitElapsedSec, roll, cfg)) {
+          if (
+            resolveBiteRollPure(
+              closestFish.species,
+              p.bait,
+              p.waitElapsedSec,
+              roll,
+              cfg,
+              p.sweetSpotCast,
+            )
+          ) {
             p.phase = 'biting';
             p.phaseTimerSec = cfg.strikeWindowSec;
+            p.biteElapsedSec = 0;
             p.targetFishId = closestFish.id;
             p.lastNotice = '⚡ STRIKE! TAP TARIK!';
+            setBubble(p, '⚡ STRIKE!!', 1.2);
             events.push({
               type: 'fish_bite',
               playerId: p.playerId,
@@ -1120,6 +1400,7 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
             });
           } else if (p.approachTickCooldownSec <= 0) {
             p.approachTickCooldownSec = 0.85;
+            if (!p.bubbleText) setBubble(p, 'Sst... gerak!', 0.85);
             events.push({ type: 'fish_approach', playerId: p.playerId });
           }
         } else if (approaching && p.approachTickCooldownSec <= 0) {
@@ -1127,23 +1408,29 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
           events.push({ type: 'fish_approach', playerId: p.playerId });
         }
       }
+      p.mood = computeFisherMoodPure(p, state);
       continue;
     }
 
     if (p.phase === 'biting') {
+      p.biteElapsedSec += dt;
       p.phaseTimerSec -= dt;
       const fish = state.fish.find((f) => f.id === p.targetFishId && f.alive);
       if (!fish || (!fish.isBoss && fish.hookedByPlayerIds.length > 0)) {
         p.phase = 'waiting';
         p.targetFishId = null;
         p.phaseTimerSec = cfg.waitTimeoutSec;
+        p.mood = computeFisherMoodPure(p, state);
         continue;
       }
       if (p.phaseTimerSec <= 0) {
         p.lostFish += 1;
         resetPlayerLine(p, 'Telat tarik! Ikan kabur...');
+        setMoodOverride(p, 'panic', 1.2);
+        setBubble(p, '😭 TELAT!', 1.3);
         events.push({ type: 'strike_miss', playerId: p.playerId });
       }
+      p.mood = computeFisherMoodPure(p, state);
       continue;
     }
 
@@ -1152,10 +1439,12 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
       const fish = state.fish.find((f) => f.id === p.targetFishId && f.alive);
       if (!fish) {
         resetPlayerLine(p);
+        p.mood = computeFisherMoodPure(p, state);
         continue;
       }
       if (p.phaseTimerSec <= 0) {
         snapPlayerLine(state, p, 'Ikan terlalu lama ditarik — lepas!', events);
+        p.mood = computeFisherMoodPure(p, state);
         continue;
       }
 
@@ -1187,11 +1476,13 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
       }
 
       if (prevTension < cfg.redZoneThreshold && p.tension >= cfg.redZoneThreshold) {
+        setBubble(p, '😱 AWAS PUTUS!', 1.0);
         events.push({ type: 'near_snap', playerId: p.playerId });
       }
 
       if (step.snapped) {
         snapPlayerLine(state, p, '💥 Senar putus! Terlalu tegang!', events);
+        p.mood = computeFisherMoodPure(p, state);
         continue;
       }
 
@@ -1209,17 +1500,23 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
             const pl = state.players.find((x) => x.playerId === pid);
             if (!pl) continue;
             contributors.push(pl.name);
+            const bonus =
+              (pl.sweetSpotCast ? cfg.sweetSpotBonusPoints : 0) +
+              (pl.quickStrikeBonus ? cfg.quickStrikeBonusPoints : 0);
+            const totalReward = reward + bonus;
             const rec: CaughtFishRecord = {
               speciesId: fish.species.id,
               speciesName: fish.species.name,
               icon: fish.species.icon,
               sizeCm: fish.sizeCm,
-              value: reward,
+              value: totalReward,
               round: state.round,
               isBoss: true,
               isJunk: false,
+              sweetSpotBonus: pl.sweetSpotCast,
+              quickStrikeBonus: pl.quickStrikeBonus,
             };
-            pl.roundScore += reward;
+            pl.roundScore += totalReward;
             pl.catches.push(rec);
             pl.lastCatch = rec;
             pl.phase = 'catch_popup';
@@ -1227,8 +1524,16 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
             pl.targetFishId = null;
             pl.reelingHeld = false;
             pl.tension = 0;
-            pl.lastNotice = `🐋 Boss! +${reward} poin!`;
-            events.push({ type: 'fish_caught', playerId: pl.playerId, record: rec, x: fish.x, y: fish.y });
+            pl.lastNotice = `🐋 Boss! +${totalReward} poin!`;
+            setBubble(pl, '🐋 MONSTER!!', 1.8);
+            pl.mood = 'happy';
+            events.push({
+              type: 'fish_caught',
+              playerId: pl.playerId,
+              record: rec,
+              x: fish.x,
+              y: fish.y,
+            });
           }
           events.push({
             type: 'boss_caught',
@@ -1238,15 +1543,22 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
             y: fish.y,
           });
         } else {
+          const isBonusEligible = !fish.species.isJunk;
+          const sweetPts = isBonusEligible && p.sweetSpotCast ? cfg.sweetSpotBonusPoints : 0;
+          const quickPts = isBonusEligible && p.quickStrikeBonus ? cfg.quickStrikeBonusPoints : 0;
+          const finalValue = fish.species.value + sweetPts + quickPts;
+
           const rec: CaughtFishRecord = {
             speciesId: fish.species.id,
             speciesName: fish.species.name,
             icon: fish.species.icon,
             sizeCm: fish.sizeCm,
-            value: fish.species.value,
+            value: finalValue,
             round: state.round,
             isBoss: false,
             isJunk: fish.species.isJunk,
+            sweetSpotBonus: sweetPts > 0,
+            quickStrikeBonus: quickPts > 0,
           };
           p.roundScore = Math.max(0, p.roundScore + rec.value);
           p.catches.push(rec);
@@ -1256,10 +1568,36 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
           p.targetFishId = null;
           p.reelingHeld = false;
           p.tension = 0;
-          p.lastNotice = `${rec.icon} ${rec.speciesName} (${rec.sizeCm}cm) ${rec.value >= 0 ? `+${rec.value}` : rec.value}!`;
-          events.push({ type: 'fish_caught', playerId: p.playerId, record: rec, x: p.bobberX, y: p.bobberY });
+
+          const bonusTag =
+            sweetPts > 0 && quickPts > 0
+              ? ' (🎯+⚡)'
+              : sweetPts > 0
+                ? ' (🎯 Emas!)'
+                : quickPts > 0
+                  ? ' (⚡ Kilat!)'
+                  : '';
+          p.lastNotice = `${rec.icon} ${rec.speciesName} (${rec.sizeCm}cm) ${rec.value >= 0 ? `+${rec.value}` : rec.value}${bonusTag}!`;
+          setBubble(
+            p,
+            rec.isJunk
+              ? '🩴 YAH SAMPAH!'
+              : rec.value >= 120
+                ? '✨ JACKPOT!!'
+                : '🎉 MANTAP!',
+            1.6,
+          );
+          p.mood = rec.isJunk ? 'panic' : 'happy';
+          events.push({
+            type: 'fish_caught',
+            playerId: p.playerId,
+            record: rec,
+            x: p.bobberX,
+            y: p.bobberY,
+          });
         }
       }
+      p.mood = computeFisherMoodPure(p, state);
       continue;
     }
 
@@ -1268,7 +1606,11 @@ export function stepPancingSimulation(state: PancingState, dt: number): PancingS
       if (p.phaseTimerSec <= 0) {
         resetPlayerLine(p, 'Siap lempar lagi!');
       }
+      p.mood = computeFisherMoodPure(p, state);
+      continue;
     }
+
+    p.mood = computeFisherMoodPure(p, state);
   }
 
   if (state.timeRemainingSec <= 0) {
@@ -1284,10 +1626,14 @@ export function buildPancingSummary(state: PancingState): PancingMatchSummary {
   let palingSial: FisherPlayer | null = null;
   let biggestFish: PancingMatchSummary['biggestFish'] = null;
   let mostFish: PancingMatchSummary['mostFish'] = null;
+  let quickStrikesTotal = 0;
+  let sweetSpotTotal = 0;
 
   for (const p of state.players) {
     catchesByPlayer[p.playerId] = [...p.catches];
     const realFishCount = p.catches.filter((c) => !c.isJunk).length;
+    quickStrikesTotal += p.quickStrikes;
+    sweetSpotTotal += p.sweetSpotHits;
 
     if (!raja || p.totalScore > raja.totalScore) raja = p;
     if (p.lostFish > 0 && (!palingSial || p.lostFish > palingSial.lostFish)) {
@@ -1317,6 +1663,7 @@ export function buildPancingSummary(state: PancingState): PancingMatchSummary {
   return {
     mode: state.mode,
     preset: state.preset,
+    venue: state.venue,
     rounds: state.roundsHistory,
     sharedWin,
     rajaMancingName: raja?.name ?? null,
@@ -1327,6 +1674,8 @@ export function buildPancingSummary(state: PancingState): PancingMatchSummary {
     mostFish,
     catchesByPlayer,
     coopBestStars,
+    quickStrikesTotal,
+    sweetSpotTotal,
   };
 }
 
@@ -1359,6 +1708,7 @@ export function replayPancingMatch(
   options: {
     mode?: PancingModeId;
     preset?: PancingPresetId;
+    venue?: PancingVenueId;
     configOverrides?: Partial<PancingRusuhConfig>;
   },
   inputLog: readonly LoggedPancingInput[],

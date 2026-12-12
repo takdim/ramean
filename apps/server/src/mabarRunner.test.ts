@@ -11,6 +11,8 @@ import type {
 } from '@ramean/shared';
 import { createRameanServer } from './index';
 import type { KartuWarnaView } from '../../../games-mabar/kartu-warna/index';
+import type { SiapaCepuView } from '../../../games-mabar/siapa-cepu/index';
+import type { JinakBomView } from '../../../games-mabar/jinak-bom/index';
 import type { TebakAngkaView } from '../../../games-mabar/tebak-angka/index';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -266,5 +268,97 @@ describe('Mabar HP authoritative server runner', () => {
       await new Promise((r) => setTimeout(r, 120));
     }
     expect(server.mabarRunner.getActionLog(code).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('runs Siapa Cepu? with secret word isolation and Jinak Bom with asymmetric views and preserved countdown deadline', async () => {
+    const { url } = await startServer({ botDelayMs: 40, turnTimeoutOverrideMs: 12000 });
+    const vip = await connectClient(url);
+    const p2 = await connectClient(url);
+    cleanups.push(() => vip.disconnect(), () => p2.disconnect());
+
+    const created = await new Promise<MabarCreateResponse>((resolve) =>
+      vip.emit('mabar:create', { name: 'Raka', avatar: 'ceria', gameId: 'siapa-cepu' }, resolve),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { code } = created;
+
+    const joined2 = await new Promise<PlayerJoinResponse>((resolve) =>
+      p2.emit('player:join', { code, name: 'Mila', avatar: 'centil' }, resolve),
+    );
+    expect(joined2.ok).toBe(true);
+    await new Promise<SimpleAck>((resolve) => vip.emit('mabar:add_bot', { code }, resolve));
+
+    // Start Siapa Cepu? (3 players: 2 humans + 1 bot)
+    const cepuV1P = nextView(vip);
+    const cepuV2P = nextView(p2);
+    const cepuStart = await new Promise<SimpleAck>((resolve) =>
+      vip.emit('mabar:start', { code, gameId: 'siapa-cepu' }, resolve),
+    );
+    expect(cepuStart.ok).toBe(true);
+
+    const [cepu1, cepu2] = await Promise.all([cepuV1P, cepuV2P]);
+    expect(cepu1.gameId).toBe('siapa-cepu');
+    const cView1 = cepu1.view as SiapaCepuView;
+    const cView2 = cepu2.view as SiapaCepuView;
+    expect(cView1.myWord).toBeTruthy();
+    expect(cView2.myWord).toBeTruthy();
+    expect(JSON.stringify(cepu1)).not.toContain('secretRoles');
+    expect(JSON.stringify(cepu1)).not.toContain('secretCivilianWord');
+
+    // Return to lobby and start Jinak Bom
+    await new Promise<SimpleAck>((resolve) => vip.emit('mabar:return_lobby', { code }, resolve));
+    const bomV1P = nextView(vip);
+    const bomV2P = nextView(p2);
+    const bomStart = await new Promise<SimpleAck>((resolve) =>
+      vip.emit('mabar:start', { code, gameId: 'jinak-bom' }, resolve),
+    );
+    expect(bomStart.ok).toBe(true);
+
+    const [bom1, bom2] = await Promise.all([bomV1P, bomV2P]);
+    expect(bom1.gameId).toBe('jinak-bom');
+    const bView1 = bom1.view as JinakBomView;
+    const bView2 = bom2.view as JinakBomView;
+
+    // Starts in briefing phase (no bomb leaked yet) with 1 Technician + 1 Expert
+    expect(bView1.phase).toBe('briefing');
+    expect(bView1.bomb).toBeNull();
+    expect(bView2.bomb).toBeNull();
+    const roles = [bView1.role, bView2.role].sort();
+    expect(roles).toEqual(['expert', 'technician']);
+    const techSocket = bView1.role === 'technician' ? vip : p2;
+    const expertSocket = bView1.role === 'expert' ? vip : p2;
+
+    // Open briefcase from briefing -> Technician gets bomb, Expert stays strictly isolated
+    const activeTechP = nextView(techSocket);
+    const activeExpertP = nextView(expertSocket);
+    const openAck = await new Promise<SimpleAck>((resolve) =>
+      techSocket.emit('mabar:action', { code, action: { type: 'start_mission' } }, resolve),
+    );
+    expect(openAck.ok).toBe(true);
+    const [techPayload, expertPayload] = await Promise.all([activeTechP, activeExpertP]);
+
+    expect((techPayload.view as JinakBomView).phase).toBe('active');
+    expect((techPayload.view as JinakBomView).bomb).not.toBeNull();
+    expect((expertPayload.view as JinakBomView).bomb).toBeNull();
+    expect((expertPayload.view as JinakBomView).manualAccess).toBe(true);
+
+    // Radio ping from Expert preserves the exact bomb countdown deadline (shared-epoch timer!)
+    const initialDeadline = techPayload.turnDeadlineAt;
+    expect(initialDeadline).not.toBeNull();
+    const afterPingP = nextView(techSocket);
+    const pingAck = await new Promise<SimpleAck>((resolve) =>
+      expertSocket.emit(
+        'mabar:action',
+        { code, action: { type: 'radio_ping', text: 'Cek baterai berapa?' } },
+        resolve,
+      ),
+    );
+    expect(pingAck.ok).toBe(true);
+    const afterPing = await afterPingP;
+    expect(afterPing.turnDeadlineAt).toBe(initialDeadline);
+    expect((afterPing.view as JinakBomView).radioLog.some((m) => m.text.includes('baterai'))).toBe(
+      true,
+    );
   });
 });

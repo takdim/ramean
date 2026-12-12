@@ -213,4 +213,57 @@ describe('Coret Cepat simulation lifecycle', () => {
     expect(sfx).toContain('fanfare');
     expect(feedbacks.some((f) => f.payload.type === 'draw:state')).toBe(true);
   });
+
+  it('supports manual eraser strokes with larger width alongside normal strokes, undo, and clear', () => {
+    const sim = new CoretCepatSimulation(
+      {
+        sendFeedback: () => {},
+        playSfx: () => {},
+        onComplete: () => {},
+      },
+      () => 0.4,
+    );
+    sim.start(MOCK_PLAYERS, 'campuran', 'normal');
+    for (let i = 0; i < 16; i += 1) sim.update(0.2);
+    const drawerId = sim.currentDrawerId!;
+    sim.onInput(drawerId, { type: 'draw', action: 'pick_word', wordIndex: 0 });
+    expect(sim.phase).toBe('drawing');
+
+    sim.onInput(drawerId, {
+      type: 'draw',
+      action: 'stroke',
+      strokeId: 'brush-1',
+      color: '#EF4444',
+      size: 0.015,
+      points: [
+        [0.2, 0.2],
+        [0.5, 0.5],
+      ],
+      isStart: true,
+    });
+    sim.onInput(drawerId, {
+      type: 'draw',
+      action: 'stroke',
+      strokeId: 'eraser-1',
+      color: '#FFFFFF',
+      size: 0.062,
+      isEraser: true,
+      points: [
+        [0.3, 0.3],
+        [0.4, 0.4],
+      ],
+      isStart: true,
+    });
+
+    expect(sim.strokes.length).toBe(2);
+    expect(sim.strokes[0]!.isEraser).toBeUndefined();
+    expect(sim.strokes[1]!.isEraser).toBe(true);
+    expect(sim.strokes[1]!.color).toBe('#FFFFFF');
+    expect(sim.strokes[1]!.size).toBeCloseTo(0.062, 3);
+
+    sim.onInput(drawerId, { type: 'draw', action: 'undo' });
+    expect(sim.strokes.length).toBe(1);
+    sim.onInput(drawerId, { type: 'draw', action: 'clear' });
+    expect(sim.strokes.length).toBe(0);
+  });
 });

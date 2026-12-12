@@ -5,6 +5,7 @@ import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
 import { TopBar } from '../components/TopBar';
 import { SiteFooter } from '../components/SiteFooter';
 import { BlobAvatar } from '../components/BlobAvatar';
+import { GamePreviewThumb } from '../components/GamePreviewThumb';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 import { playCue, unlockAudio } from '../lib/audio';
 
@@ -301,10 +302,16 @@ export function LandingPage() {
                 {games.map((game) => (
                   <div
                     key={game.meta.id}
-                    className="brutal-card p-6 flex flex-col justify-between gap-4"
+                    className="group brutal-card p-5 flex flex-col justify-between gap-4"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="space-y-3">
+                      <GamePreviewThumb
+                        gameId={game.meta.id}
+                        title={game.meta.name}
+                        badge={game.meta.badge}
+                        accentColor={game.meta.accentColor}
+                      />
+                      <div className="flex items-center justify-between gap-2">
                         <span
                           className="brutal-pill px-3 py-1 text-xs text-ink"
                           style={{ backgroundColor: game.meta.accentColor }}
@@ -369,10 +376,16 @@ export function LandingPage() {
                 {mabarGames.map((game) => (
                   <div
                     key={game.id}
-                    className="brutal-card p-6 flex flex-col justify-between gap-4"
+                    className="group brutal-card p-5 flex flex-col justify-between gap-4"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="space-y-3">
+                      <GamePreviewThumb
+                        gameId={game.id}
+                        title={game.title}
+                        badge={game.badge}
+                        accentColor={game.accentColor}
+                      />
+                      <div className="flex items-center justify-between gap-2">
                         <span
                           className="brutal-pill px-3 py-1 text-xs text-ink"
                           style={{ backgroundColor: game.accentColor }}

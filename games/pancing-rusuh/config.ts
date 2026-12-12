@@ -2,8 +2,140 @@ import speciesRaw from './species.json';
 
 export type PancingPresetId = 'santai' | 'normal' | 'rusuh';
 export type PancingModeId = 'lomba' | 'kuota' | 'boss';
+export type PancingVenueId = 'dermaga_senja' | 'teluk_karang' | 'samudra_badai' | 'kolam_lampion';
 export type BaitId = 'cacing' | 'udang' | 'roti';
 export type FishSizeClass = 'small' | 'medium' | 'large' | 'boss';
+
+export interface PancingVenueMeta {
+  readonly id: PancingVenueId;
+  readonly label: string;
+  readonly badge: string;
+  readonly description: string;
+  readonly skyColor: number;
+  readonly fogColor: number;
+  readonly fogDensity: number;
+  readonly waterColor: number;
+  readonly waterDeepColor: number;
+  readonly seabedColor: number;
+  readonly foamColor: number;
+  readonly dockPlankColor: number;
+  readonly dockPostColor: number;
+  readonly sunColor: number;
+  readonly sunIntensity: number;
+  readonly hemiSkyColor: number;
+  readonly hemiGroundColor: number;
+  readonly hemiIntensity: number;
+  readonly waveAmp: number;
+  readonly waveSpeed: number;
+  readonly hasLightning: boolean;
+  readonly isNight: boolean;
+}
+
+export const PANCING_VENUES: Record<PancingVenueId, PancingVenueMeta> = {
+  dermaga_senja: {
+    id: 'dermaga_senja',
+    label: 'Dermaga Danau Senja',
+    badge: '🌅 Danau Senja',
+    description: 'Pohon pinus, lentera kayu hangat, dan air toska jernih di bawah langit senja.',
+    skyColor: 0xffa06b,
+    fogColor: 0xf4a278,
+    fogDensity: 0.0085,
+    waterColor: 0x1ca9c9,
+    waterDeepColor: 0x0b4f6c,
+    seabedColor: 0x134e5e,
+    foamColor: 0xfff1d6,
+    dockPlankColor: 0xb6723b,
+    dockPostColor: 0x6b3e1e,
+    sunColor: 0xffcf87,
+    sunIntensity: 1.65,
+    hemiSkyColor: 0xffc89c,
+    hemiGroundColor: 0x2b4c59,
+    hemiIntensity: 0.95,
+    waveAmp: 0.16,
+    waveSpeed: 1.45,
+    hasLightning: false,
+    isNight: false,
+  },
+  teluk_karang: {
+    id: 'teluk_karang',
+    label: 'Teluk Karang Tropis',
+    badge: '🏝️ Teluk Karang',
+    description: 'Pantai berpasir, terumbu karang warna-warni, perahu nelayan, dan air biru kristal.',
+    skyColor: 0x7dd3fc,
+    fogColor: 0xa5e8ff,
+    fogDensity: 0.0068,
+    waterColor: 0x22d3ee,
+    waterDeepColor: 0x0284c7,
+    seabedColor: 0xe6c993,
+    foamColor: 0xffffff,
+    dockPlankColor: 0xd9b382,
+    dockPostColor: 0x8b6844,
+    sunColor: 0xfff8dc,
+    sunIntensity: 1.85,
+    hemiSkyColor: 0xdbf4ff,
+    hemiGroundColor: 0x99d5c9,
+    hemiIntensity: 1.15,
+    waveAmp: 0.2,
+    waveSpeed: 1.65,
+    hasLightning: false,
+    isNight: false,
+  },
+  samudra_badai: {
+    id: 'samudra_badai',
+    label: 'Samudra Badai',
+    badge: '⛈️ Samudra Badai',
+    description: 'Langit badai dramatis, mercusuar berputar, kilat atmosferik, dan ombak 3D tinggi!',
+    skyColor: 0x24344d,
+    fogColor: 0x293b56,
+    fogDensity: 0.0115,
+    waterColor: 0x1e4a6d,
+    waterDeepColor: 0x0b1f36,
+    seabedColor: 0x0c1b2e,
+    foamColor: 0xdbeafe,
+    dockPlankColor: 0x5c4738,
+    dockPostColor: 0x362a22,
+    sunColor: 0x93c5fd,
+    sunIntensity: 1.15,
+    hemiSkyColor: 0x64748b,
+    hemiGroundColor: 0x0f172a,
+    hemiIntensity: 0.85,
+    waveAmp: 0.36,
+    waveSpeed: 2.35,
+    hasLightning: true,
+    isNight: true,
+  },
+  kolam_lampion: {
+    id: 'kolam_lampion',
+    label: 'Kolam Lampion Malam',
+    badge: '🏮 Kolam Lampion',
+    description: 'Dermaga bambu, lampion merah-emas mengapung, dan ikan koi bercahaya di bawah bulan.',
+    skyColor: 0x131b3a,
+    fogColor: 0x1a2448,
+    fogDensity: 0.0095,
+    waterColor: 0x115e6d,
+    waterDeepColor: 0x062733,
+    seabedColor: 0x08232c,
+    foamColor: 0xfde68a,
+    dockPlankColor: 0x8f5b34,
+    dockPostColor: 0x991b1b,
+    sunColor: 0xcbd5ff,
+    sunIntensity: 0.95,
+    hemiSkyColor: 0x4f46e5,
+    hemiGroundColor: 0x3b1d1d,
+    hemiIntensity: 0.78,
+    waveAmp: 0.1,
+    waveSpeed: 1.05,
+    hasLightning: false,
+    isNight: true,
+  },
+};
+
+export const PANCING_VENUE_LIST: readonly PancingVenueMeta[] = [
+  PANCING_VENUES.dermaga_senja,
+  PANCING_VENUES.teluk_karang,
+  PANCING_VENUES.samudra_badai,
+  PANCING_VENUES.kolam_lampion,
+];
 
 export interface SpeciesDefinition {
   readonly id: string;
@@ -146,6 +278,17 @@ export const PANCING_RUSUH_CONFIG = {
   preferredBaitBonus: 1.65,
   biteCheckIntervalSec: 0.25,
 
+  // Active Skill Bonuses (Sweet-Spot Ripples & Quick-Strike Reflex)
+  sweetSpotCount: 2,
+  sweetSpotRadius: 78,
+  sweetSpotLifeSec: 11.5,
+  sweetSpotBiteBoost: 1.85,
+  sweetSpotBonusPoints: 25,
+  quickStrikeWindowSec: 0.35,
+  quickStrikeStaminaPct: 0.22,
+  quickStrikeBossStaminaPct: 0.12,
+  quickStrikeBonusPoints: 15,
+
   // Tension & Reel physics
   reelTensionRiseBase: 0.44,
   reelTensionRelax: 0.48,
@@ -196,9 +339,10 @@ export function computeCoopQuota(playerCount: number): number {
   return Math.max(220, playerCount * 145);
 }
 
-// Host lobby mode & preset selection (zero protocol/interface change)
+// Host lobby mode, preset & 3D venue selection (zero protocol/interface change)
 let selectedPancingMode: PancingModeId = 'lomba';
 let selectedPancingPreset: PancingPresetId = 'normal';
+let selectedPancingVenue: PancingVenueId = 'dermaga_senja';
 
 export function getSelectedPancingMode(): PancingModeId {
   return selectedPancingMode;
@@ -214,4 +358,12 @@ export function getSelectedPancingPreset(): PancingPresetId {
 
 export function setSelectedPancingPreset(preset: PancingPresetId): void {
   selectedPancingPreset = preset;
+}
+
+export function getSelectedPancingVenue(): PancingVenueId {
+  return selectedPancingVenue;
+}
+
+export function setSelectedPancingVenue(venue: PancingVenueId): void {
+  selectedPancingVenue = venue;
 }

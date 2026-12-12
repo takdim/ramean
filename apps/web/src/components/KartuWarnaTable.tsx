@@ -434,10 +434,10 @@ export function KartuWarnaTable({
 
   // MAIN PLAYING TABLE (Matches design/kartu_warna_meja_permainan_giliran_kamu)
   return (
-    <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe overflow-x-hidden">
       {/* Top Status Bar: Round, Direction, Active Color, Settings */}
-      <header className="sticky top-0 z-30 bg-cream/95 border-b-[2.5px] border-ink px-3 py-2">
-        <div className="max-w-md mx-auto flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-cream/95 border-b-[2.5px] border-ink px-3 py-2 land:py-1">
+        <div className="max-w-md land:max-w-3xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="brutal-pill bg-white text-ink px-2.5 py-1 font-display text-xs">
               RONDE {view.round}
@@ -454,11 +454,11 @@ export function KartuWarnaTable({
               {activeColorStyle.emoji} {activeColorStyle.label}
             </span>
           </div>
-          <SettingsToggles compact />
+          <SettingsToggles compact showLandscape />
         </div>
       </header>
 
-      <main className="max-w-md mx-auto w-full px-3 pt-2.5 pb-4 flex flex-col gap-2.5 flex-1">
+      <main className="max-w-md land:max-w-3xl mx-auto w-full px-3 pt-2.5 pb-4 land:pt-1.5 land:pb-2 flex flex-col gap-2.5 land:gap-1.5 flex-1">
         {disconnected && (
           <div
             role="status"

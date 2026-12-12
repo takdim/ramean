@@ -1,5 +1,5 @@
 export type RiverId = 'citarik' | 'rawa' | 'lahar' | 'lampion' | 'nusantara';
-export type ArungModeId = 'kompak' | 'rebutan';
+export type ArungModeId = 'kompak' | 'rebutan' | 'solo';
 
 export interface ArungModeMeta {
   id: ArungModeId;
@@ -20,6 +20,12 @@ export const ARUNG_MODES: Record<ArungModeId, ArungModeMeta> = {
     label: 'Rebutan Harta',
     badge: '👑 Rebutan Harta',
     description: 'Satu perahu tapi saling sikut skor! Sabet peti harta, usir buaya, & jadi Kapten Sungai.',
+  },
+  solo: {
+    id: 'solo',
+    label: '1 Orang 1 Perahu',
+    badge: '🏎️ 1 Orang 1 Perahu',
+    description: 'Tiap pemain pegang perahu sendiri! Balapan salip-menyalip, kombo dayung turbo, senggol lawan, & jadi juara tercepat!',
   },
 };
 
@@ -144,7 +150,7 @@ export function getSelectedArungMode(): ArungModeId {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const saved = window.localStorage.getItem(MODE_STORAGE_KEY) as ArungModeId | null;
-      if (saved === 'kompak' || saved === 'rebutan') {
+      if (saved === 'kompak' || saved === 'rebutan' || saved === 'solo') {
         inMemoryMode = saved;
         return saved;
       }

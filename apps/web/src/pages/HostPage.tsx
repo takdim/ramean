@@ -29,21 +29,29 @@ import {
 } from '@games/dapur-rusuh/campaign';
 import {
   GIRING_BEBEK_PRESETS,
+  GIRING_FARM_LIST,
+  getSelectedGiringFarm,
   getSelectedGiringMode,
   getSelectedGiringPreset,
+  setSelectedGiringFarm,
   setSelectedGiringMode,
   setSelectedGiringPreset,
+  type GiringFarmId,
   type GiringModeId,
   type GiringPresetId,
 } from '@games/giring-bebek/config';
 import {
   PANCING_RUSUH_PRESETS,
+  PANCING_VENUE_LIST,
   getSelectedPancingMode,
   getSelectedPancingPreset,
+  getSelectedPancingVenue,
   setSelectedPancingMode,
   setSelectedPancingPreset,
+  setSelectedPancingVenue,
   type PancingModeId,
   type PancingPresetId,
+  type PancingVenueId,
 } from '@games/pancing-rusuh/config';
 import {
   CORET_CATEGORIES,
@@ -81,6 +89,46 @@ import {
   type RiverId,
 } from '@games/arung-jeram/config';
 import { ARUNG_RIVERS } from '@games/arung-jeram/levels';
+import {
+  DORONG_MODES,
+  getSelectedDorongArenaId,
+  getSelectedDorongMode,
+  setSelectedDorongArenaId,
+  setSelectedDorongMode,
+  type DorongArenaId,
+  type DorongModeId,
+} from '@games/dorong-dorongan/config';
+import { DORONG_ARENAS } from '@games/dorong-dorongan/levels';
+import {
+  RECEH_MODES,
+  getSelectedRecehMapId,
+  getSelectedRecehMode,
+  setSelectedRecehMapId,
+  setSelectedRecehMode,
+  type RecehMapId,
+  type RecehModeId,
+} from '@games/rebut-receh/config';
+import { RECEH_MAPS } from '@games/rebut-receh/levels';
+import {
+  TETRIS_MODES,
+  TETRIS_THEMES,
+  getSelectedTetrisMode,
+  getSelectedTetrisTheme,
+  setSelectedTetrisMode,
+  setSelectedTetrisTheme,
+  type TetrisModeId,
+  type TetrisThemeId,
+} from '@games/tetris-battle/config';
+import {
+  BOM_MODES,
+  getSelectedBomArenaId,
+  getSelectedBomMode,
+  setSelectedBomArenaId,
+  setSelectedBomMode,
+  type BomArenaId,
+  type BomModeId,
+} from '@games/bom-kampung/config';
+import { BOM_ARENAS } from '@games/bom-kampung/levels';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -96,6 +144,7 @@ import { SettingsToggles } from '../components/TopBar';
 import { QrCodeBox } from '../components/QrCodeBox';
 import { BlobAvatar } from '../components/BlobAvatar';
 import { ResultsPodium } from '../components/ResultsPodium';
+import { GamePreviewThumb } from '../components/GamePreviewThumb';
 
 const HOST_TOKEN_PREFIX = 'ramean:hostToken:';
 const HOST_STATE_PREFIX = 'ramean:hostState:';
@@ -185,10 +234,12 @@ export function HostPage() {
   );
   const [giringMode, setGiringMode] = useState<GiringModeId>(() => getSelectedGiringMode());
   const [giringPreset, setGiringPreset] = useState<GiringPresetId>(() => getSelectedGiringPreset());
+  const [giringFarm, setGiringFarm] = useState<GiringFarmId>(() => getSelectedGiringFarm());
   const [pancingMode, setPancingMode] = useState<PancingModeId>(() => getSelectedPancingMode());
   const [pancingPreset, setPancingPreset] = useState<PancingPresetId>(() =>
     getSelectedPancingPreset(),
   );
+  const [pancingVenue, setPancingVenue] = useState<PancingVenueId>(() => getSelectedPancingVenue());
   const [coretCategory, setCoretCategory] = useState<CoretCategoryId>(() =>
     getSelectedCoretCategory(),
   );
@@ -198,6 +249,16 @@ export function HostPage() {
   const [malingMode, setMalingMode] = useState<MalingModeId>(() => getSelectedMalingMode());
   const [arungRiverId, setArungRiverId] = useState<RiverId>(() => getSelectedArungRiverId());
   const [arungMode, setArungMode] = useState<ArungModeId>(() => getSelectedArungMode());
+  const [dorongArenaId, setDorongArenaId] = useState<DorongArenaId>(() =>
+    getSelectedDorongArenaId(),
+  );
+  const [dorongMode, setDorongMode] = useState<DorongModeId>(() => getSelectedDorongMode());
+  const [recehMapId, setRecehMapId] = useState<RecehMapId>(() => getSelectedRecehMapId());
+  const [recehMode, setRecehMode] = useState<RecehModeId>(() => getSelectedRecehMode());
+  const [tetrisMode, setTetrisMode] = useState<TetrisModeId>(() => getSelectedTetrisMode());
+  const [tetrisTheme, setTetrisTheme] = useState<TetrisThemeId>(() => getSelectedTetrisTheme());
+  const [bomArenaId, setBomArenaId] = useState<BomArenaId>(() => getSelectedBomArenaId());
+  const [bomMode, setBomMode] = useState<BomModeId>(() => getSelectedBomMode());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -262,7 +323,9 @@ export function HostPage() {
         id === 'coret-cepat' ||
         id === 'tali-jodoh' ||
         id === 'maling-kosan' ||
-        id === 'arung-jeram'
+        id === 'arung-jeram' ||
+        id === 'tetris-battle' ||
+        id === 'bom-kampung'
       ) {
         setMusicTrack(id as MusicTrackId);
       } else {
@@ -942,12 +1005,21 @@ export function HostPage() {
                           <button
                             type="button"
                             onClick={() => handleSelectGame(game)}
-                            className={`w-full text-left rounded-2xl p-4 border-[3px] transition-all cursor-pointer relative ${
+                            className={`group w-full text-left rounded-2xl p-3.5 border-[3px] transition-all cursor-pointer relative ${
                               isSelected
                                 ? 'border-ink bg-cream shadow-brutal-lg ring-4 ring-coral'
                                 : 'border-ink bg-white hover:bg-cream shadow-brutal-sm'
                             }`}
                           >
+                            <div className="mb-3">
+                              <GamePreviewThumb
+                                gameId={game.meta.id}
+                                title={game.meta.name}
+                                badge={game.meta.badge}
+                                accentColor={game.meta.accentColor}
+                                compact
+                              />
+                            </div>
                             <div className="flex items-start justify-between gap-2">
                               <span
                                 className="brutal-pill px-2.5 py-0.5 text-xs text-ink"
@@ -1281,6 +1353,38 @@ export function HostPage() {
                                   })}
                                 </div>
                               </div>
+
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🌾 Tema Peternakan 3D (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {GIRING_FARM_LIST.map((farm) => {
+                                    const active = giringFarm === farm.id;
+                                    return (
+                                      <button
+                                        key={farm.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedGiringFarm(farm.id);
+                                          setGiringFarm(farm.id);
+                                        }}
+                                        className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border-[2.5px] border-ink text-left text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-mint text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={farm.description}
+                                      >
+                                        <span className="block truncate">{farm.badge}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             </div>
                           )}
 
@@ -1373,6 +1477,38 @@ export function HostPage() {
                                         title={pMeta.description}
                                       >
                                         {pMeta.badge}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🌊 Lokasi Mancing 3D (4 Danau &amp; Laut)
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {PANCING_VENUE_LIST.map((venue) => {
+                                    const active = pancingVenue === venue.id;
+                                    return (
+                                      <button
+                                        key={venue.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPancingVenue(venue.id);
+                                          setPancingVenue(venue.id);
+                                        }}
+                                        className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border-[2.5px] border-ink text-left text-xs font-black cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-sky text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                        title={venue.description}
+                                      >
+                                        <span className="block truncate">{venue.badge}</span>
                                       </button>
                                     );
                                   })}
@@ -1665,8 +1801,8 @@ export function HostPage() {
                                 <span className="font-display text-base text-ink block leading-tight mb-1.5">
                                   🚣 Pilih Mode Main
                                 </span>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  {(['kompak', 'rebutan'] as ArungModeId[]).map((mid) => {
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {(['kompak', 'rebutan', 'solo'] as ArungModeId[]).map((mid) => {
                                     const mMeta = ARUNG_MODES[mid];
                                     const active = arungMode === mid;
                                     return (
@@ -1684,7 +1820,9 @@ export function HostPage() {
                                           active
                                             ? mid === 'kompak'
                                               ? 'bg-mint text-ink shadow-brutal-xs'
-                                              : 'bg-coral text-white shadow-brutal-xs'
+                                              : mid === 'solo'
+                                                ? 'bg-yellow text-ink shadow-brutal-xs'
+                                                : 'bg-coral text-white shadow-brutal-xs'
                                             : 'bg-white text-ink hover:bg-cream'
                                         }`}
                                       >
@@ -1699,6 +1837,346 @@ export function HostPage() {
                                           }`}
                                         >
                                           {mMeta.description}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'dorong-dorongan' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Dorong-dorongan 3D"
+                              className="bg-[#FFE5D9] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏟️ Pilih Arena Knockout (4 Panggung 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {DORONG_ARENAS.map((ar) => {
+                                    const active = dorongArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedDorongArenaId(ar.id);
+                                          setDorongArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-display text-sm leading-tight">
+                                            {ar.emoji} {ar.name}
+                                          </span>
+                                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-cream border border-ink">
+                                            {ar.difficulty}
+                                          </span>
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  💥 Mode Main
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {(['last-standing', 'ko-mania'] as DorongModeId[]).map((mid) => {
+                                    const mMeta = DORONG_MODES[mid];
+                                    const active = dorongMode === mid;
+                                    return (
+                                      <button
+                                        key={mid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedDorongMode(mid);
+                                          setDorongMode(mid);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {mMeta.badge}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {mMeta.description}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'rebut-receh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih pulau dan mode Rebut Receh 3D"
+                              className="bg-[#FFF4CC] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏝️ Pilih Pulau Harta (4 Pulau 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {RECEH_MAPS.map((mp) => {
+                                    const active = recehMapId === mp.id;
+                                    return (
+                                      <button
+                                        key={mp.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedRecehMapId(mp.id);
+                                          setRecehMapId(mp.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-display text-sm leading-tight">
+                                            {mp.badge}
+                                          </span>
+                                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-cream border border-ink">
+                                            {mp.difficulty}
+                                          </span>
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {mp.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🪙 Mode Main
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {(['rebutan', 'tim-emas'] as RecehModeId[]).map((mid) => {
+                                    const mMeta = RECEH_MODES[mid];
+                                    const active = recehMode === mid;
+                                    return (
+                                      <button
+                                        key={mid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedRecehMode(mid);
+                                          setRecehMode(mid);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-mint text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {mMeta.badge}
+                                        </div>
+                                        <div className="text-[10px] font-bold leading-tight mt-0.5 text-muted">
+                                          {mMeta.description}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'tetris-battle' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih mode dan panggung Tetris Battle 3D"
+                              className="bg-[#F3E8FF] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🧱 Mode Battle (2–8 Pemain)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {(['royale', 'blitz', 'kilat'] as TetrisModeId[]).map((mid) => {
+                                    const mMeta = TETRIS_MODES[mid];
+                                    const active = tetrisMode === mid;
+                                    return (
+                                      <button
+                                        key={mid}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedTetrisMode(mid);
+                                          setTetrisMode(mid);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {mMeta.badge}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {mMeta.description}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🌈 Tema Panggung 3D
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {(['neon_arcade', 'cyber_tokyo', 'retro_sunset'] as TetrisThemeId[]).map(
+                                    (tid) => {
+                                      const tMeta = TETRIS_THEMES[tid];
+                                      const active = tetrisTheme === tid;
+                                      return (
+                                        <button
+                                          key={tid}
+                                          type="button"
+                                          aria-pressed={active}
+                                          onClick={() => {
+                                            unlockAudio();
+                                            playCue('ui_click');
+                                            setSelectedTetrisTheme(tid);
+                                            setTetrisTheme(tid);
+                                          }}
+                                          className={`min-h-[42px] px-2 py-1.5 rounded-xl border-[2.5px] border-ink text-xs font-black cursor-pointer transition-colors ${
+                                            active
+                                              ? 'bg-purple-500 text-white shadow-brutal-xs'
+                                              : 'bg-white text-ink hover:bg-cream'
+                                          }`}
+                                        >
+                                          {tMeta.badge}
+                                        </button>
+                                      );
+                                    },
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'bom-kampung' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Bom Kampung 3D"
+                              className="bg-[#FFE8D6] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  💣 Pilih Arena Kampung (4 Panggung 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {BOM_ARENAS.map((ar) => {
+                                    const active = bomArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBomArenaId(ar.id);
+                                          setBomArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-display text-sm leading-tight">
+                                            {ar.emoji} {ar.name}
+                                          </span>
+                                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-cream border border-ink">
+                                            {ar.difficulty}
+                                          </span>
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🔥 Mode Main
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {BOM_MODES.map((m) => {
+                                    const active = bomMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBomMode(m.id);
+                                          setBomMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
                                         </div>
                                       </button>
                                     );

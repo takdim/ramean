@@ -13,6 +13,8 @@ import {
 } from '@ramean/shared';
 import { getRegisteredMabarMetas } from '@games-mabar/_core/registry';
 import type { KartuWarnaView } from '@games-mabar/kartu-warna/index';
+import type { SiapaCepuView } from '@games-mabar/siapa-cepu/index';
+import type { JinakBomView } from '@games-mabar/jinak-bom/index';
 import type { TebakAngkaView } from '@games-mabar/tebak-angka/index';
 import { getSocket } from '../lib/socket';
 import { configureAudioRole, playCue, triggerHaptic, unlockAudio } from '../lib/audio';
@@ -20,7 +22,10 @@ import { useDocumentTitle } from '../lib/createRoom';
 import { useWakeLock } from '../lib/wakeLock';
 import { BlobAvatar } from '../components/BlobAvatar';
 import { KartuWarnaTable } from '../components/KartuWarnaTable';
+import { SiapaCepuTable } from '../components/SiapaCepuTable';
+import { JinakBomTable } from '../components/JinakBomTable';
 import { SettingsToggles } from '../components/TopBar';
+import { GamePreviewThumb } from '../components/GamePreviewThumb';
 
 interface SavedSession {
   code: string;
@@ -531,12 +536,21 @@ export function MabarPage() {
                           playCue('ui_click');
                           setSelectedGameId(meta.id);
                         }}
-                        className={`w-full text-left rounded-2xl p-3.5 border-[3px] border-ink transition-transform cursor-pointer ${
+                        className={`group w-full text-left rounded-2xl p-3 border-[3px] border-ink transition-transform cursor-pointer ${
                           selected
                             ? 'bg-yellow shadow-brutal-sm ring-4 ring-coral/80'
                             : 'bg-white shadow-brutal-xs hover:bg-cream-dim'
                         }`}
                       >
+                        <div className="mb-2.5">
+                          <GamePreviewThumb
+                            gameId={meta.id}
+                            title={meta.title}
+                            badge={meta.badge}
+                            accentColor={meta.accentColor}
+                            compact
+                          />
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className="brutal-pill px-2.5 py-0.5 text-[11px] text-ink"
@@ -681,10 +695,45 @@ export function MabarPage() {
 
   // RESULTS VIEW
   if (room.state === 'results') {
-    const rawView = viewPayload?.view as TebakAngkaView | KartuWarnaView | undefined;
+    const rawView = viewPayload?.view as
+      | TebakAngkaView
+      | KartuWarnaView
+      | SiapaCepuView
+      | JinakBomView
+      | undefined;
     const tebakView = rawView?.gameId === 'tebak-angka' ? rawView : undefined;
     const kartuView = rawView?.gameId === 'kartu-warna' ? rawView : undefined;
+    const cepuView = rawView?.gameId === 'siapa-cepu' ? rawView : undefined;
+    const bomView = rawView?.gameId === 'jinak-bom' ? rawView : undefined;
     const sorted = [...results].sort((a, b) => a.rank - b.rank);
+
+    const headlineEmoji = bomView
+      ? bomView.outcome === 'defused'
+        ? '✅'
+        : '💥'
+      : cepuView
+        ? cepuView.winnerTeam === 'warga'
+          ? '🏡'
+          : cepuView.winnerTeam === 'cepu'
+            ? '🕵️'
+            : '👻'
+        : '🥇';
+
+    const headlineTitle = bomView
+      ? bomView.outcome === 'defused'
+        ? 'BOM BERHASIL DIJINAKKAN!'
+        : bomView.outcome === 'exploded_timeout'
+          ? 'WAKTU HABIS — BOOM!'
+          : '3 STRIKE — BOOM!'
+      : cepuView
+        ? cepuView.winnerTeam === 'warga'
+          ? 'Tim Warga Menang!'
+          : cepuView.winnerTeam === 'cepu'
+            ? 'Penyusup Cepu Menang!'
+            : 'Tukang Nyimak Menang!'
+        : sorted[0]
+          ? `${sorted[0].name} Menang!`
+          : 'Permainan Selesai!';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-5 animate-stage-enter">
@@ -697,10 +746,8 @@ export function MabarPage() {
           </div>
 
           <div className="brutal-card p-6 text-center space-y-2 animate-podium-rise">
-            <div className="text-4xl">🥇</div>
-            <h1 className="font-display text-4xl text-ink">
-              {sorted[0] ? `${sorted[0].name} Menang!` : 'Permainan Selesai!'}
-            </h1>
+            <div className="text-4xl">{headlineEmoji}</div>
+            <h1 className="font-display text-3xl sm:text-4xl text-ink">{headlineTitle}</h1>
             {tebakView?.revealedTarget !== null && tebakView?.revealedTarget !== undefined && (
               <p className="text-sm font-extrabold text-muted">
                 Angka rahasia ronde terakhir:{' '}
@@ -713,33 +760,90 @@ export function MabarPage() {
                 tercapai!
               </p>
             )}
+            {cepuView && (
+              <div className="pt-2 space-y-2">
+                {cepuView.winReason && (
+                  <p className="text-xs font-extrabold text-muted">{cepuView.winReason}</p>
+                )}
+                <div className="grid grid-cols-2 gap-2 text-left">
+                  <div className="bg-mint/45 border-[2px] border-ink rounded-xl p-2.5">
+                    <div className="text-[10px] font-black uppercase text-ink/75">🏡 Kata Warga</div>
+                    <div className="font-display text-xl text-ink">
+                      {cepuView.revealedCivilianWord}
+                    </div>
+                  </div>
+                  <div className="bg-coral/25 border-[2px] border-ink rounded-xl p-2.5">
+                    <div className="text-[10px] font-black uppercase text-ink/75">🕵️ Kata Cepu</div>
+                    <div className="font-display text-xl text-ink">
+                      {cepuView.revealedCepuWord}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            {bomView && (
+              <div className="pt-1 space-y-1">
+                <p className="text-xs font-extrabold text-muted">{bomView.lastActionSummary}</p>
+                <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                  <span className="brutal-pill bg-mint text-ink px-2.5 py-0.5 text-xs">
+                    ✅ {bomView.solvedCount}/{bomView.totalModules} Modul
+                  </span>
+                  <span className="brutal-pill bg-[#FFDAD6] text-[#93000A] px-2.5 py-0.5 text-xs">
+                    ✖ {bomView.strikes}/{bomView.maxStrikes} Strike
+                  </span>
+                  <span className="brutal-pill bg-cream-dim text-ink px-2.5 py-0.5 text-xs">
+                    🔧 Teknisi: {bomView.technicianName}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2.5">
-            {sorted.map((r) => (
-              <div
-                key={r.playerId}
-                className={`border-[3px] border-ink rounded-2xl px-4 py-3 shadow-brutal-sm flex items-center justify-between ${
-                  r.rank === 1 ? 'bg-yellow' : 'bg-white'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="font-display text-2xl text-ink w-8">#{r.rank}</span>
-                  <div
-                    className="w-10 h-10 rounded-xl border-[2px] border-ink flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: r.color }}
-                  >
-                    <BlobAvatar avatar={r.avatar} size={32} />
+            {sorted.map((r) => {
+              const cepuP = cepuView?.players.find((p) => p.id === r.playerId);
+              const bomP = bomView?.players.find((p) => p.id === r.playerId);
+              const roleTag = cepuP?.revealedRole
+                ? cepuP.revealedRole === 'cepu'
+                  ? '🕵️ Cepu'
+                  : cepuP.revealedRole === 'nyimak'
+                    ? '👻 Nyimak'
+                    : '🏡 Warga'
+                : bomP
+                  ? bomP.role === 'technician'
+                    ? '🔧 Teknisi'
+                    : '📖 Ahli Manual'
+                  : null;
+              return (
+                <div
+                  key={r.playerId}
+                  className={`border-[3px] border-ink rounded-2xl px-4 py-3 shadow-brutal-sm flex items-center justify-between gap-2 ${
+                    r.rank === 1 ? 'bg-yellow' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="font-display text-2xl text-ink w-8">#{r.rank}</span>
+                    <div
+                      className="w-10 h-10 rounded-xl border-[2px] border-ink flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: r.color }}
+                    >
+                      <BlobAvatar avatar={r.avatar} size={32} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-base text-ink truncate">
+                        {r.name} {r.playerId === session.playerId ? '(Kamu)' : ''}
+                      </div>
+                      {roleTag && (
+                        <div className="text-[11px] font-black text-ink/75">{roleTag}</div>
+                      )}
+                    </div>
                   </div>
-                  <span className="font-extrabold text-base text-ink truncate">
-                    {r.name} {r.playerId === session.playerId ? '(Kamu)' : ''}
+                  <span className="font-display text-2xl text-ink shrink-0">
+                    {r.score} poin
                   </span>
                 </div>
-                <span className="font-display text-2xl text-ink shrink-0">
-                  {r.score} poin
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {isVip ? (
@@ -795,14 +899,44 @@ export function MabarPage() {
       );
     }
 
+    if (viewPayload.gameId === 'siapa-cepu') {
+      const cepuView = viewPayload.view as SiapaCepuView;
+      return (
+        <SiapaCepuTable
+          roomCode={room.code}
+          view={cepuView}
+          turnSecondsLeft={turnSecondsLeft}
+          disconnected={disconnected}
+          actionError={actionError}
+          onAction={(action) => submitAction(action)}
+          onLeave={handleLeave}
+        />
+      );
+    }
+
+    if (viewPayload.gameId === 'jinak-bom') {
+      const bomView = viewPayload.view as JinakBomView;
+      return (
+        <JinakBomTable
+          roomCode={room.code}
+          view={bomView}
+          turnSecondsLeft={turnSecondsLeft}
+          disconnected={disconnected}
+          actionError={actionError}
+          onAction={(action) => submitAction(action)}
+          onLeave={handleLeave}
+        />
+      );
+    }
+
     const view = viewPayload.view as TebakAngkaView;
     const activePlayer = view.players.find((p) => p.id === view.currentTurnPlayerId);
     const midpoint = Math.floor((view.minBound + view.maxBound) / 2);
 
     return (
-      <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe animate-stage-enter">
-        <header className="sticky top-0 z-30 bg-cream/95 border-b-[2px] border-ink/10 px-4 py-2.5">
-          <div className="max-w-md mx-auto flex items-center justify-between gap-2">
+      <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe pl-safe pr-safe animate-stage-enter">
+        <header className="sticky top-0 z-30 bg-cream/95 border-b-[2px] border-ink/10 px-4 py-2.5 land:py-1.5">
+          <div className="max-w-md land:max-w-3xl mx-auto flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="brutal-pill bg-yellow text-ink px-3 py-1 font-display text-sm">
                 RONDE {view.round}/{view.totalRounds}
@@ -819,12 +953,12 @@ export function MabarPage() {
               >
                 ⏱ {turnSecondsLeft}d
               </span>
-              <SettingsToggles compact />
+              <SettingsToggles compact showLandscape />
             </div>
           </div>
         </header>
 
-        <main className="max-w-md mx-auto w-full px-4 py-4 flex flex-col gap-3.5 flex-1">
+        <main className="max-w-md land:max-w-3xl mx-auto w-full px-4 py-4 land:py-2 flex flex-col gap-3.5 land:gap-2 flex-1">
           {disconnected && (
             <div
               role="status"

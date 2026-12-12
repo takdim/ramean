@@ -33,6 +33,11 @@ export default {
         'brutal-xl': '8px 8px 0px #111111',
         'brutal-modal': '10px 10px 0px #111111',
       },
+      screens: {
+        xs: '420px',
+        land: { raw: '(orientation: landscape) and (max-height: 560px)' },
+        'land-xs': { raw: '(orientation: landscape) and (max-height: 395px)' },
+      },
     },
   },
   plugins: [],
