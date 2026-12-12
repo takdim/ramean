@@ -15,7 +15,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Harus di satu Wi-Fi yang sama?',
-    a: 'Kalau kamu menjalankan Ramean secara lokal di laptop untuk nongkrong, iya — pastikan laptop dan semua HP ada di Wi-Fi yang sama lalu scan QR alamat LAN. Kalau di-host di internet (publik), pemain bisa pakai Wi-Fi atau paket data masing-masing.',
+    a: 'Kalau kamu menjalankan Ramean secara lokal di laptop untuk nongkrong, iya: pastikan laptop dan semua HP ada di Wi-Fi yang sama lalu scan QR alamat LAN. Kalau di-host di internet (publik), pemain bisa pakai Wi-Fi atau paket data masing-masing.',
   },
   {
     q: 'Apa yang terjadi kalau HP terkunci atau sinyal putus sebentar?',
@@ -36,7 +36,7 @@ export const FAQ_ITEMS = [
 ];
 
 export function FaqPage() {
-  useDocumentTitle('Tanya Jawab (FAQ) — Ramean');
+  useDocumentTitle('Tanya Jawab (FAQ) | Ramean');
   const { createRoom, creating } = useCreateRoom();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
@@ -45,10 +45,7 @@ export function FaqPage() {
       <TopBar onCreateRoom={() => createRoom()} creating={creating} />
 
       <main id="main-content" className="flex-1 max-w-4xl mx-auto w-full px-4 py-10 space-y-8 animate-stage-enter">
-        <div className="text-center space-y-2">
-          <span className="brutal-pill bg-yellow text-ink px-4 py-1 text-xs">
-            ❓ TANYA JAWAB
-          </span>
+        <div className="space-y-2">
           <h1 className="font-display text-4xl sm:text-6xl text-ink">
             Pertanyaan yang Sering Ditanyain
           </h1>
@@ -75,7 +72,7 @@ export function FaqPage() {
                     playCue('ui_click');
                     setOpenIndex(isOpen ? null : idx);
                   }}
-                  className="w-full min-h-[60px] px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-cream transition-colors"
+                  className="w-full min-h-[60px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-cream transition-colors"
                 >
                   <span className="font-display text-xl sm:text-2xl text-ink leading-snug">
                     {item.q}

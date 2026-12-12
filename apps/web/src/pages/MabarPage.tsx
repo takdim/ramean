@@ -70,7 +70,7 @@ function clearSession(code: string): void {
 }
 
 export function MabarPage() {
-  useDocumentTitle('Mabar HP — Main Bareng Tanpa Layar TV | Ramean');
+  useDocumentTitle('Mabar HP: Main Bareng Tanpa Layar TV | Ramean');
   const { code: paramCode } = useParams<{ code?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -471,7 +471,7 @@ export function MabarPage() {
               {tab === 'create' ? 'Bikin Room Mabar' : 'Gabung Room Mabar'}
             </h1>
             <p className="text-sm font-bold text-muted mt-1">
-              Main langsung di HP masing-masing — satu ruangan atau jarak jauh!
+              Main langsung di HP masing-masing, satu ruangan atau jarak jauh!
             </p>
           </div>
 
@@ -723,8 +723,8 @@ export function MabarPage() {
       ? bomView.outcome === 'defused'
         ? 'BOM BERHASIL DIJINAKKAN!'
         : bomView.outcome === 'exploded_timeout'
-          ? 'WAKTU HABIS — BOOM!'
-          : '3 STRIKE — BOOM!'
+          ? 'WAKTU HABIS: BOOM!'
+          : '3 STRIKE: BOOM!'
       : cepuView
         ? cepuView.winnerTeam === 'warga'
           ? 'Tim Warga Menang!'
@@ -980,7 +980,7 @@ export function MabarPage() {
                 : `⏳ Giliran ${activePlayer?.name ?? 'Pemain'}...`}
             </div>
             <div className="font-display text-4xl text-coral-dark mt-1">
-              {view.minBound} — {view.maxBound}
+              {view.minBound} - {view.maxBound}
             </div>
             <p className="text-xs font-extrabold text-muted mt-0.5">
               Rentang angka rahasia meja saat ini

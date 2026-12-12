@@ -11,6 +11,38 @@ interface TopBarProps {
   showLowQuality?: boolean;
 }
 
+export function BrandMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect
+        x="2"
+        y="6"
+        width="20"
+        height="12"
+        rx="5"
+        fill="#FFFFFF"
+        stroke="#111111"
+        strokeWidth="2.4"
+      />
+      <path
+        d="M8 9.5V14.5M5.5 12H10.5"
+        stroke="#111111"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <circle cx="15.5" cy="11" r="1.4" fill="#FF6B4A" stroke="#111111" strokeWidth="1.2" />
+      <circle cx="18" cy="13.5" r="1.4" fill="#4CC9F0" stroke="#111111" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 export function SettingsToggles({
   compact = false,
   showLowQuality = false,
@@ -40,8 +72,8 @@ export function SettingsToggles({
   };
 
   const compactSizeCls = compact
-    ? 'min-h-[44px] min-w-[44px] land:min-h-[34px] land:min-w-[34px] px-2.5 py-1 land:px-2 land:py-0.5'
-    : 'min-h-[48px] min-w-[48px] px-3 py-1.5';
+    ? 'min-h-[44px] min-w-[44px] px-2.5 py-1'
+    : 'min-h-[46px] min-w-[46px] px-3 py-1.5';
 
   return (
     <div className="relative flex items-center gap-1.5 land:gap-1">
@@ -60,11 +92,24 @@ export function SettingsToggles({
               ? 'Keluar layar penuh'
               : 'Mode Landscape & Layar Penuh (bisa juga langsung putar HP ke samping)'
           }
-          className={`inline-flex items-center justify-center gap-1 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
             isFullscreen || isLandscape ? 'bg-mint text-ink' : 'bg-white text-ink'
           }`}
         >
-          <span aria-hidden="true">{isFullscreen ? '↙️' : '📲'}</span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="6" width="18" height="12" rx="2" />
+            <path d="M18 12h.01" />
+          </svg>
           {!compact && <span>{isFullscreen ? 'Normal' : 'Landscape'}</span>}
         </button>
       )}
@@ -81,11 +126,28 @@ export function SettingsToggles({
         aria-pressed={settings.soundEnabled}
         aria-label={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
         title={settings.soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
           settings.soundEnabled ? 'bg-yellow text-ink' : 'bg-cream-high text-muted'
         }`}
       >
-        <span aria-hidden="true">{settings.soundEnabled ? '🔊' : '🔇'}</span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          {settings.soundEnabled ? (
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14" />
+          ) : (
+            <path d="M22 9l-6 6M16 9l6 6" />
+          )}
+        </svg>
         {!compact && <span>{settings.soundEnabled ? 'Suara ON' : 'Suara OFF'}</span>}
       </button>
 
@@ -101,11 +163,30 @@ export function SettingsToggles({
           settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'
         }
         title={settings.reduceMotion ? 'Aktifkan animasi penuh' : 'Kurangi animasi'}
-        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 ${compactSizeCls} rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
           settings.reduceMotion ? 'bg-sky text-ink' : 'bg-white text-ink'
         }`}
       >
-        <span aria-hidden="true">{settings.reduceMotion ? '🧘' : '✨'}</span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {settings.reduceMotion ? (
+            <>
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </>
+          ) : (
+            <path d="M4 12h4l3-7 4 14 3-7h2" />
+          )}
+        </svg>
         {!compact && (
           <span className="hidden lg:inline">
             {settings.reduceMotion ? 'Animasi Kalem' : 'Kurangi Animasi'}
@@ -118,7 +199,7 @@ export function SettingsToggles({
           role="status"
           className="fixed top-14 right-3 z-50 max-w-[260px] bg-yellow text-ink border-[2.5px] border-ink rounded-2xl px-3 py-2 text-xs font-extrabold shadow-brutal-sm animate-brutal-pop"
         >
-          📲 {orientHint}
+          {orientHint}
         </div>
       )}
 
@@ -138,11 +219,21 @@ export function SettingsToggles({
                 : 'Aktifkan pola bentuk untuk aksesibilitas buta warna'
             }
             title="Mode pola bentuk: tambah simbol unik di tiap warna petak"
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[46px] min-w-[46px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
               settings.colorblindMode ? 'bg-yellow text-ink' : 'bg-white text-ink'
             }`}
           >
-            <span aria-hidden="true">🔷</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              aria-hidden="true"
+            >
+              <polygon points="12 3 21 12 12 21 3 12 12 3" />
+            </svg>
             {!compact && (
               <span className="hidden xl:inline">
                 {settings.colorblindMode ? 'Pola Warna ON' : 'Pola Warna'}
@@ -164,11 +255,24 @@ export function SettingsToggles({
                 : 'Aktifkan mode ringan untuk TV lambat'
             }
             title="Mode ringan: hemat grafis untuk TV atau laptop pelan"
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[48px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[46px] min-w-[46px] px-3 py-1.5 rounded-full border-[2.5px] border-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
               settings.lowQuality ? 'bg-mint text-ink' : 'bg-white text-ink'
             }`}
           >
-            <span aria-hidden="true">⚡</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
             {!compact && (
               <span className="hidden xl:inline">
                 {settings.lowQuality ? 'Mode Ringan ON' : 'Mode Ringan'}
@@ -204,11 +308,11 @@ export function TopBar({
 
       <div className="max-w-6xl mx-auto bg-white border-[3px] border-ink shadow-brutal rounded-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
         <Link to="/" className="flex items-center gap-2 shrink-0">
-          <div className="w-10 h-10 bg-yellow border-[2.5px] border-ink rounded-full flex items-center justify-center shadow-brutal-xs text-xl">
-            🎮
+          <div className="w-10 h-10 bg-yellow border-[2.5px] border-ink rounded-full flex items-center justify-center shadow-brutal-xs">
+            <BrandMark size={22} />
           </div>
           <span className="font-display text-2xl sm:text-3xl tracking-tight text-ink">
-            Rame<span className="text-coral-dark">an</span>
+            Rame<span className="text-coral-ink">an</span>
           </span>
         </Link>
 
@@ -222,7 +326,7 @@ export function TopBar({
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `px-3.5 py-2 rounded-full text-sm font-extrabold transition-colors ${
+                `min-h-[44px] inline-flex items-center px-4 py-2 rounded-full text-sm font-extrabold transition-colors ${
                   isActive
                     ? 'bg-ink text-white'
                     : 'text-muted hover:text-ink hover:bg-cream-dim'
@@ -242,16 +346,15 @@ export function TopBar({
               type="button"
               onClick={onCreateRoom}
               disabled={creating}
-              className="brutal-btn bg-coral hover:bg-coral-dark text-ink rounded-full px-4 sm:px-5 py-2 min-h-[48px] text-sm sm:text-base cursor-pointer"
+              className="brutal-btn bg-coral hover:bg-coral-dark text-ink rounded-full px-4 sm:px-5 py-2 min-h-[46px] text-sm sm:text-base"
             >
               <span>{creating ? 'Bikin...' : 'Bikin Room'}</span>
-              <span aria-hidden="true">→</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Compact mobile nav bar */}
+      {/* Compact mobile nav bar with >=44px tap targets */}
       <nav
         aria-label="Navigasi mobile"
         className="md:hidden max-w-6xl mx-auto mt-2 flex items-center justify-center gap-1.5 flex-wrap"
@@ -262,7 +365,7 @@ export function TopBar({
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `px-3 py-1.5 rounded-full border-[2px] border-ink text-xs font-extrabold ${
+              `min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-full border-[2px] border-ink text-xs font-extrabold ${
                 isActive ? 'bg-ink text-white' : 'bg-white text-ink'
               }`
             }

@@ -3,7 +3,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 
 export function PrivasiPage() {
-  useDocumentTitle('Kebijakan Privasi — Ramean');
+  useDocumentTitle('Kebijakan Privasi | Ramean');
   const { createRoom, creating } = useCreateRoom();
 
   return (
@@ -12,9 +12,6 @@ export function PrivasiPage() {
 
       <main id="main-content" className="flex-1 max-w-4xl mx-auto w-full px-4 py-10 space-y-8 animate-stage-enter">
         <div className="space-y-2">
-          <span className="brutal-pill bg-mint text-ink px-4 py-1 text-xs">
-            🔒 PRIVASI SEDERHANA &amp; JUJUR
-          </span>
           <h1 className="font-display text-4xl sm:text-6xl text-ink">
             Privasi di Ramean
           </h1>

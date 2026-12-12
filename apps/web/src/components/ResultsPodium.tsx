@@ -234,7 +234,7 @@ export function ResultsPodium({
               </div>
               <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                 {dapurSummary.chaosMode && (
-                  <span className="brutal-pill bg-coral text-white px-2.5 py-0.5 text-xs">
+                  <span className="brutal-pill bg-coral text-ink px-2.5 py-0.5 text-xs">
                     🌪️ MODE KACAU 2×
                   </span>
                 )}
@@ -708,7 +708,7 @@ export function ResultsPodium({
               {'★'.repeat(taliSummary.stars)}
               {'☆'.repeat(3 - taliSummary.stars)}
             </span>
-            <span className="brutal-pill bg-coral text-white px-4 py-1.5 font-display text-2xl">
+            <span className="brutal-pill bg-coral text-ink px-4 py-1.5 font-display text-2xl">
               ❤️ {taliSummary.compatibilityPct}% Sehati
             </span>
           </div>
@@ -774,7 +774,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">👑 Raja Maling</div>
               <div className="font-display text-xl text-ink truncate">
-                {malingSummary.kingThiefName ?? '—'}
+                {malingSummary.kingThiefName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {malingSummary.totalItemsBanked} jarahan disetor
@@ -783,7 +783,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">😈 Penghianat Licik</div>
               <div className="font-display text-xl text-coral truncate">
-                {malingSummary.topBetrayerName ?? '—'}
+                {malingSummary.topBetrayerName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {malingSummary.totalBetrayals} khianat sukses
@@ -801,7 +801,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">🥫 Tukang Pancing</div>
               <div className="font-display text-xl text-ink truncate">
-                {malingSummary.canMasterName ?? '—'}
+                {malingSummary.canMasterName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {malingSummary.totalCansThrown} kaleng dilempar
@@ -836,7 +836,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">⚡ Mesin Dayung</div>
               <div className="font-display text-xl text-ink truncate">
-                {arungSummary.paddleEngineName ?? '—'}
+                {arungSummary.paddleEngineName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {arungSummary.paddleEngineCount} kayuhan
@@ -845,7 +845,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">🛟 Pahlawan Penyelamat</div>
               <div className="font-display text-xl text-ink truncate">
-                {arungSummary.heroRescuerName ?? '—'}
+                {arungSummary.heroRescuerName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {arungSummary.heroRescuerCount} penyelamatan
@@ -854,7 +854,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">🪣 Penjaga Perahu</div>
               <div className="font-display text-xl text-ink truncate">
-                {arungSummary.guardianName ?? '—'}
+                {arungSummary.guardianName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {arungSummary.guardianCount} timba &amp; usir buaya
@@ -900,7 +900,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">👑 Raja Panggung</div>
               <div className="font-display text-xl text-ink truncate">
-                {dorongSummary.rajaPanggung?.name ?? dorongSummary.winnerName ?? '—'}
+                {dorongSummary.rajaPanggung?.name ?? dorongSummary.winnerName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {dorongSummary.rajaPanggung?.statLabel ?? 'Juara arena 3D'}
@@ -909,7 +909,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">💥 Tukang Banting</div>
               <div className="font-display text-xl text-coral truncate">
-                {dorongSummary.tukangBanting?.name ?? '—'}
+                {dorongSummary.tukangBanting?.name ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {dorongSummary.tukangBanting?.statLabel ?? `${dorongSummary.totalKOs} total KO`}
@@ -918,7 +918,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">🦘 Akrobat Lompat</div>
               <div className="font-display text-xl text-ink truncate">
-                {dorongSummary.akrobatLompat?.name ?? '—'}
+                {dorongSummary.akrobatLompat?.name ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {dorongSummary.akrobatLompat?.statLabel ?? `${dorongSummary.totalSlams} Ground Slam`}
@@ -927,7 +927,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">💨 Korban Pertama</div>
               <div className="font-display text-xl text-ink truncate">
-                {dorongSummary.korbanPertama?.name ?? '—'}
+                {dorongSummary.korbanPertama?.name ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {dorongSummary.korbanPertama?.statLabel ?? `${dorongSummary.totalSuperPushes} Super Push`}
@@ -988,7 +988,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">👑 Raja Blok</div>
               <div className="font-display text-xl text-ink truncate">
-                {tetrisSummary.kingOfBlocksName ?? '—'}
+                {tetrisSummary.kingOfBlocksName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {tetrisSummary.totalLinesCleared} baris terhapus
@@ -997,7 +997,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">💥 Mesin Tetris</div>
               <div className="font-display text-xl text-coral truncate">
-                {tetrisSummary.tetrisMachineName ?? '—'}
+                {tetrisSummary.tetrisMachineName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {tetrisSummary.totalTetrises}× TETRIS 4-baris
@@ -1006,7 +1006,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">💀 Pembantai KO</div>
               <div className="font-display text-xl text-ink truncate">
-                {tetrisSummary.koSlayerName ?? '—'}
+                {tetrisSummary.koSlayerName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {tetrisSummary.totalKOs} total KO
@@ -1015,7 +1015,7 @@ export function ResultsPodium({
             <div className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs">
               <div className="text-xs font-extrabold text-muted">🔥 Raja Kombo</div>
               <div className="font-display text-xl text-ink truncate">
-                {tetrisSummary.comboKingName ?? '—'}
+                {tetrisSummary.comboKingName ?? '-'}
               </div>
               <div className="text-[11px] font-bold text-muted">
                 {tetrisSummary.totalGarbageSent} sampah dikirim
@@ -1062,7 +1062,7 @@ export function ResultsPodium({
               ⏱ Durasi: {bomSummary.durationSec}d
             </span>
             {bomSummary.suddenDeathTriggered && (
-              <span className="brutal-pill bg-coral text-white px-3 py-1 text-xs">
+              <span className="brutal-pill bg-coral text-ink px-3 py-1 text-xs">
                 ⚠️ Sudden Death Tercapai!
               </span>
             )}
@@ -1078,7 +1078,7 @@ export function ResultsPodium({
         <button
           type="button"
           onClick={onPlayAgain}
-          className="brutal-btn bg-coral hover:bg-coral-dark text-white rounded-full px-9 py-4 min-h-[56px] text-2xl cursor-pointer"
+          className="brutal-btn bg-coral hover:bg-coral-dark text-ink rounded-full px-9 py-4 min-h-[56px] text-2xl"
         >
           🔁 Main Lagi
         </button>

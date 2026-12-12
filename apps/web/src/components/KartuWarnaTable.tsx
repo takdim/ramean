@@ -533,7 +533,7 @@ export function KartuWarnaTable({
                   : view.canPassAfterDraw
                     ? 'Kartu baru bisa dipakai! Lempar sekarang atau Lewati.'
                     : view.starterWildAnyColor && view.isYourTurn
-                      ? 'Kartu pembuka Liar — bebas pilih kartu warna apa saja!'
+                      ? 'Kartu pembuka Liar: bebas pilih kartu warna apa saja!'
                       : me
                         ? `Poin kamu: ${me.score}/${view.targetScore} • ${me.cardCount}/${view.maxHandSize} kartu`
                         : ''}

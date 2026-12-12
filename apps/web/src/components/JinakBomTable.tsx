@@ -367,9 +367,9 @@ function MorseModulePanel({
           <button
             type="button"
             onClick={onSubmit}
-            className="brutal-btn w-full bg-coral text-white rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
+            className="brutal-btn w-full bg-coral text-ink rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
           >
-            📡 TX — Kirim Frekuensi!
+            TX: Kirim Frekuensi!
           </button>
         )}
       </div>
@@ -636,7 +636,7 @@ export function JinakBomTable({
           {/* Role Banner */}
           <div
             className={`rounded-2xl border-[3px] border-ink p-4 shadow-brutal flex items-center justify-between gap-3 flex-wrap ${
-              view.role === 'technician' ? 'bg-coral text-white' : 'bg-mint text-ink'
+              view.role === 'technician' ? 'bg-coral text-ink' : 'bg-mint text-ink'
             }`}
           >
             <div>
@@ -650,8 +650,8 @@ export function JinakBomTable({
               </h1>
               <p className="text-xs font-extrabold opacity-90 mt-0.5">
                 {view.role === 'technician'
-                  ? 'Cuma kamu yang melihat Koper Bom — sebutkan detail casing & modul ke temanmu!'
-                  : 'Cuma kamu yang memegang Dossier Rahasia — pandu Teknisi tanpa mengintip layarnya!'}
+                  ? 'Cuma kamu yang melihat Koper Bom, sebutkan detail casing & modul ke temanmu!'
+                  : 'Cuma kamu yang memegang Dossier Rahasia, pandu Teknisi tanpa mengintip layarnya!'}
               </p>
             </div>
           </div>
@@ -724,7 +724,7 @@ export function JinakBomTable({
                       onAction({ type: 'set_technician', playerId: p.id });
                     }}
                     className={`rounded-xl border-[2.5px] border-ink px-3 py-2 text-left cursor-pointer ${
-                      isTech ? 'bg-coral text-white shadow-brutal-xs' : 'bg-[#282F4B] text-white'
+                      isTech ? 'bg-coral text-ink shadow-brutal-xs' : 'bg-[#282F4B] text-white'
                     }`}
                   >
                     <div className="font-extrabold text-xs truncate">
@@ -761,7 +761,7 @@ export function JinakBomTable({
               }}
               className="brutal-btn flex-1 bg-yellow hover:bg-[#FDE047] text-ink rounded-full py-4 min-h-[58px] text-xl cursor-pointer"
             >
-              🔓 BUKA KOPER — {missionCfg.title.toUpperCase()}!
+              BUKA KOPER: {missionCfg.title.toUpperCase()}!
             </button>
             <button
               type="button"
@@ -812,7 +812,7 @@ export function JinakBomTable({
           <div className="flex items-center gap-1.5 flex-wrap">
             <span
               className={`brutal-pill px-2.5 py-0.5 font-display text-xs sm:text-sm ${
-                view.role === 'technician' ? 'bg-coral text-white' : 'bg-mint text-ink'
+                view.role === 'technician' ? 'bg-coral text-ink' : 'bg-mint text-ink'
               }`}
             >
               {view.role === 'technician' ? '🔧 TEKNISI' : '📖 AHLI MANUAL'}
@@ -961,7 +961,7 @@ export function JinakBomTable({
                   }}
                   className={`py-2 rounded-xl border-[2.5px] border-ink font-black text-xs cursor-pointer truncate px-1 ${
                     bombTab === 'module'
-                      ? 'bg-coral text-white shadow-brutal-xs'
+                      ? 'bg-coral text-ink shadow-brutal-xs'
                       : 'bg-[#22283D] text-white'
                   }`}
                 >
@@ -1258,7 +1258,7 @@ export function JinakBomTable({
                     </div>
                     <span
                       className={`brutal-pill px-2.5 py-0.5 text-[11px] ${
-                        activeModule.solved ? 'bg-mint text-ink' : 'bg-coral text-white'
+                        activeModule.solved ? 'bg-mint text-ink' : 'bg-coral text-ink'
                       }`}
                     >
                       {activeModule.solved ? '✅ JINAK' : '🔴 AKTIF'}
@@ -1374,7 +1374,7 @@ export function JinakBomTable({
                                   digits: clockDigitsFromSec(turnSecondsLeft),
                                 });
                               }}
-                              className="brutal-btn w-full bg-coral text-white rounded-full py-3.5 min-h-[54px] text-lg cursor-pointer"
+                              className="brutal-btn w-full bg-coral text-ink rounded-full py-3.5 min-h-[54px] text-lg cursor-pointer"
                             >
                               🔓 LEPAS SEKARANG! (Jam {formatClock(turnSecondsLeft)})
                             </button>
@@ -1408,11 +1408,11 @@ export function JinakBomTable({
                     </div>
                   )}
 
-                  {/* 3. PAPAN SIMBOL NUSANTARA (PURE SVG GLYPHS — ZERO TEXT LABELS!) */}
+                  {/* 3. PAPAN SIMBOL NUSANTARA (PURE SVG GLYPHS, ZERO TEXT LABELS) */}
                   {activeModule.kind === 'simbol' && (
                     <div className="space-y-2.5">
                       <p className="text-xs font-extrabold text-muted">
-                        Deskripsikan 4 bentuk simbol ini ke Ahli Manual — tekan sesuai urutan kolom
+                        Deskripsikan 4 bentuk simbol ini ke Ahli Manual, tekan sesuai urutan kolom
                         ({activeModule.pressedCount}/4):
                       </p>
                       <div className="grid grid-cols-2 gap-3 bg-[#1B2133] p-3 rounded-2xl border-[3px] border-ink">
@@ -1573,7 +1573,7 @@ export function JinakBomTable({
                           onClick={() =>
                             onAction({ type: 'submit_password', moduleId: activeModule.id })
                           }
-                          className="brutal-btn w-full bg-coral text-white rounded-full py-3 min-h-[48px] text-base cursor-pointer"
+                          className="brutal-btn w-full bg-coral text-ink rounded-full py-3 min-h-[48px] text-base cursor-pointer"
                         >
                           🔓 Verifikasi Sandi!
                         </button>
@@ -1719,7 +1719,7 @@ export function JinakBomTable({
                           onClick={() =>
                             onAction({ type: 'submit_switches', moduleId: activeModule.id })
                           }
-                          className="brutal-btn w-full bg-coral text-white rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
+                          className="brutal-btn w-full bg-coral text-ink rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
                         >
                           🔐 Kunci Kombinasi Saklar!
                         </button>
@@ -1824,7 +1824,7 @@ export function JinakBomTable({
               <span
                 key={p.id}
                 className={`px-2.5 py-1 rounded-full border-[2px] border-ink text-[11px] font-black ${
-                  p.role === 'technician' ? 'bg-coral text-white' : 'bg-sky text-ink'
+                  p.role === 'technician' ? 'bg-coral text-ink' : 'bg-sky text-ink'
                 }`}
               >
                 {p.role === 'technician' ? '🔧' : '📖'} {p.isBot ? '🤖 ' : ''}

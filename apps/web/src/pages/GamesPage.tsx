@@ -12,12 +12,12 @@ import { playCue, unlockAudio } from '../lib/audio';
 type FilterId = 'all' | 'mabar' | 'choice' | 'joystick' | 'arena' | 'quiz';
 
 const FILTERS: Array<{ id: FilterId; label: string }> = [
-  { id: 'all', label: '🎯 Semua Game' },
-  { id: 'mabar', label: '📱 Mabar HP' },
-  { id: 'quiz', label: '🧠 Adu Otak' },
-  { id: 'arena', label: '💥 Arena TV' },
-  { id: 'choice', label: '🔘 Tombol A/B/C/D' },
-  { id: 'joystick', label: '🕹️ Joystick HP' },
+  { id: 'all', label: 'Semua Game' },
+  { id: 'mabar', label: 'Mabar HP' },
+  { id: 'quiz', label: 'Adu Otak' },
+  { id: 'arena', label: 'Arena TV' },
+  { id: 'choice', label: 'Tombol A/B/C/D' },
+  { id: 'joystick', label: 'Joystick HP' },
 ];
 
 function controllerLabel(type: ControllerType): string {
@@ -44,7 +44,7 @@ function controllerLabel(type: ControllerType): string {
 }
 
 export function GamesPage() {
-  useDocumentTitle('Katalog 18 Party Game Browser Gratis — Ramean');
+  useDocumentTitle('Katalog 18 Party Game Browser Gratis | Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
@@ -79,15 +79,12 @@ export function GamesPage() {
       <main id="main-content" className="flex-1 max-w-6xl mx-auto w-full px-4 py-10 space-y-8 animate-stage-enter">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
-              🎮 KATALOG PARTY GAME
-            </span>
             <h1 className="font-display text-4xl sm:text-6xl text-ink">
               Pilih Game Buat Tongkrongan!
             </h1>
             <p className="font-bold text-muted text-lg mt-2 max-w-2xl">
-              Semua game jalan langsung di browser — cukup satu laptop/TV dan HP masing-masing.
-              Ganti game kapan aja dari lobby tanpa bikin room baru.
+              Semua game jalan langsung di browser. Cukup satu laptop atau TV dan HP masing-masing,
+              ganti game kapan saja dari lobby tanpa bikin room baru.
             </p>
           </div>
         </div>
@@ -110,7 +107,7 @@ export function GamesPage() {
                   playCue('ui_click');
                   setFilter(item.id);
                 }}
-                className={`min-h-[48px] px-4 py-2 rounded-full border-[3px] border-ink font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform cursor-pointer ${
+                className={`min-h-[48px] px-4 py-2 rounded-full border-[3px] border-ink font-extrabold text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform ${
                   active ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-cream-dim'
                 }`}
               >
@@ -125,7 +122,7 @@ export function GamesPage() {
             role="alert"
             className="bg-[#FFDAD6] border-[3px] border-ink rounded-2xl px-4 py-3 text-sm font-extrabold text-[#93000A] shadow-brutal-sm"
           >
-            ⚠️ {error}
+            {error}
           </div>
         )}
 
@@ -133,14 +130,9 @@ export function GamesPage() {
         {showShared && filtered.length > 0 && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="brutal-pill bg-yellow text-ink px-3 py-1 text-xs">
-                  📺 LAYAR BERSAMA
-                </span>
-                <h2 className="font-display text-2xl sm:text-3xl text-ink">
-                  Laptop / TV + HP Controller
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                Layar Bersama (Laptop / TV + HP Controller)
+              </h2>
               <span className="text-xs font-extrabold text-muted">
                 {filtered.length} game
               </span>
@@ -167,7 +159,7 @@ export function GamesPage() {
                         {game.meta.badge}
                       </span>
                       <span className="text-xs font-extrabold text-muted">
-                        ⏱ {game.meta.estimatedSeconds < 60
+                        {game.meta.estimatedSeconds < 60
                           ? `${game.meta.estimatedSeconds} detik`
                           : `~${Math.round(game.meta.estimatedSeconds / 60)} menit`}
                       </span>
@@ -180,10 +172,10 @@ export function GamesPage() {
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
-                        👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                        {game.meta.minPlayers}-{game.meta.maxPlayers} Pemain
                       </span>
                       <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
-                        📱 {controllerLabel(game.meta.controllerType)}
+                        {controllerLabel(game.meta.controllerType)}
                       </span>
                     </div>
                   </div>
@@ -192,9 +184,9 @@ export function GamesPage() {
                     type="button"
                     onClick={() => createRoom(game.meta.id)}
                     disabled={creating}
-                    className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full cursor-pointer"
+                    className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full"
                   >
-                    🚀 Main {game.meta.name}
+                    Main {game.meta.name}
                   </button>
                 </article>
               ))}
@@ -206,14 +198,9 @@ export function GamesPage() {
         {showMabar && mabarGames.length > 0 && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="brutal-pill bg-sky text-ink px-3 py-1 text-xs">
-                  📱 MABAR HP · TANPA TV
-                </span>
-                <h2 className="font-display text-2xl sm:text-3xl text-ink">
-                  Main Langsung di HP Masing-masing
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                Mabar HP (Main Langsung di HP Masing-masing)
+              </h2>
               <span className="text-xs font-extrabold text-muted">
                 {mabarGames.length} game · bisa jarak jauh &amp; pakai bot
               </span>
@@ -240,7 +227,7 @@ export function GamesPage() {
                         {game.badge}
                       </span>
                       <span className="text-xs font-extrabold text-muted">
-                        ⏱ ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
+                        ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
                       </span>
                     </div>
 
@@ -251,14 +238,14 @@ export function GamesPage() {
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       <span className="brutal-pill bg-cream text-ink px-3 py-0.5 text-xs">
-                        👥 {game.minPlayers}–{game.maxPlayers} Pemain
+                        {game.minPlayers}-{game.maxPlayers} Pemain
                       </span>
                       <span className="brutal-pill bg-sky/50 text-ink px-3 py-0.5 text-xs">
-                        📱 Langsung di HP
+                        Langsung di HP
                       </span>
                       {game.supportsBots && (
                         <span className="brutal-pill bg-cream-dim text-ink px-3 py-0.5 text-xs">
-                          🤖 Support Bot
+                          Support Bot
                         </span>
                       )}
                     </div>
@@ -272,7 +259,7 @@ export function GamesPage() {
                     }}
                     className="brutal-btn bg-sky hover:bg-sky/85 text-ink rounded-2xl py-3.5 min-h-[52px] text-lg w-full text-center"
                   >
-                    📱 Main {game.title}
+                    Main {game.title}
                   </Link>
                 </article>
               ))}

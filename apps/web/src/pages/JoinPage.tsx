@@ -436,7 +436,7 @@ export function JoinPage() {
       const assignedName = me?.name ?? name.trim();
       if (assignedName.toLowerCase() !== name.trim().toLowerCase()) {
         setRenameNotice(
-          `Nama "${name.trim()}" sudah dipakai — namamu otomatis jadi "${assignedName}"!`,
+          `Nama "${name.trim()}" sudah dipakai, jadi namamu otomatis diubah ke "${assignedName}"!`,
         );
       } else {
         setRenameNotice(null);
@@ -668,7 +668,7 @@ export function JoinPage() {
     );
   }
 
-  // PLAYING STATE — switch controller by game controllerType
+  // PLAYING STATE: switch controller by game controllerType
   if (room.state === 'playing') {
     const usesRacing = room.controllerType === 'racing';
     const usesDualButton = room.controllerType === 'joystick+2buttons';
@@ -793,7 +793,7 @@ export function JoinPage() {
     );
   }
 
-  // RESULTS STATE — personal score & rank on phone
+  // RESULTS STATE: personal score & rank on phone
   if (room.state === 'results') {
     const myResult = results.find((r) => r.playerId === currentPlayer.id);
     const total = results.length || room.players.length;

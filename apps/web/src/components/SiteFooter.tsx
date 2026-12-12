@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { getRegisteredGames } from '@games/registry';
+import { BrandMark } from './TopBar';
 
 export function SiteFooter() {
   const games = getRegisteredGames();
@@ -10,11 +11,11 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           <div className="md:col-span-6 space-y-3">
             <Link to="/" className="inline-flex items-center gap-2.5">
-              <span className="w-9 h-9 bg-yellow border-[2.5px] border-ink rounded-full flex items-center justify-center shadow-brutal-xs text-lg">
-                🎮
+              <span className="w-9 h-9 bg-yellow border-[2.5px] border-ink rounded-full flex items-center justify-center shadow-brutal-xs">
+                <BrandMark size={20} />
               </span>
               <span className="font-display text-3xl text-ink">
-                Rame<span className="text-coral-dark">an</span>
+                Rame<span className="text-coral-ink">an</span>
               </span>
             </Link>
             <p className="font-extrabold text-ink max-w-md leading-snug">
@@ -74,7 +75,7 @@ export function SiteFooter() {
               <div className="text-xs font-extrabold uppercase text-muted">
                 Kapasitas Pemain
               </div>
-              <div className="font-display text-2xl text-coral-dark mt-0.5">2 – 8 Pemain</div>
+              <div className="font-display text-2xl text-coral-ink mt-0.5">2 - 8 Pemain</div>
               <p className="text-xs font-bold text-muted mt-1.5 leading-snug">
                 Scan QR code di layar TV atau ketik kode 4 huruf di browser HP.
               </p>

@@ -10,7 +10,7 @@ import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 import { playCue, unlockAudio } from '../lib/audio';
 
 export function LandingPage() {
-  useDocumentTitle('Ramean — Main Bareng, HP Jadi Controller!');
+  useDocumentTitle('Ramean | Main Bareng, HP Jadi Controller!');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
@@ -26,15 +26,10 @@ export function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             {/* Left column */}
             <div className="lg:col-span-6 flex flex-col items-start gap-5">
-              <div className="brutal-pill bg-yellow text-ink px-4 py-1.5 text-sm rotate-[-1deg]">
-                <span>✨</span>
-                <span>PARTY GAME BROWSER GRATIS</span>
-              </div>
-
               <h1 className="font-display text-5xl sm:text-6xl md:text-[68px] leading-[1.05] text-ink">
                 Main bareng temen.
                 <span className="block mt-2">
-                  <span className="inline-block bg-coral text-white px-4 py-1.5 rounded-2xl border-[3px] border-ink shadow-brutal rotate-[-1.5deg]">
+                  <span className="inline-block bg-coral text-ink px-4 py-1.5 rounded-2xl border-[3px] border-ink shadow-brutal rotate-[-1.5deg]">
                     HP jadi controller.
                   </span>
                 </span>
@@ -42,7 +37,7 @@ export function LandingPage() {
 
               <p className="text-lg sm:text-xl font-bold text-muted max-w-lg leading-relaxed">
                 Buka di laptop atau TV, temen tinggal scan QR pakai HP. Nggak perlu install
-                aplikasi, nggak perlu bikin akun!
+                aplikasi, nggak perlu bikin akun.
               </p>
 
               {error && (
@@ -50,7 +45,7 @@ export function LandingPage() {
                   role="alert"
                   className="w-full max-w-lg bg-[#FFDAD6] border-[3px] border-ink rounded-2xl px-4 py-3 text-sm font-extrabold text-[#93000A] shadow-brutal-sm"
                 >
-                  ⚠️ {error}
+                  {error}
                 </div>
               )}
 
@@ -68,13 +63,13 @@ export function LandingPage() {
                     playCue('ui_click');
                     setPlayMode('shared');
                   }}
-                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm cursor-pointer transition-colors ${
+                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm transition-colors ${
                     playMode === 'shared'
                       ? 'bg-yellow text-ink border-[2px] border-ink shadow-brutal-xs'
                       : 'text-muted hover:text-ink'
                   }`}
                 >
-                  📺 Layar Bersama
+                  Layar Bersama
                 </button>
                 <button
                   type="button"
@@ -84,13 +79,13 @@ export function LandingPage() {
                     playCue('ui_click');
                     setPlayMode('mabar');
                   }}
-                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm cursor-pointer transition-colors ${
+                  className={`min-h-[48px] px-4 py-2 rounded-xl font-extrabold text-sm transition-colors ${
                     playMode === 'mabar'
                       ? 'bg-sky text-ink border-[2px] border-ink shadow-brutal-xs'
                       : 'text-muted hover:text-ink'
                   }`}
                 >
-                  📱 Mabar HP
+                  Mabar HP
                 </button>
               </div>
 
@@ -101,12 +96,12 @@ export function LandingPage() {
                       type="button"
                       onClick={() => createRoom()}
                       disabled={creating}
-                      className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl cursor-pointer"
+                      className="brutal-btn w-full sm:w-auto bg-coral hover:bg-coral-dark text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
                     >
-                      <span>🎮 {creating ? 'Bikin Room...' : 'Bikin Room'}</span>
+                      <span>{creating ? 'Bikin Room...' : 'Bikin Room'}</span>
                     </button>
                     <span className="text-sm font-extrabold text-muted mt-2 pl-1">
-                      💻 Pencet ini di laptop atau TV
+                      Pencet ini di laptop atau TV
                     </span>
                   </div>
 
@@ -119,17 +114,17 @@ export function LandingPage() {
                       }}
                       className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
                     >
-                      <span>📱 Gabung Room</span>
+                      <span>Gabung Room</span>
                     </Link>
                     <span className="text-sm font-extrabold text-muted mt-2 pl-1">
-                      📲 Dari HP, ketik kode 4 huruf
+                      Dari HP, ketik kode 4 huruf
                     </span>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3 w-full pt-1">
                   <p className="text-sm font-extrabold text-ink bg-sky/35 border-[2.5px] border-ink rounded-2xl px-4 py-2.5">
-                    📱 <strong>Mabar HP:</strong> Nggak butuh laptop/TV! Main langsung dari HP
+                    <strong>Mabar HP:</strong> Nggak butuh laptop atau TV. Main langsung dari HP
                     masing-masing, satu ruangan atau jarak jauh (VIP bisa tambah bot).
                   </p>
                   <div className="flex flex-wrap gap-4 w-full">
@@ -141,7 +136,7 @@ export function LandingPage() {
                       }}
                       className="brutal-btn w-full sm:w-auto bg-sky text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
                     >
-                      ✨ Bikin Room Mabar HP
+                      Bikin Room Mabar HP
                     </Link>
                     <Link
                       to="/mabar?tab=join"
@@ -151,7 +146,7 @@ export function LandingPage() {
                       }}
                       className="brutal-btn w-full sm:w-auto bg-white hover:bg-cream-dim text-ink rounded-2xl px-7 py-4 min-h-[58px] text-xl sm:text-2xl"
                     >
-                      🔑 Gabung Pakai Kode
+                      Gabung Pakai Kode
                     </Link>
                   </div>
                   {mabarGames.length > 0 && (
@@ -164,9 +159,9 @@ export function LandingPage() {
                             unlockAudio();
                             playCue('ui_click');
                           }}
-                          className="brutal-pill bg-white hover:bg-yellow text-ink px-3 py-1 text-xs transition-colors"
+                          className="brutal-pill bg-white hover:bg-yellow text-ink px-3 py-1.5 text-xs transition-colors"
                         >
-                          {g.badge} · {g.title} →
+                          {g.badge} · {g.title}
                         </Link>
                       ))}
                     </div>
@@ -174,17 +169,9 @@ export function LandingPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                <span className="brutal-pill bg-sky text-ink px-3.5 py-1 text-sm">
-                  👥 2–8 pemain
-                </span>
-                <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-sm">
-                  ⚡ Langsung di browser
-                </span>
-                <span className="brutal-pill bg-mint text-ink px-3.5 py-1 text-sm">
-                  🎉 100% Gratis
-                </span>
-              </div>
+              <p className="text-sm font-extrabold text-muted pt-1 border-t-[2px] border-ink/15 w-full max-w-lg">
+                2-8 pemain · 18 game browser · Gratis tanpa akun
+              </p>
             </div>
 
             {/* Right column: Retro Arcade TV Preview */}
@@ -207,15 +194,15 @@ export function LandingPage() {
                 <div className="relative z-10 bg-white border-[4px] border-ink rounded-[28px] p-4 sm:p-5 shadow-brutal-xl">
                   <div className="flex items-center justify-between pb-3 mb-3 border-b-[3px] border-ink">
                     <div className="flex items-center gap-2">
-                      <span className="brutal-pill bg-coral text-white px-3 py-0.5 text-xs">
-                        <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                      <span className="brutal-pill bg-coral text-ink px-3 py-0.5 text-xs">
+                        <span className="w-2 h-2 rounded-full bg-ink" aria-hidden="true" />
                         LIVE · 4 PEMAIN
                       </span>
                       <span className="text-xs font-extrabold text-muted">
                         KODE: <strong className="font-display text-base text-ink">KXTP</strong>
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
                       <span className="w-3.5 h-3.5 rounded-full bg-yellow border-[2px] border-ink" />
                       <span className="w-3.5 h-3.5 rounded-full bg-sky border-[2px] border-ink" />
                       <span className="w-3.5 h-3.5 rounded-full bg-coral border-[2px] border-ink" />
@@ -225,10 +212,10 @@ export function LandingPage() {
                   {/* Mock Live Quiz Preview Screen */}
                   <div className="rounded-2xl border-[3px] border-ink bg-cream p-4 sm:p-5 space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="brutal-pill bg-yellow px-3 py-0.5 text-xs">
-                        🧠 KUIS CEPAT · SOAL 3/10
+                      <span className="brutal-pill bg-yellow text-ink px-3 py-0.5 text-xs">
+                        KUIS CEPAT · SOAL 3/10
                       </span>
-                      <span className="font-display text-lg text-coral">⏱ 11d</span>
+                      <span className="font-display text-lg text-coral-ink">11 detik</span>
                     </div>
 
                     <div className="bg-white border-[3px] border-ink rounded-2xl p-3.5 shadow-brutal-sm">
@@ -238,7 +225,7 @@ export function LandingPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5 text-sm font-extrabold">
-                      <div className="bg-coral text-white border-[2.5px] border-ink rounded-xl px-3 py-2 shadow-brutal-xs">
+                      <div className="bg-coral text-ink border-[2.5px] border-ink rounded-xl px-3 py-2 shadow-brutal-xs">
                         ▲ A. Surabaya
                       </div>
                       <div className="bg-sky text-ink border-[2.5px] border-ink rounded-xl px-3 py-2 shadow-brutal-xs">
@@ -280,68 +267,111 @@ export function LandingPage() {
             <section key="shared" className="max-w-6xl mx-auto px-4 py-10 md:py-14">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div>
-                  <span className="brutal-pill bg-yellow text-ink px-3.5 py-1 text-xs mb-2">
-                    📺 LAYAR BERSAMA · LAPTOP / TV + HP
-                  </span>
                   <h2 className="font-display text-4xl sm:text-5xl text-ink">
                     Coba yang ini dulu!
                   </h2>
                   <p className="font-bold text-muted mt-1">
-                    Bikin room di laptop/TV dan langsung pilih game dari lobby.
+                    Mode Layar Bersama (laptop/TV + HP controller). Bikin room dan pilih game dari lobby.
                   </p>
                 </div>
                 <Link
                   to="/games"
                   className="brutal-btn bg-white hover:bg-cream-dim text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
                 >
-                  Lihat semua game →
+                  Lihat semua game
                 </Link>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {games.map((game) => (
-                  <div
-                    key={game.meta.id}
-                    className="group brutal-card p-5 flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-3">
-                      <GamePreviewThumb
-                        gameId={game.meta.id}
-                        title={game.meta.name}
-                        badge={game.meta.badge}
-                        accentColor={game.meta.accentColor}
-                      />
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="brutal-pill px-3 py-1 text-xs text-ink"
-                          style={{ backgroundColor: game.meta.accentColor }}
-                        >
-                          {game.meta.badge}
-                        </span>
-                        <span className="text-xs font-extrabold text-muted">
-                          ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} menit
-                        </span>
+                {games.map((game, idx) => {
+                  const isFeatured = idx === 0;
+                  return (
+                    <div
+                      key={game.meta.id}
+                      className={`group brutal-card p-5 flex flex-col justify-between gap-4 ${
+                        isFeatured ? 'md:col-span-2 lg:col-span-2 lg:flex-row lg:items-stretch' : ''
+                      }`}
+                    >
+                      <div className={isFeatured ? 'lg:w-7/12 flex flex-col justify-center' : 'space-y-3'}>
+                        <GamePreviewThumb
+                          gameId={game.meta.id}
+                          title={game.meta.name}
+                          badge={game.meta.badge}
+                          accentColor={game.meta.accentColor}
+                        />
+                        {!isFeatured && (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="brutal-pill px-3 py-1 text-xs text-ink"
+                                style={{ backgroundColor: game.meta.accentColor }}
+                              >
+                                {game.meta.badge}
+                              </span>
+                              <span className="text-xs font-extrabold text-muted">
+                                ~{Math.round(game.meta.estimatedSeconds / 60)} menit
+                              </span>
+                            </div>
+                            <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
+                            <p className="font-bold text-muted mt-1.5 leading-relaxed">
+                              {game.meta.description}
+                            </p>
+                          </>
+                        )}
                       </div>
-                      <h3 className="font-display text-3xl text-ink">{game.meta.name}</h3>
-                      <p className="font-bold text-muted mt-1.5 leading-relaxed">
-                        {game.meta.description}
-                      </p>
-                    </div>
 
-                    <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
-                      <span className="text-sm font-extrabold text-muted">
-                        👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => createRoom(game.meta.id)}
-                        className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 min-h-[48px] text-base cursor-pointer"
-                      >
-                        Main Sekarang
-                      </button>
+                      {isFeatured ? (
+                        <div className="lg:w-5/12 flex flex-col justify-between gap-4">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="brutal-pill px-3 py-1 text-xs text-ink"
+                                style={{ backgroundColor: game.meta.accentColor }}
+                              >
+                                {game.meta.badge}
+                              </span>
+                              <span className="text-xs font-extrabold text-muted">
+                                ~{Math.round(game.meta.estimatedSeconds / 60)} menit
+                              </span>
+                            </div>
+                            <h3 className="font-display text-3xl sm:text-4xl text-ink">
+                              {game.meta.name}
+                            </h3>
+                            <p className="font-bold text-muted leading-relaxed">
+                              {game.meta.description}
+                            </p>
+                          </div>
+
+                          <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
+                            <span className="text-sm font-extrabold text-muted">
+                              {game.meta.minPlayers}-{game.meta.maxPlayers} Pemain
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => createRoom(game.meta.id)}
+                              className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-5 py-2.5 min-h-[48px] text-base"
+                            >
+                              Main Sekarang
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold text-muted">
+                            {game.meta.minPlayers}-{game.meta.maxPlayers} Pemain
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => createRoom(game.meta.id)}
+                            className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-xl px-4 py-2 min-h-[48px] text-base"
+                          >
+                            Main Sekarang
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -350,14 +380,11 @@ export function LandingPage() {
             <section key="mabar" className="max-w-6xl mx-auto px-4 py-10 md:py-14">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div>
-                  <span className="brutal-pill bg-sky text-ink px-3.5 py-1 text-xs mb-2">
-                    📱 MABAR HP · TANPA LAYAR TV
-                  </span>
                   <h2 className="font-display text-4xl sm:text-5xl text-ink">
                     Main langsung dari HP!
                   </h2>
                   <p className="font-bold text-muted mt-1">
-                    Nggak butuh TV atau laptop — cocok buat mabar satu ruangan atau jarak jauh, bisa tambah bot!
+                    Mode Mabar HP tanpa layar TV. Cocok buat satu ruangan atau jarak jauh, bisa tambah bot.
                   </p>
                 </div>
                 <Link
@@ -368,7 +395,7 @@ export function LandingPage() {
                   }}
                   className="brutal-btn bg-sky hover:bg-sky/85 text-ink rounded-full px-5 py-2.5 min-h-[48px] text-base self-start sm:self-auto"
                 >
-                  Buka Mabar HP →
+                  Buka Mabar HP
                 </Link>
               </div>
 
@@ -393,7 +420,7 @@ export function LandingPage() {
                           {game.badge}
                         </span>
                         <span className="text-xs font-extrabold text-muted">
-                          ⏱ ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
+                          ~{Math.max(1, Math.round(game.estimatedDurationSec / 60))} menit
                         </span>
                       </div>
                       <h3 className="font-display text-3xl text-ink">{game.title}</h3>
@@ -404,8 +431,8 @@ export function LandingPage() {
 
                     <div className="pt-4 border-t-[2px] border-ink/15 flex items-center justify-between gap-2">
                       <span className="text-sm font-extrabold text-muted">
-                        👥 {game.minPlayers}–{game.maxPlayers}
-                        {game.supportsBots ? ' · 🤖 Bot' : ''}
+                        {game.minPlayers}-{game.maxPlayers} Pemain
+                        {game.supportsBots ? ' · Bot' : ''}
                       </span>
                       <Link
                         to={`/mabar?game=${game.id}`}
@@ -437,62 +464,75 @@ export function LandingPage() {
           );
         })()}
 
-        {/* Cara Main (3 Steps) */}
+        {/* Alur Main: horizontal connected strip (varied rhythm from game grid) */}
         <section className="max-w-6xl mx-auto px-4 py-10 md:py-14">
-          <div className="text-center max-w-xl mx-auto mb-10">
-            <span className="brutal-pill bg-cream-high text-ink px-3.5 py-1 text-xs mb-2">
-              💡 GAMPANG BANGET
-            </span>
-            <h2 className="font-display text-4xl sm:text-5xl text-ink">
-              Gimana cara mainnya?
-            </h2>
-            <p className="font-bold text-muted mt-2">
-              Cukup 3 langkah singkat, kurang dari semenit udah langsung seru!
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="brutal-card p-6 flex flex-col items-start">
-              <div className="w-14 h-14 rounded-2xl bg-yellow border-[3px] border-ink shadow-brutal-sm flex items-center justify-center font-display text-3xl mb-4">
-                1
+          <div className="brutal-card overflow-hidden">
+            <div className="bg-cream-dim border-b-[3px] border-ink px-6 py-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-3xl sm:text-4xl text-ink">
+                  Gimana cara mainnya?
+                </h2>
+                <p className="font-bold text-muted mt-1">
+                  Kurang dari semenit dari buka browser sampai mulai ronde pertama.
+                </p>
               </div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-coral mb-1">
-                Layar Bersama
-              </span>
-              <h3 className="font-display text-2xl text-ink mb-2">Buka di Laptop / TV</h3>
-              <p className="font-bold text-muted leading-relaxed">
-                Klik <strong>Bikin Room</strong> di laptop atau TV. Layar ini bakal nampilin QR
-                code, kode 4 huruf, dan arena game.
-              </p>
+              <Link
+                to="/cara-main"
+                className="font-extrabold text-sm text-coral-ink hover:underline decoration-2 shrink-0"
+              >
+                Baca panduan lengkap
+              </Link>
             </div>
 
-            <div className="brutal-card p-6 flex flex-col items-start">
-              <div className="w-14 h-14 rounded-2xl bg-sky border-[3px] border-ink shadow-brutal-sm flex items-center justify-center font-display text-3xl mb-4">
-                2
-              </div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-dark mb-1">
-                Scan &amp; Masuk
-              </span>
-              <h3 className="font-display text-2xl text-ink mb-2">Scan QR Pakai HP</h3>
-              <p className="font-bold text-muted leading-relaxed">
-                Temen-temen tinggal scan QR atau ketik kode 4 huruf di browser HP, pilih nama
-                sama avatar blob favorit.
-              </p>
-            </div>
+            <ol className="grid grid-cols-1 md:grid-cols-3 divide-y-[3px] md:divide-y-0 md:divide-x-[3px] divide-ink">
+              <li className="p-6 space-y-2">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-yellow border-[2.5px] border-ink flex items-center justify-center font-display text-2xl text-ink shrink-0">
+                    1
+                  </span>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-coral-ink">
+                    Layar Bersama
+                  </span>
+                </div>
+                <h3 className="font-display text-2xl text-ink pt-1">Buka di Laptop / TV</h3>
+                <p className="font-bold text-muted leading-relaxed">
+                  Klik <strong>Bikin Room</strong> di laptop atau TV. Layar ini menampilkan QR
+                  code, kode 4 huruf, dan arena game.
+                </p>
+              </li>
 
-            <div className="brutal-card p-6 flex flex-col items-start">
-              <div className="w-14 h-14 rounded-2xl bg-coral text-white border-[3px] border-ink shadow-brutal-sm flex items-center justify-center font-display text-3xl mb-4">
-                3
-              </div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-coral mb-1">
-                Gaspol!
-              </span>
-              <h3 className="font-display text-2xl text-ink mb-2">Langsung Gas Main!</h3>
-              <p className="font-bold text-muted leading-relaxed">
-                Layar HP otomatis berubah jadi tombol jawaban atau stik sesuai game. Main lagi
-                atau ganti game kapan aja dari lobby!
-              </p>
-            </div>
+              <li className="p-6 space-y-2">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-sky border-[2.5px] border-ink flex items-center justify-center font-display text-2xl text-ink shrink-0">
+                    2
+                  </span>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-sky-ink">
+                    Scan &amp; Masuk
+                  </span>
+                </div>
+                <h3 className="font-display text-2xl text-ink pt-1">Scan QR Pakai HP</h3>
+                <p className="font-bold text-muted leading-relaxed">
+                  Temen-temen tinggal scan QR atau ketik kode 4 huruf di browser HP, pilih nama
+                  dan avatar blob favorit.
+                </p>
+              </li>
+
+              <li className="p-6 space-y-2">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-coral border-[2.5px] border-ink flex items-center justify-center font-display text-2xl text-ink shrink-0">
+                    3
+                  </span>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-coral-ink">
+                    Gaspol!
+                  </span>
+                </div>
+                <h3 className="font-display text-2xl text-ink pt-1">Langsung Gas Main!</h3>
+                <p className="font-bold text-muted leading-relaxed">
+                  Layar HP otomatis berubah jadi tombol jawaban atau stik sesuai game. Main lagi
+                  atau ganti game kapan saja dari lobby.
+                </p>
+              </li>
+            </ol>
           </div>
         </section>
 
@@ -500,13 +540,10 @@ export function LandingPage() {
         <section className="max-w-6xl mx-auto px-4 pb-16">
           <div className="bg-coral border-[4px] border-ink rounded-[28px] p-8 md:p-12 shadow-brutal-xl flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="text-center lg:text-left max-w-xl">
-              <span className="brutal-pill bg-yellow text-ink px-3 py-1 text-xs mb-3 rotate-[-1deg]">
-                🎉 SIAP RAME-RAME
-              </span>
-              <h2 className="font-display text-3xl sm:text-5xl text-white leading-tight">
+              <h2 className="font-display text-3xl sm:text-5xl text-ink leading-tight">
                 Udah pada ngumpul di satu tempat?
               </h2>
-              <p className="font-bold text-white/95 text-lg mt-2">
+              <p className="font-extrabold text-ink/90 text-lg mt-2">
                 Satu layar buat semua, HP masing-masing jadi controller. Gratis, tanpa login!
               </p>
             </div>
@@ -515,9 +552,9 @@ export function LandingPage() {
               type="button"
               onClick={() => createRoom()}
               disabled={creating}
-              className="brutal-btn bg-white hover:bg-cream text-ink rounded-2xl px-8 py-5 min-h-[60px] text-2xl w-full lg:w-auto cursor-pointer"
+              className="brutal-btn bg-white hover:bg-cream text-ink rounded-2xl px-8 py-5 min-h-[60px] text-2xl w-full lg:w-auto"
             >
-              🚀 Bikin Room Sekarang
+              Bikin Room Sekarang
             </button>
           </div>
         </section>

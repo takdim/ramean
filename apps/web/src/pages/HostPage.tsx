@@ -403,7 +403,7 @@ export function HostPage() {
           setSelectedGameId(res.room.currentGameId);
         }
         if (res.room.state === 'playing' && !activeGameRef.current) {
-          showHostToast('🔄 Host tersambung kembali — ronde dilanjutkan otomatis!', 3500);
+          showHostToast('Host tersambung kembali. Ronde dilanjutkan otomatis!', 3500);
         }
       });
     };

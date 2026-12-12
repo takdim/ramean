@@ -16,6 +16,23 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='switch'] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
   /* High-contrast keyboard focus ring across all interactive elements (WCAG AA) */
   a:focus-visible,
   button:focus-visible,
@@ -73,7 +90,7 @@
   }
 
   .brutal-pill {
-    @apply inline-flex items-center gap-1.5 border-[2px] border-ink rounded-full shadow-brutal-xs font-extrabold;
+    @apply inline-flex items-center gap-1.5 border-[2px] border-ink rounded-full font-extrabold;
   }
 }
 

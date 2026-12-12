@@ -26,7 +26,7 @@ export const PRERENDER_ROUTES = [
 export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   '/': {
     path: '/',
-    title: 'Ramean — Main Bareng, HP Jadi Controller!',
+    title: 'Ramean | Main Bareng, HP Jadi Controller!',
     description:
       'Platform party game browser gratis dengan 18 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main 4 game Mabar HP. Tanpa install, tanpa akun!',
     robots: 'index, follow',
@@ -36,7 +36,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/games': {
     path: '/games',
-    title: 'Katalog 18 Party Game Browser Gratis — Ramean',
+    title: 'Katalog 18 Party Game Browser Gratis | Ramean',
     description:
       'Jelajahi 18 game lokal Ramean: 14 game Layar Bersama (Bom Kampung 3D, Tetris Battle 3D, Arung Jeram 3D, Maling Kosan 3D, Tali Jodoh 3D, Coret Cepat, Balap Liar, Dapur Rusuh 3D, Giring Bebek 3D, Pancing Rusuh 3D, Kuis Cepat, Dorong-dorongan 3D, Rebut Receh 3D, Rebut Petak) dan 4 game Mabar HP (Kartu Warna, Siapa Cepu?, Jinak Bom, Tebak Angka).',
     robots: 'index, follow',
@@ -46,7 +46,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/cara-main': {
     path: '/cara-main',
-    title: 'Cara Main Ramean — Scan QR & HP Jadi Controller',
+    title: 'Cara Main Ramean | Scan QR & HP Jadi Controller',
     description:
       'Panduan singkat 3 langkah main Ramean bareng teman di laptop/TV atau mode Mabar HP. Tanpa install aplikasi, tanpa daftar akun, langsung main di browser.',
     robots: 'index, follow',
@@ -56,7 +56,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/faq': {
     path: '/faq',
-    title: 'Tanya Jawab (FAQ) — Ramean',
+    title: 'Tanya Jawab (FAQ) | Ramean',
     description:
       'Jawaban lengkap seputar Ramean: cara koneksi Wi-Fi atau paket data, jumlah pemain 2–8 orang, reconnect otomatis, audio Safari iOS, dan Mode Ringan untuk TV.',
     robots: 'index, follow',
@@ -66,7 +66,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/privasi': {
     path: '/privasi',
-    title: 'Kebijakan Privasi — Ramean',
+    title: 'Kebijakan Privasi | Ramean',
     description:
       'Ramean tidak meminta akun, email, atau data pribadi. Room dan skor hanya tersimpan sementara di memori server selama sesi bermain berlangsung.',
     robots: 'index, follow',
@@ -76,7 +76,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/mabar': {
     path: '/mabar',
-    title: 'Mabar HP — Main Bareng Tanpa Layar TV | Ramean',
+    title: 'Mabar HP: Main Bareng Tanpa Layar TV | Ramean',
     description:
       'Main game pesta Kartu Warna, Siapa Cepu?, Jinak Bom, dan Tebak Angka langsung dari HP masing-masing, dekat atau jauh, tanpa install aplikasi dan bisa ditambah bot.',
     robots: 'index, follow',
@@ -112,8 +112,8 @@ export function getSeoForPath(pathname: string): RouteSeoMeta {
   if (norm.startsWith('/host/')) {
     return {
       path: norm,
-      title: 'Ruang Host — Ramean',
-      description: 'Layar host room Ramean untuk bermain bareng 2–8 pemain.',
+      title: 'Ruang Host | Ramean',
+      description: 'Layar host room Ramean untuk bermain bareng 2-8 pemain.',
       robots: 'noindex, nofollow',
       ogType: 'website',
     };
@@ -121,7 +121,7 @@ export function getSeoForPath(pathname: string): RouteSeoMeta {
   if (norm === '/join' || norm.startsWith('/join/')) {
     return {
       path: norm,
-      title: 'Gabung Room — Ramean',
+      title: 'Gabung Room | Ramean',
       description: 'Masukkan kode room 4 huruf dan pakai HP kamu jadi controller Ramean.',
       robots: 'noindex, nofollow',
       ogType: 'website',
@@ -130,7 +130,7 @@ export function getSeoForPath(pathname: string): RouteSeoMeta {
   if (norm.startsWith('/mabar/')) {
     return {
       path: norm,
-      title: 'Room Mabar HP — Ramean',
+      title: 'Room Mabar HP | Ramean',
       description: 'Gabung room Mabar HP di Ramean untuk main bareng lewat ponsel.',
       robots: 'noindex, nofollow',
       ogType: 'website',
@@ -138,7 +138,7 @@ export function getSeoForPath(pathname: string): RouteSeoMeta {
   }
   return {
     path: norm,
-    title: 'Halaman Tidak Ditemukan — Ramean',
+    title: 'Halaman Tidak Ditemukan | Ramean',
     description: 'Halaman yang kamu cari tidak tersedia di Ramean.',
     robots: 'noindex, nofollow',
     ogType: 'website',

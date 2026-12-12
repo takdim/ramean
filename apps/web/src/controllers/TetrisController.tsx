@@ -153,7 +153,7 @@ function MiniPieceBadge({ piece, size = 34 }: { piece: string | null; size?: num
         className="rounded-lg border-[2px] border-white/25 bg-black/30 flex items-center justify-center text-[10px] font-black text-white/40"
         style={{ width: size, height: Math.round(size * 0.65) }}
       >
-        —
+        -
       </div>
     );
   }

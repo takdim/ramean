@@ -23,7 +23,7 @@ function roleBadge(role: SiapaCepuRole): { label: string; bg: string } {
     case 'warga':
       return { label: '🏡 WARGA', bg: 'bg-mint' };
     case 'cepu':
-      return { label: '🕵️ CEPU', bg: 'bg-coral text-white' };
+      return { label: '🕵️ CEPU', bg: 'bg-coral text-ink' };
     case 'nyimak':
       return { label: '👻 NYIMAK', bg: 'bg-[#D8B4FE]' };
   }
@@ -127,7 +127,7 @@ export function SiapaCepuTable({
       <header className="sticky top-0 z-30 bg-cream/95 border-b-[2.5px] border-ink px-3.5 py-2 land:py-1.5">
         <div className="max-w-md md:max-w-4xl land:max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="brutal-pill bg-coral text-white px-2.5 py-0.5 font-display text-xs sm:text-sm">
+            <span className="brutal-pill bg-coral text-ink px-2.5 py-0.5 font-display text-xs sm:text-sm">
               🕵️ RONDE {view.round}
             </span>
             <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-[11px] font-black">
@@ -142,7 +142,7 @@ export function SiapaCepuTable({
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               className={`brutal-pill px-2.5 py-0.5 font-display text-sm ${
-                turnSecondsLeft <= 7 ? 'bg-coral text-white animate-pulse' : 'bg-sky text-ink'
+                turnSecondsLeft <= 7 ? 'bg-coral text-ink animate-pulse' : 'bg-sky text-ink'
               }`}
             >
               ⏱ {turnSecondsLeft}d
@@ -164,7 +164,7 @@ export function SiapaCepuTable({
 
         {/* LEFT COLUMN (Portrait top / Tablet & Landscape col-span-5): Secret Card + Phase Action */}
         <div className="md:col-span-5 land:col-span-5 flex flex-col gap-3 land:gap-2">
-          {/* Secret Word Card (Tap to peek — protects against shoulder-peeking!) */}
+          {/* Secret Word Card (Tap to peek to protect against shoulder-peeking) */}
           <button
             type="button"
             onClick={() => {
@@ -274,7 +274,7 @@ export function SiapaCepuTable({
                       <button
                         type="submit"
                         disabled={clueInput.trim().length < 2}
-                        className="brutal-btn bg-coral text-white rounded-xl py-2.5 min-h-[46px] text-sm cursor-pointer disabled:opacity-45"
+                        className="brutal-btn bg-coral text-ink rounded-xl py-2.5 min-h-[46px] text-sm cursor-pointer disabled:opacity-45"
                       >
                         💬 Kirim Petunjuk
                       </button>
@@ -295,7 +295,7 @@ export function SiapaCepuTable({
                   </div>
                   <p className="text-xs font-bold text-muted">
                     {view.amIAlive
-                      ? 'Simak baik-baik petunjuknya — cari siapa yang jawabannya janggal!'
+                      ? 'Simak baik-baik petunjuknya, cari siapa yang jawabannya janggal!'
                       : 'Kamu sudah tersingkir. Pantau terus siapa penyusup aslinya!'}
                   </p>
                 </div>
@@ -333,7 +333,7 @@ export function SiapaCepuTable({
                           }}
                           className={`flex items-center gap-2 p-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-transform ${
                             picked
-                              ? 'bg-coral text-white shadow-brutal-xs scale-[1.02]'
+                              ? 'bg-coral text-ink shadow-brutal-xs scale-[1.02]'
                               : 'bg-white text-ink hover:bg-cream-dim'
                           }`}
                         >
@@ -355,7 +355,7 @@ export function SiapaCepuTable({
                     type="button"
                     disabled={!selectedVoteId}
                     onClick={handleConfirmVote}
-                    className="brutal-btn w-full bg-coral text-white rounded-full py-3 min-h-[48px] text-base cursor-pointer disabled:opacity-45"
+                    className="brutal-btn w-full bg-coral text-ink rounded-full py-3 min-h-[48px] text-base cursor-pointer disabled:opacity-45"
                   >
                     🔒 Kunci Pilihan Voting!
                   </button>
@@ -429,7 +429,7 @@ export function SiapaCepuTable({
 
               {view.latestReveal.nyimakGuessAttempt && (
                 <p className="text-xs font-extrabold text-ink bg-white/75 rounded-xl px-2.5 py-1.5 border-[2px] border-ink">
-                  Tebakan Nyimak: "{view.latestReveal.nyimakGuessAttempt}" —{' '}
+                  Tebakan Nyimak: "{view.latestReveal.nyimakGuessAttempt}":{' '}
                   {view.latestReveal.nyimakGuessCorrect ? '✅ BENAR!' : '❌ Meleset!'}
                 </p>
               )}
@@ -457,7 +457,7 @@ export function SiapaCepuTable({
                   playCue('ui_click');
                   onAction({ type: 'next_round' });
                 }}
-                className="brutal-btn w-full bg-coral text-white rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
+                className="brutal-btn w-full bg-coral text-ink rounded-full py-2.5 min-h-[46px] text-base cursor-pointer"
               >
                 ➡️ Lanjut Ronde {view.round + 1}
               </button>

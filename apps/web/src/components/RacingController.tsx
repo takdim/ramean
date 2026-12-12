@@ -27,7 +27,7 @@ export const INITIAL_RACE_HUD: RaceHudState = {
   phase: 'countdown',
   countdownSec: 3,
   instructions:
-    '1. Gas jalan otomatis — belok pakai tombol KIRI/KANAN atau mode Tilt HP.\n2. Tekan REM saat tikungan tajam dan tahan NITRO di trek lurus.\n3. Selesaikan 3 lap lewat semua checkpoint!',
+    '1. Gas jalan otomatis, belok pakai tombol KIRI/KANAN atau mode Tilt HP.\n2. Tekan REM saat tikungan tajam dan tahan NITRO di trek lurus.\n3. Selesaikan 3 lap lewat semua checkpoint!',
   lap: 1,
   totalLaps: 3,
   position: 1,
@@ -234,7 +234,7 @@ export function RacingController({
         tiltSteerRef.current = 0;
         setTiltSteerDisplay(0);
         setControlMode('buttons');
-        setTiltNotice('Sensor miring HP tidak tersedia — kembali ke Mode Tombol.');
+        setTiltNotice('Sensor miring HP tidak tersedia, kembali ke Mode Tombol.');
       }
     }, 1500);
 
@@ -258,7 +258,7 @@ export function RacingController({
     }
 
     if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
-      setTiltNotice('Sensor miring tidak didukung browser ini — tetap di Mode Tombol.');
+      setTiltNotice('Sensor miring tidak didukung browser ini, tetap di Mode Tombol.');
       setControlMode('buttons');
       return;
     }
@@ -269,12 +269,12 @@ export function RacingController({
       try {
         const perm = await ctor.requestPermission();
         if (perm !== 'granted') {
-          setTiltNotice('Izin sensor ditolak — kembali ke Mode Tombol.');
+          setTiltNotice('Izin sensor ditolak, kembali ke Mode Tombol.');
           setControlMode('buttons');
           return;
         }
       } catch {
-        setTiltNotice('Gagal meminta izin sensor — kembali ke Mode Tombol.');
+        setTiltNotice('Gagal meminta izin sensor, kembali ke Mode Tombol.');
         setControlMode('buttons');
         return;
       }

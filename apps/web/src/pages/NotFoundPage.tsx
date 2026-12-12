@@ -5,7 +5,7 @@ import { BlobAvatar } from '../components/BlobAvatar';
 import { useCreateRoom, useDocumentTitle } from '../lib/createRoom';
 
 export function NotFoundPage() {
-  useDocumentTitle('404 — Halaman Tidak Ditemukan | Ramean');
+  useDocumentTitle('404 | Halaman Tidak Ditemukan | Ramean');
   const { createRoom, creating } = useCreateRoom();
 
   return (
@@ -35,19 +35,19 @@ export function NotFoundPage() {
               to="/"
               className="brutal-btn bg-coral hover:bg-coral-dark text-ink rounded-full px-6 py-3.5 min-h-[52px] text-lg"
             >
-              🏠 Ke Beranda
+              Ke Beranda
             </Link>
             <Link
               to="/join"
               className="brutal-btn bg-white hover:bg-cream-dim text-ink rounded-full px-6 py-3.5 min-h-[52px] text-lg"
             >
-              📱 Gabung Room
+              Gabung Room
             </Link>
             <Link
               to="/games"
               className="brutal-btn bg-yellow hover:bg-yellow-dim text-ink rounded-full px-6 py-3.5 min-h-[52px] text-lg"
             >
-              🎮 Lihat Games
+              Lihat Games
             </Link>
           </div>
         </div>

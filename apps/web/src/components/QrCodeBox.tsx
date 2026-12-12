@@ -46,7 +46,7 @@ export function QrCodeBox({ url }: QrCodeBoxProps) {
       </div>
       <p className="text-xs sm:text-sm font-extrabold text-muted text-center mt-2.5 break-all leading-snug">
         Scan pakai kamera HP atau buka:{' '}
-        <span className="block font-display text-base text-coral mt-0.5">{url}</span>
+        <span className="block font-display text-base text-coral-ink mt-0.5">{url}</span>
       </p>
     </div>
   );

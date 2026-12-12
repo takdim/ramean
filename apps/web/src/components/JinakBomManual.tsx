@@ -99,7 +99,7 @@ export function JinakBomManual({
         </button>
       </div>
 
-      {/* Collapsible Interactive Field Scratchpad (Zero Cheating — Expert Records Manually!) */}
+      {/* Collapsible Interactive Field Scratchpad (Zero Cheating: Expert Records Manually) */}
       {showScratchpad && (
         <div className="bg-[#FEF9C3] border-[2.5px] border-ink rounded-2xl p-2.5 space-y-2 text-[11px]">
           <div className="flex items-center justify-between">
@@ -159,7 +159,7 @@ export function JinakBomManual({
                 type="button"
                 onClick={() => setPad((p) => ({ ...p, batteries: p.batteries === n ? null : n }))}
                 className={`w-6 h-6 rounded border border-ink font-black cursor-pointer ${
-                  pad.batteries === n ? 'bg-coral text-white' : 'bg-white text-ink'
+                  pad.batteries === n ? 'bg-coral text-ink' : 'bg-white text-ink'
                 }`}
               >
                 {n}
