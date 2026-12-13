@@ -157,6 +157,9 @@ export function JoinPage() {
     return createInputSender(getSocket(), room.code);
   }, [room?.code]);
 
+  const inputSenderRef = useRef(inputSender);
+  inputSenderRef.current = inputSender;
+
   useEffect(() => {
     return () => {
       inputSender?.dispose();
@@ -193,6 +196,7 @@ export function JoinPage() {
           setClosedMessage(null);
           setError(null);
           setDisconnected(false);
+          inputSenderRef.current?.setPaused(false);
         },
       );
     },
@@ -251,11 +255,16 @@ export function JoinPage() {
     const onConnect = () => {
       setDisconnected(false);
       if (sessionRef.current) {
+        // Keep draw queue paused until player:rejoin re-binds this socket.id on the server
+        inputSenderRef.current?.setPaused(true);
         attemptRejoin(sessionRef.current, false);
+      } else {
+        inputSenderRef.current?.setPaused(false);
       }
     };
 
     const onDisconnect = () => {
+      inputSenderRef.current?.setPaused(true);
       if (sessionRef.current) {
         setDisconnected(true);
       }
@@ -803,6 +812,11 @@ export function JoinPage() {
     const isArungJeram = room.currentGameId === 'arung-jeram';
     const isTetrisBattle = room.currentGameId === 'tetris-battle';
     const isBomKampung = room.currentGameId === 'bom-kampung';
+    const isLomba17 = room.currentGameId === 'lomba-17an';
+    const isOperMercon = room.currentGameId === 'oper-mercon';
+    const isHujanMortir = room.currentGameId === 'hujan-mortir';
+    const isUbinLava = room.currentGameId === 'ubin-lava';
+    const isTarkamBola = room.currentGameId === 'tarkam-bola';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
@@ -821,7 +835,17 @@ export function JoinPage() {
                         ? '🧱 TETRIS BATTLE SELESAI!'
                         : isBomKampung
                           ? '💣 BOM KAMPUNG SELESAI!'
-                          : '🏆 PERMAINAN SELESAI'}
+                          : isLomba17
+                            ? '🇮🇩 LOMBA 17-AN SELESAI!'
+                            : isOperMercon
+                              ? '💣 OPER MERCON SELESAI!'
+                              : isHujanMortir
+                                ? '☄️ HUJAN MORTIR SELESAI!'
+                                : isUbinLava
+                                  ? '🌋 UBIN LAVA SELESAI!'
+                                  : isTarkamBola
+                                    ? '⚽ LAGA TARKAM SELESAI!'
+                                    : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div

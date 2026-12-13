@@ -34,6 +34,10 @@ export class SlidingWindowRateLimiter {
       }
     }
   }
+
+  clear(key: string): void {
+    this.hits.delete(key);
+  }
 }
 
 export class InputThrottleGuard {

@@ -91,8 +91,8 @@ export interface SimulationCallbacks {
 
 const VALID_COLORS = new Set<string>(DRAW_PALETTE.map((c) => c.hex.toUpperCase()));
 const VALID_REACTIONS = new Set<string>(DRAW_REACTIONS);
-const MAX_STROKES_PER_TURN = 180;
-const MAX_POINTS_PER_STROKE = 600;
+const MAX_STROKES_PER_TURN = 400;
+const MAX_POINTS_PER_STROKE = 1200;
 const MAX_FEED_ITEMS = 12;
 
 function clamp01(n: number): number {
@@ -328,7 +328,7 @@ export class CoretCepatSimulation {
         const safeSize = Math.max(0.004, Math.min(maxSize, Number(data.size) || 0.015));
 
         const cleanPoints: Array<[number, number]> = [];
-        for (const pt of data.points.slice(0, 64)) {
+        for (const pt of data.points.slice(0, 256)) {
           if (Array.isArray(pt) && pt.length >= 2) {
             cleanPoints.push([clamp01(Number(pt[0])), clamp01(Number(pt[1]))]);
           }
@@ -339,10 +339,20 @@ export class CoretCepatSimulation {
         if (existing) {
           const remaining = MAX_POINTS_PER_STROKE - existing.points.length;
           if (remaining > 0) {
-            existing.points.push(...cleanPoints.slice(0, remaining));
-            this.canvasDirty = true;
+            let added = 0;
+            for (const pt of cleanPoints) {
+              if (added >= remaining) break;
+              const prev = existing.points[existing.points.length - 1];
+              if (prev && prev[0] === pt[0] && prev[1] === pt[1]) continue;
+              existing.points.push(pt);
+              added += 1;
+            }
+            if (added > 0) {
+              this.canvasDirty = true;
+            }
           }
         } else if (this.strokes.length < MAX_STROKES_PER_TURN) {
+          const wasEmpty = this.strokes.length === 0;
           this.strokes.push({
             id: String(data.strokeId || `s-${this.strokes.length}`),
             color: safeColor,
@@ -351,6 +361,9 @@ export class CoretCepatSimulation {
             ...(isEraser ? { isEraser: true } : {}),
           });
           this.canvasDirty = true;
+          if (wasEmpty) {
+            this.hudDirty = true;
+          }
         }
         return;
       }
@@ -360,6 +373,9 @@ export class CoretCepatSimulation {
         if (this.strokes.length > 0) {
           this.strokes.pop();
           this.canvasDirty = true;
+          if (this.strokes.length === 0) {
+            this.hudDirty = true;
+          }
           this.callbacks.playSfx('pop');
         }
         return;
@@ -370,6 +386,7 @@ export class CoretCepatSimulation {
         if (this.strokes.length > 0) {
           this.strokes = [];
           this.canvasDirty = true;
+          this.hudDirty = true;
           this.callbacks.playSfx('pop');
         }
         return;
@@ -706,6 +723,7 @@ export class CoretCepatSimulation {
           color: s.color,
           size: s.size,
           points: s.points.map(([x, y]) => [x, y] as [number, number]),
+          ...(s.isEraser ? { isEraser: true } : {}),
         })),
         guessedCount: this.guessedThisTurn.size,
         totalGuessers: this.totalGuessers,

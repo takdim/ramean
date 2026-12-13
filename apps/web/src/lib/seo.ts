@@ -28,7 +28,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
     path: '/',
     title: 'Ramean | Main Bareng, HP Jadi Controller!',
     description:
-      'Platform party game browser gratis dengan 18 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main 4 game Mabar HP. Tanpa install, tanpa akun!',
+      'Platform party game browser gratis dengan 23 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main 4 game Mabar HP. Tanpa install, tanpa akun!',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',
@@ -36,9 +36,9 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/games': {
     path: '/games',
-    title: 'Katalog 18 Party Game Browser Gratis | Ramean',
+    title: 'Katalog 23 Party Game Browser Gratis | Ramean',
     description:
-      'Jelajahi 18 game lokal Ramean: 14 game Layar Bersama (Bom Kampung 3D, Tetris Battle 3D, Arung Jeram 3D, Maling Kosan 3D, Tali Jodoh 3D, Coret Cepat, Balap Liar, Dapur Rusuh 3D, Giring Bebek 3D, Pancing Rusuh 3D, Kuis Cepat, Dorong-dorongan 3D, Rebut Receh 3D, Rebut Petak) dan 4 game Mabar HP (Kartu Warna, Siapa Cepu?, Jinak Bom, Tebak Angka).',
+      'Jelajahi 23 game lokal Ramean: 19 game Layar Bersama (Ubin Lava 3D, Tarkam Bola 3D, Oper Mercon 3D, Hujan Mortir 3D, Lomba 17-an 3D, Bom Kampung 3D, Tetris Battle 3D, Arung Jeram 3D, Maling Kosan 3D, Tali Jodoh 3D, Coret Cepat, Balap Liar, Dapur Rusuh 3D, Giring Bebek 3D, Pancing Rusuh 3D, Kuis Cepat, Dorong-dorongan 3D, Rebut Receh 3D, Rebut Petak) dan 4 game Mabar HP (Kartu Warna, Siapa Cepu?, Jinak Bom, Tebak Angka).',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',
@@ -281,7 +281,7 @@ export function buildJsonLd(pathname: string, baseUrl: string): Record<string, u
           '@type': 'HowToStep',
           position: 3,
           name: 'Pilih Game dan Main Bareng',
-          text: 'Pilih salah satu dari 14 game Layar Bersama atau coba 4 game Mabar HP (Kartu Warna, Siapa Cepu?, Jinak Bom, Tebak Angka) dari mana saja.',
+          text: 'Pilih salah satu dari 19 game Layar Bersama atau coba 4 game Mabar HP (Kartu Warna, Siapa Cepu?, Jinak Bom, Tebak Angka) dari mana saja.',
         },
       ],
     };

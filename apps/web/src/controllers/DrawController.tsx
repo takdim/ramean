@@ -223,7 +223,27 @@ export function DrawController({
     const pt = getNormalizedPoint(e);
     if (!pt) return;
 
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Close any lingering stroke if a previous pointerup was missed on touch screens
+    const prevActive = activeStrokeRef.current;
+    if (prevActive) {
+      activeStrokeRef.current = null;
+      onInput({
+        type: 'draw',
+        action: 'stroke',
+        strokeId: prevActive.id,
+        color: prevActive.color,
+        size: prevActive.size,
+        points: [[prevActive.lastX, prevActive.lastY]],
+        isEnd: true,
+        ...(prevActive.isEraser ? { isEraser: true } : {}),
+      });
+    }
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic/unsupported pointer capture errors on mobile browsers
+    }
     strokeSeqRef.current += 1;
     const brush = DRAW_BRUSH_SIZES[brushIndex] ?? DRAW_BRUSH_SIZES[1]!;
     const isEraser = toolMode === 'eraser' || selectedColor.toUpperCase() === '#FFFFFF';
@@ -300,14 +320,31 @@ export function DrawController({
     if (!active || active.pointerId !== e.pointerId) return;
     activeStrokeRef.current = null;
 
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+
     const pt = getNormalizedPoint(e);
+    const endPt: [number, number] = pt ?? [active.lastX, active.lastY];
+    if (endPt[0] !== active.lastX || endPt[1] !== active.lastY) {
+      const current = strokesRef.current[strokesRef.current.length - 1];
+      if (current && current.id === active.id) {
+        current.points.push(endPt);
+        redrawLocalCanvas();
+      }
+    }
+
     onInput({
       type: 'draw',
       action: 'stroke',
       strokeId: active.id,
       color: active.color,
       size: active.size,
-      points: pt ? [pt] : [[active.lastX, active.lastY]],
+      points: [endPt],
       isEnd: true,
       ...(active.isEraser ? { isEraser: true } : {}),
     });

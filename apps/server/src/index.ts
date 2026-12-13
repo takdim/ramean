@@ -55,6 +55,8 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
   const createLimiter = new SlidingWindowRateLimiter(12, 60_000);
   const joinLimiter = new SlidingWindowRateLimiter(30, 60_000);
   const mabarActionLimiter = new SlidingWindowRateLimiter(12, 3_000);
+  // Burst-tolerant limiter for stateful drawing events so Wi-Fi jitter or fast taps never drop strokes
+  const drawRateLimiter = new SlidingWindowRateLimiter(120, 1_000);
   const continuousThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
   const discreteThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
 
@@ -266,12 +268,16 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
       const normalized = normalizeRoomCode(code);
       if (!ctx || ctx.code !== normalized) return;
 
-      // Keep continuous streams (joystick & live drawing strokes) independent from
-      // discrete button/choice/text/undo events so taps and guesses are never dropped.
-      const isContinuous =
-        data.type === 'joystick' || (data.type === 'draw' && data.action === 'stroke');
-      const guard = isContinuous ? continuousThrottle : discreteThrottle;
-      if (!guard.allow(socket.id)) return;
+      // Drawing events are stateful (missing a single stroke packet loses ink on TV), so use a
+      // burst-tolerant sliding window instead of a strict inter-packet gap. Keep joystick and
+      // discrete button/choice/text streams on separate guards.
+      if (data.type === 'draw') {
+        if (!drawRateLimiter.allow(socket.id)) return;
+      } else {
+        const isContinuous = data.type === 'joystick';
+        const guard = isContinuous ? continuousThrottle : discreteThrottle;
+        if (!guard.allow(socket.id)) return;
+      }
 
       const room = roomManager.getRoom(normalized);
       if (!room || !room.hostSocketId) return;
@@ -403,6 +409,7 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
     });
 
     socket.on('disconnect', () => {
+      drawRateLimiter.clear(socket.id);
       continuousThrottle.clear(socket.id);
       discreteThrottle.clear(socket.id);
       roomManager.handleDisconnect(socket.id);
@@ -414,6 +421,7 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
     createLimiter.cleanup();
     joinLimiter.cleanup();
     mabarActionLimiter.cleanup();
+    drawRateLimiter.cleanup();
   }, 5_000);
   sweepInterval.unref();
 

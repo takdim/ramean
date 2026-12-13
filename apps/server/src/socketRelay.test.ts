@@ -117,4 +117,78 @@ describe('Socket.IO room & relay integration', () => {
     const feedback = await feedbackPromise;
     expect(feedback).toMatchObject({ type: 'quiz:locked', choiceIndex: 2 });
   });
+
+  it('relays rapid bursts of Coret Cepat drawing strokes and undo without dropping ink', async () => {
+    const server = createRameanServer();
+    await new Promise<void>((resolve) => {
+      server.httpServer.listen(0, '127.0.0.1', resolve);
+    });
+    cleanups.push(() => server.close());
+
+    const address = server.httpServer.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('Unexpected server address');
+    }
+    const url = `http://127.0.0.1:${address.port}`;
+
+    const host = await connectClient(url);
+    const phone = await connectClient(url);
+    cleanups.push(() => host.disconnect(), () => phone.disconnect());
+
+    const created = await new Promise<
+      Parameters<ClientToServerEvents['host:create']>[0] extends (r: infer R) => void ? R : never
+    >((resolve) => host.emit('host:create', resolve));
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { code } = created;
+
+    const joined = await new Promise<
+      Parameters<ClientToServerEvents['player:join']>[1] extends (r: infer R) => void ? R : never
+    >((resolve) => phone.emit('player:join', { code, name: 'Pelukis', avatar: 'ceria' }, resolve));
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+
+    const received: Array<{ playerId: string; data: unknown }> = [];
+    const expectedTotal = 16; // 15 rapid strokes + 1 undo
+    const allReceived = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`Only received ${received.length}/${expectedTotal} draw events`)),
+        2000,
+      );
+      host.on('player:input', (evt) => {
+        received.push(evt);
+        if (received.length === expectedTotal) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+
+    // Emit 15 distinct short strokes + undo back-to-back within <5ms (simulating Wi-Fi jitter/coalescing)
+    for (let i = 1; i <= 15; i += 1) {
+      phone.emit('player:input', {
+        code,
+        data: {
+          type: 'draw',
+          action: 'stroke',
+          strokeId: `0-${i}`,
+          color: '#111111',
+          size: 0.015,
+          points: [
+            [0.1 + i * 0.03, 0.2],
+            [0.1 + i * 0.03, 0.5],
+          ],
+          isStart: true,
+          isEnd: true,
+        },
+      });
+    }
+    phone.emit('player:input', { code, data: { type: 'draw', action: 'undo' } });
+
+    await allReceived;
+    expect(received.length).toBe(expectedTotal);
+    expect(received[0]!.data).toMatchObject({ type: 'draw', action: 'stroke', strokeId: '0-1' });
+    expect(received[14]!.data).toMatchObject({ type: 'draw', action: 'stroke', strokeId: '0-15' });
+    expect(received[15]!.data).toEqual({ type: 'draw', action: 'undo' });
+  });
 });

@@ -265,5 +265,74 @@ describe('Coret Cepat simulation lifecycle', () => {
     expect(sim.strokes.length).toBe(1);
     sim.onInput(drawerId, { type: 'draw', action: 'clear' });
     expect(sim.strokes.length).toBe(0);
+    expect(sim.hudDirty).toBe(true);
+  });
+
+  it('marks hudDirty immediately when first stroke arrives so the blank canvas overlay clears right away', () => {
+    const sim = new CoretCepatSimulation(
+      {
+        sendFeedback: () => {},
+        playSfx: () => {},
+        onComplete: () => {},
+      },
+      () => 0.4,
+    );
+    sim.start(MOCK_PLAYERS, 'campuran', 'normal');
+    for (let i = 0; i < 16; i += 1) sim.update(0.2);
+    const drawerId = sim.currentDrawerId!;
+    sim.onInput(drawerId, { type: 'draw', action: 'pick_word', wordIndex: 0 });
+
+    sim.canvasDirty = false;
+    sim.hudDirty = false;
+
+    sim.onInput(drawerId, {
+      type: 'draw',
+      action: 'stroke',
+      strokeId: 'first-stroke',
+      color: '#111111',
+      size: 0.015,
+      points: [[0.5, 0.5]],
+      isStart: true,
+    });
+
+    expect(sim.canvasDirty).toBe(true);
+    expect(sim.hudDirty).toBe(true);
+  });
+
+  it('deduplicates identical start/end points on single-tap dots so TV renders the dot cleanly', () => {
+    const sim = new CoretCepatSimulation(
+      {
+        sendFeedback: () => {},
+        playSfx: () => {},
+        onComplete: () => {},
+      },
+      () => 0.4,
+    );
+    sim.start(MOCK_PLAYERS, 'campuran', 'normal');
+    for (let i = 0; i < 16; i += 1) sim.update(0.2);
+    const drawerId = sim.currentDrawerId!;
+    sim.onInput(drawerId, { type: 'draw', action: 'pick_word', wordIndex: 0 });
+
+    sim.onInput(drawerId, {
+      type: 'draw',
+      action: 'stroke',
+      strokeId: 'dot-1',
+      color: '#111111',
+      size: 0.015,
+      points: [[0.5, 0.5]],
+      isStart: true,
+    });
+    sim.onInput(drawerId, {
+      type: 'draw',
+      action: 'stroke',
+      strokeId: 'dot-1',
+      color: '#111111',
+      size: 0.015,
+      points: [[0.5, 0.5]],
+      isEnd: true,
+    });
+
+    expect(sim.strokes.length).toBe(1);
+    expect(sim.strokes[0]!.points).toEqual([[0.5, 0.5]]);
   });
 });

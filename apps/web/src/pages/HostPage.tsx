@@ -129,6 +129,56 @@ import {
   type BomModeId,
 } from '@games/bom-kampung/config';
 import { BOM_ARENAS } from '@games/bom-kampung/levels';
+import {
+  LOMBA_MODES,
+  getSelectedLombaMode,
+  getSelectedLombaStageId,
+  setSelectedLombaMode,
+  setSelectedLombaStageId,
+  type LombaModeId,
+  type LombaStageId,
+} from '@games/lomba-17an/config';
+import { LOMBA_STAGES } from '@games/lomba-17an/levels';
+import {
+  OPER_MODES,
+  getSelectedOperArenaId,
+  getSelectedOperMode,
+  setSelectedOperArenaId,
+  setSelectedOperMode,
+  type OperArenaId,
+  type OperModeId,
+} from '@games/oper-mercon/config';
+import { OPER_ARENAS } from '@games/oper-mercon/levels';
+import {
+  MORTIR_MODES,
+  getSelectedMortirArenaId,
+  getSelectedMortirMode,
+  setSelectedMortirArenaId,
+  setSelectedMortirMode,
+  type MortirArenaId,
+  type MortirModeId,
+} from '@games/hujan-mortir/config';
+import { MORTIR_ARENAS } from '@games/hujan-mortir/levels';
+import {
+  UBIN_MODES,
+  getSelectedUbinArenaId,
+  getSelectedUbinMode,
+  setSelectedUbinArenaId,
+  setSelectedUbinMode,
+  type UbinArenaId,
+  type UbinModeId,
+} from '@games/ubin-lava/config';
+import { UBIN_ARENAS } from '@games/ubin-lava/levels';
+import {
+  TARKAM_MODES,
+  getSelectedTarkamArenaId,
+  getSelectedTarkamMode,
+  setSelectedTarkamArenaId,
+  setSelectedTarkamMode,
+  type TarkamArenaId,
+  type TarkamModeId,
+} from '@games/tarkam-bola/config';
+import { TARKAM_ARENAS } from '@games/tarkam-bola/levels';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -259,6 +309,20 @@ export function HostPage() {
   const [tetrisTheme, setTetrisTheme] = useState<TetrisThemeId>(() => getSelectedTetrisTheme());
   const [bomArenaId, setBomArenaId] = useState<BomArenaId>(() => getSelectedBomArenaId());
   const [bomMode, setBomMode] = useState<BomModeId>(() => getSelectedBomMode());
+  const [lombaStageId, setLombaStageId] = useState<LombaStageId>(() => getSelectedLombaStageId());
+  const [lombaMode, setLombaMode] = useState<LombaModeId>(() => getSelectedLombaMode());
+  const [operArenaId, setOperArenaId] = useState<OperArenaId>(() => getSelectedOperArenaId());
+  const [operMode, setOperMode] = useState<OperModeId>(() => getSelectedOperMode());
+  const [mortirArenaId, setMortirArenaId] = useState<MortirArenaId>(() =>
+    getSelectedMortirArenaId(),
+  );
+  const [mortirMode, setMortirMode] = useState<MortirModeId>(() => getSelectedMortirMode());
+  const [ubinArenaId, setUbinArenaId] = useState<UbinArenaId>(() => getSelectedUbinArenaId());
+  const [ubinMode, setUbinMode] = useState<UbinModeId>(() => getSelectedUbinMode());
+  const [tarkamArenaId, setTarkamArenaId] = useState<TarkamArenaId>(() =>
+    getSelectedTarkamArenaId(),
+  );
+  const [tarkamMode, setTarkamMode] = useState<TarkamModeId>(() => getSelectedTarkamMode());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -325,7 +389,12 @@ export function HostPage() {
         id === 'maling-kosan' ||
         id === 'arung-jeram' ||
         id === 'tetris-battle' ||
-        id === 'bom-kampung'
+        id === 'bom-kampung' ||
+        id === 'lomba-17an' ||
+        id === 'oper-mercon' ||
+        id === 'hujan-mortir' ||
+        id === 'ubin-lava' ||
+        id === 'tarkam-bola'
       ) {
         setMusicTrack(id as MusicTrackId);
       } else {
@@ -2177,6 +2246,422 @@ export function HostPage() {
                                           }`}
                                         >
                                           {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'lomba-17an' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Lomba 17-an 3D"
+                              className="bg-[#FFE5EC] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🏆 Mode Lomba
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {LOMBA_MODES.map((m) => {
+                                    const active = lombaMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLombaMode(m.id);
+                                          setLombaMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🇮🇩 {lombaMode === 'turnamen' ? 'Arena Pembuka Turnamen (4 Panggung 3D)' : 'Pilih Arena Lomba (4 Panggung 3D)'}
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {LOMBA_STAGES.map((st) => {
+                                    const active = lombaStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLombaStageId(st.id);
+                                          setLombaStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-display text-sm leading-tight">
+                                            {st.emoji} {st.name}
+                                          </span>
+                                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-cream border border-ink">
+                                            {st.difficulty}
+                                          </span>
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'oper-mercon' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Oper Mercon 3D"
+                              className="bg-[#FFE5E5] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  💣 Mode Oper Mercon
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {OPER_MODES.map((m) => {
+                                    const active = operMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedOperMode(m.id);
+                                          setOperMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏮 Pilih Arena 3D (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {OPER_ARENAS.map((ar) => {
+                                    const active = operArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedOperArenaId(ar.id);
+                                          setOperArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {ar.emoji} {ar.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.subtitle}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'hujan-mortir' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Hujan Mortir 3D"
+                              className="bg-[#FFF0DD] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  ☄️ Mode Hujan Mortir
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {MORTIR_MODES.map((m) => {
+                                    const active = mortirMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedMortirMode(m.id);
+                                          setMortirMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏰 Pilih Arena 3D (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {MORTIR_ARENAS.map((ar) => {
+                                    const active = mortirArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedMortirArenaId(ar.id);
+                                          setMortirArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {ar.emoji} {ar.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.subtitle}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'ubin-lava' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Ubin Lava 3D"
+                              className="bg-[#FFEAE5] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🌋 Mode Ubin Lava (2 Mode dalam 1 Game)
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {UBIN_MODES.map((m) => {
+                                    const active = ubinMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedUbinMode(m.id);
+                                          setUbinMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-coral text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🌋 Pilih Kawah 3D (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {UBIN_ARENAS.map((ar) => {
+                                    const active = ubinArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedUbinArenaId(ar.id);
+                                          setUbinArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {ar.emoji} {ar.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'tarkam-bola' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih stadion dan mode Tarkam Bola 3D"
+                              className="bg-[#E6FAEE] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  ⚽ Mode Pertandingan
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {TARKAM_MODES.map((m) => {
+                                    const active = tarkamMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedTarkamMode(m.id);
+                                          setTarkamMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-mint text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div className="text-[10px] font-bold leading-tight mt-0.5 text-ink/80">
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏟️ Pilih Stadion 3D (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {TARKAM_ARENAS.map((ar) => {
+                                    const active = tarkamArenaId === ar.id;
+                                    return (
+                                      <button
+                                        key={ar.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedTarkamArenaId(ar.id);
+                                          setTarkamArenaId(ar.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {ar.emoji} {ar.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {ar.subtitle}
                                         </div>
                                       </button>
                                     );

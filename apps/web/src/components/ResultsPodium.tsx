@@ -14,6 +14,11 @@ import { getLastDorongSummary } from '@games/dorong-dorongan/index';
 import { getLastRebutRecehSummary } from '@games/rebut-receh/index';
 import { getLastTetrisSummary } from '@games/tetris-battle/index';
 import { getLastBomKampungSummary } from '@games/bom-kampung/index';
+import { getLastLomba17Summary } from '@games/lomba-17an/index';
+import { getLastOperMerconSummary } from '@games/oper-mercon/index';
+import { getLastHujanMortirSummary } from '@games/hujan-mortir/index';
+import { getLastUbinLavaSummary } from '@games/ubin-lava/index';
+import { getLastTarkamBolaSummary } from '@games/tarkam-bola/index';
 import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
 import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
@@ -109,6 +114,11 @@ export function ResultsPodium({
   const recehSummary = gameName === 'Rebut Receh' ? getLastRebutRecehSummary() : null;
   const tetrisSummary = gameName === 'Tetris Battle' ? getLastTetrisSummary() : null;
   const bomSummary = gameName === 'Bom Kampung 3D' ? getLastBomKampungSummary() : null;
+  const lombaSummary = gameName === 'Lomba 17-an 3D' ? getLastLomba17Summary() : null;
+  const operSummary = gameName === 'Oper Mercon 3D' ? getLastOperMerconSummary() : null;
+  const mortirSummary = gameName === 'Hujan Mortir 3D' ? getLastHujanMortirSummary() : null;
+  const ubinSummary = gameName === 'Ubin Lava 3D' ? getLastUbinLavaSummary() : null;
+  const tarkamSummary = gameName === 'Tarkam Bola 3D' ? getLastTarkamBolaSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -184,9 +194,15 @@ export function ResultsPodium({
                     ? `🕵️ Komplotan · ${'★'.repeat(malingSummary.stars)}${'☆'.repeat(3 - malingSummary.stars)}`
                     : arungSummary?.mode === 'kompak'
                       ? `🚣 Ekspedisi ${arungSummary.riverName} · ${'★'.repeat(arungSummary.stars)}${'☆'.repeat(3 - arungSummary.stars)}`
-                      : sorted[0]
-                        ? `${sorted[0].name} Juaranya!`
-                        : 'Permainan Selesai!'}
+                      : tarkamSummary
+                        ? tarkamSummary.winnerTeam === 'red'
+                          ? `🔴 Tim Merah Menang ${tarkamSummary.redScore}–${tarkamSummary.blueScore}!`
+                          : tarkamSummary.winnerTeam === 'blue'
+                            ? `🔵 Tim Biru Menang ${tarkamSummary.blueScore}–${tarkamSummary.redScore}!`
+                            : `🤝 Seri ${tarkamSummary.redScore}–${tarkamSummary.blueScore}!`
+                        : sorted[0]
+                          ? `${sorted[0].name} Juaranya!`
+                          : 'Permainan Selesai!'}
         </h1>
         <p className="font-bold text-muted text-lg">
           {dapurSummary
@@ -1066,6 +1082,245 @@ export function ResultsPodium({
                 ⚠️ Sudden Death Tercapai!
               </span>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Lomba 17-an 3D Festival Obstacle Report */}
+      {lombaSummary && (
+        <div
+          className="brutal-card bg-[#FFE5EC] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🇮🇩 LAPORAN PANITIA 17-AN ·{' '}
+            {lombaSummary.mode === 'turnamen'
+              ? `TURNAMEN ${lombaSummary.stagesPlayed.length} BABAK`
+              : `${lombaSummary.stagesPlayed[0]?.emoji ?? '🏃'} ${lombaSummary.stagesPlayed[0]?.name.toUpperCase() ?? 'LOMBA CEPAT'}`}
+          </span>
+          {lombaSummary.crownWinnerName && (
+            <div className="inline-flex items-center gap-2 bg-yellow border-[2.5px] border-ink rounded-full px-4 py-1.5 font-display text-base text-ink shadow-brutal-xs">
+              👑 Peraih Mahkota Emas: {lombaSummary.crownWinnerName}
+            </div>
+          )}
+          {lombaSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {lombaSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💥 Total Dorongan: {lombaSummary.totalShoves}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⭐ Bintang 17-an: {lombaSummary.totalStars}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🌊 Total Nyebur: {lombaSummary.totalFalls}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⏱ Durasi: {lombaSummary.durationSec}d
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Oper Mercon 3D Hot Potato Report */}
+      {operSummary && (
+        <div
+          className="brutal-card bg-[#FFE5E5] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            💣 LAPORAN OPER MERCON · {operSummary.arenaEmoji} {operSummary.arenaName.toUpperCase()} (
+            {operSummary.mode === 'panas' ? 'PANAS 90 DETIK' : 'ELIMINASI'})
+          </span>
+          {operSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {operSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🧨 Total Operan: {operSummary.totalPasses}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🔥 Oper Nekat: {operSummary.totalClutchPasses}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🎯 Lemparan Kena: {operSummary.totalThrowHits}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💥 Ledakan: {operSummary.totalExplosions}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Hujan Mortir 3D Survival Report */}
+      {mortirSummary && (
+        <div
+          className="brutal-card bg-[#FFF0DD] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            ☄️ LAPORAN HUJAN MORTIR · {mortirSummary.arenaEmoji}{' '}
+            {mortirSummary.arenaName.toUpperCase()} (
+            {mortirSummary.mode === 'skor' ? 'SKOR 75 DETIK' : 'BERTAHAN HIDUP'})
+          </span>
+          {mortirSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {mortirSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🌊 Gelombang Maks: {mortirSummary.maxWaveReached}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ☄️ Mortir Jatuh: {mortirSummary.totalMortarsDetonated}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              😱 Nyaris Kena: {mortirSummary.totalCloseCalls}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              😈 Sabotase: {mortirSummary.totalSabotages}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Ubin Lava 3D Volcanic Party Report */}
+      {ubinSummary && (
+        <div
+          className="brutal-card bg-[#FFEAE5] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🌋 LAPORAN UBIN LAVA · {ubinSummary.arenaEmoji} {ubinSummary.arenaName.toUpperCase()} (
+            {ubinSummary.modeLabel})
+          </span>
+          {ubinSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {ubinSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🏁 Babak: {ubinSummary.roundsPlayed}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🧱 Ubin Runtuh: {ubinSummary.totalTilesBroken}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              😈 Sikut Lava: {ubinSummary.totalSabotages}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💎 Permata: {ubinSummary.totalGems}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Tarkam Bola 3D Match Scoreboard & Awards Report */}
+      {tarkamSummary && (
+        <div
+          className="brutal-card bg-[#E6FAEE] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            ⚽ HASIL LAGA TARKAM · {tarkamSummary.arenaEmoji}{' '}
+            {tarkamSummary.arenaName.toUpperCase()} ({tarkamSummary.modeLabel})
+          </span>
+          <div className="flex items-center justify-center gap-4 py-1">
+            <div className="bg-[#FF3B30] text-white border-[3px] border-ink rounded-2xl px-5 py-2 shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase">🔴 Tim Merah</div>
+              <div className="font-display text-4xl leading-none">{tarkamSummary.redScore}</div>
+            </div>
+            <div className="font-display text-3xl text-ink">VS</div>
+            <div className="bg-[#2563EB] text-white border-[3px] border-ink rounded-2xl px-5 py-2 shadow-brutal-xs">
+              <div className="text-[11px] font-black uppercase">🔵 Tim Biru</div>
+              <div className="font-display text-4xl leading-none">{tarkamSummary.blueScore}</div>
+            </div>
+          </div>
+          <div className="font-display text-xl text-ink">
+            {tarkamSummary.winnerTeam === 'red'
+              ? '🏆 TIM MERAH JUARA TARKAM!'
+              : tarkamSummary.winnerTeam === 'blue'
+                ? '🏆 TIM BIRU JUARA TARKAM!'
+                : '🤝 SKOR IMBANG! LAGA SENGIT!'}
+            {tarkamSummary.isGoldenGoal ? ' ⚡ (GOLDEN GOAL!)' : ''}
+          </div>
+          {tarkamSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {tarkamSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⚽ Total Gol: {tarkamSummary.totalGoals}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🔥 Tendangan Api: {tarkamSummary.totalSuperKicks}
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              💥 Tekel Sukses: {tarkamSummary.totalTackles}
+            </span>
           </div>
         </div>
       )}

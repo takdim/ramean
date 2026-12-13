@@ -248,6 +248,227 @@ function parseBomEvent(raw: string | null): {
   return { icon: '💣', label: head, secondary, isGhost };
 }
 
+function parseLombaEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'jump' | 'dive' | 'air';
+  secondary: 'shove' | 'sprint' | 'cooldown';
+  finished: boolean;
+} {
+  if (!raw || !raw.trim()) {
+    return {
+      icon: '🇮🇩',
+      label: 'Babak 1 · 0%',
+      primary: 'jump',
+      secondary: 'sprint',
+      finished: false,
+    };
+  }
+  const pipeIdx = raw.lastIndexOf('|');
+  let head = raw.trim();
+  let primary: 'jump' | 'dive' | 'air' = 'jump';
+  let secondary: 'shove' | 'sprint' | 'cooldown' = 'sprint';
+  let finished = false;
+  if (pipeIdx > 0) {
+    head = raw.slice(0, pipeIdx).trim();
+    const parts = raw.slice(pipeIdx + 1).trim().split(':');
+    if (parts[0] === 'lomba') {
+      if (parts[1] === 'jump' || parts[1] === 'dive' || parts[1] === 'air') {
+        primary = parts[1];
+      }
+      if (parts[2] === 'shove' || parts[2] === 'sprint' || parts[2] === 'cooldown') {
+        secondary = parts[2];
+      }
+      finished = parts[3] === 'finished';
+    }
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Lomba 17-an!',
+      primary,
+      secondary,
+      finished,
+    };
+  }
+  return { icon: '🇮🇩', label: head, primary, secondary, finished };
+}
+
+function parseOperEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'throw' | 'dash' | 'cooldown';
+  secondary: 'jump' | 'air';
+  hasBomb: boolean;
+  fuseTenths: number;
+} {
+  let head = '💣 Siap Oper Mercon!';
+  let primary: 'throw' | 'dash' | 'cooldown' = 'dash';
+  let secondary: 'jump' | 'air' = 'jump';
+  let hasBomb = false;
+  let fuseTenths = 0;
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (parts[1] === 'throw' || parts[1] === 'dash' || parts[1] === 'cooldown') {
+      primary = parts[1];
+    }
+    if (parts[2] === 'jump' || parts[2] === 'air') {
+      secondary = parts[2];
+    }
+    hasBomb = parts[3] === '1';
+    fuseTenths = Number(parts[4] ?? 0) || 0;
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Oper Mercon!',
+      primary,
+      secondary,
+      hasBomb,
+      fuseTenths,
+    };
+  }
+  return { icon: '💣', label: head, primary, secondary, hasBomb, fuseTenths };
+}
+
+function parseMortirEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'jump' | 'air';
+  secondary: 'shove' | 'dash' | 'cooldown';
+  inDanger: boolean;
+  laserNear: boolean;
+} {
+  let head = '☄️ Siap Hindari Mortir!';
+  let primary: 'jump' | 'air' = 'jump';
+  let secondary: 'shove' | 'dash' | 'cooldown' = 'dash';
+  let inDanger = false;
+  let laserNear = false;
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (parts[1] === 'jump' || parts[1] === 'air') {
+      primary = parts[1];
+    }
+    if (parts[2] === 'shove' || parts[2] === 'dash' || parts[2] === 'cooldown') {
+      secondary = parts[2];
+    }
+    inDanger = parts[3] === '1';
+    laserNear = parts[4] === '1';
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Hujan Mortir!',
+      primary,
+      secondary,
+      inDanger,
+      laserNear,
+    };
+  }
+  return { icon: '☄️', label: head, primary, secondary, inDanger, laserNear };
+}
+
+function parseUbinEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'jump' | 'dive' | 'air';
+  secondary: 'shove' | 'dash' | 'cooldown';
+  mode: 'runtuh' | 'warna';
+  extraTag: string;
+  inDanger: boolean;
+} {
+  let head = '🌋 Siap Lompat Ubin!';
+  let primary: 'jump' | 'dive' | 'air' = 'jump';
+  let secondary: 'shove' | 'dash' | 'cooldown' = 'dash';
+  let mode: 'runtuh' | 'warna' = 'runtuh';
+  let extraTag = 'L3';
+  let inDanger = false;
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (parts[1] === 'jump' || parts[1] === 'dive' || parts[1] === 'air') {
+      primary = parts[1];
+    }
+    if (parts[2] === 'shove' || parts[2] === 'dash' || parts[2] === 'cooldown') {
+      secondary = parts[2];
+    }
+    if (parts[3] === 'runtuh' || parts[3] === 'warna') {
+      mode = parts[3];
+    }
+    if (parts[4]) {
+      extraTag = parts[4].trim();
+    }
+    inDanger = parts[5] === '1';
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Ubin Lava 3D!',
+      primary,
+      secondary,
+      mode,
+      extraTag,
+      inDanger,
+    };
+  }
+  return { icon: '🌋', label: head, primary, secondary, mode, extraTag, inDanger };
+}
+
+function parseTarkamEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'super' | 'kick' | 'tackle' | 'sprint' | 'cooldown';
+  secondary: 'header' | 'jump' | 'air';
+  team: 'red' | 'blue';
+  superPct: number;
+  scoreText: string;
+} {
+  let head = '⚽ Siap Kickoff!';
+  let primary: 'super' | 'kick' | 'tackle' | 'sprint' | 'cooldown' = 'sprint';
+  let secondary: 'header' | 'jump' | 'air' = 'jump';
+  let team: 'red' | 'blue' = 'red';
+  let superPct = 0;
+  let scoreText = '0-0';
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (
+      parts[1] === 'super' ||
+      parts[1] === 'kick' ||
+      parts[1] === 'tackle' ||
+      parts[1] === 'sprint' ||
+      parts[1] === 'cooldown'
+    ) {
+      primary = parts[1];
+    }
+    if (parts[2] === 'header' || parts[2] === 'jump' || parts[2] === 'air') {
+      secondary = parts[2];
+    }
+    if (parts[3] === 'blue') team = 'blue';
+    superPct = Math.max(0, Math.min(100, Number(parts[4] ?? 0) || 0));
+    if (parts[5]) scoreText = parts[5].trim();
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Tarkam Bola 3D!',
+      primary,
+      secondary,
+      team,
+      superPct,
+      scoreText,
+    };
+  }
+  return { icon: '⚽', label: head, primary, secondary, team, superPct, scoreText };
+}
+
 export function DualButtonController({
   roomCode,
   gameId = null,
@@ -262,6 +483,11 @@ export function DualButtonController({
   const isDorong = gameId === 'dorong-dorongan';
   const isReceh = gameId === 'rebut-receh';
   const isBom = gameId === 'bom-kampung';
+  const isLomba17 = gameId === 'lomba-17an';
+  const isOperMercon = gameId === 'oper-mercon';
+  const isHujanMortir = gameId === 'hujan-mortir';
+  const isUbinLava = gameId === 'ubin-lava';
+  const isTarkamBola = gameId === 'tarkam-bola';
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const { isLandscape, isCompactLandscape } = useControllerLandscape();
   const onInputRef = useRef(onInput);
@@ -285,6 +511,11 @@ export function DualButtonController({
   const dorong = isDorong ? parseDorongEvent(hud.lastEvent) : null;
   const receh = isReceh ? parseRecehEvent(hud.lastEvent) : null;
   const bom = isBom ? parseBomEvent(hud.lastEvent) : null;
+  const lomba = isLomba17 ? parseLombaEvent(hud.lastEvent) : null;
+  const oper = isOperMercon ? parseOperEvent(hud.lastEvent) : null;
+  const mortir = isHujanMortir ? parseMortirEvent(hud.lastEvent) : null;
+  const ubin = isUbinLava ? parseUbinEvent(hud.lastEvent) : null;
+  const tarkam = isTarkamBola ? parseTarkamEvent(hud.lastEvent) : null;
   const held = isMalingKosan
     ? { icon: maling!.icon, label: maling!.label, mode: null }
     : isArungJeram
@@ -295,9 +526,29 @@ export function DualButtonController({
           ? { icon: receh!.icon, label: receh!.label, mode: null }
           : isBom
             ? { icon: bom!.icon, label: bom!.label, mode: null }
-            : parseHeldEvent(hud.lastEvent);
+            : isLomba17
+              ? { icon: lomba!.icon, label: lomba!.label, mode: null }
+              : isOperMercon
+                ? { icon: oper!.icon, label: oper!.label, mode: null }
+                : isHujanMortir
+                  ? { icon: mortir!.icon, label: mortir!.label, mode: null }
+                  : isUbinLava
+                    ? { icon: ubin!.icon, label: ubin!.label, mode: null }
+                    : isTarkamBola
+                      ? { icon: tarkam!.icon, label: tarkam!.label, mode: null }
+                      : parseHeldEvent(hud.lastEvent);
   const dapurBMode =
-    !isTaliJodoh && !isMalingKosan && !isArungJeram && !isDorong && !isReceh && !isBom
+    !isTaliJodoh &&
+    !isMalingKosan &&
+    !isArungJeram &&
+    !isDorong &&
+    !isReceh &&
+    !isBom &&
+    !isLomba17 &&
+    !isOperMercon &&
+    !isHujanMortir &&
+    !isUbinLava &&
+    !isTarkamBola
       ? held.mode
       : null;
   const malingPrimary = maling?.primary ?? 'roll';
@@ -314,6 +565,31 @@ export function DualButtonController({
   const bomSecondary = bom?.secondary ?? 'dash';
   const bomIsGhost = Boolean(bom?.isGhost || (isBom && hud.stunned));
   const bomCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const lombaPrimary = lomba?.primary ?? 'jump';
+  const lombaSecondary = lomba?.secondary ?? 'sprint';
+  const lombaFinished = Boolean(lomba?.finished);
+  const lombaCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const operPrimary = oper?.primary ?? 'dash';
+  const operSecondary = oper?.secondary ?? 'jump';
+  const operHasBomb = Boolean(oper?.hasBomb);
+  const operFuseStr = oper ? (oper.fuseTenths / 10).toFixed(1) : '0.0';
+  const operCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const mortirPrimary = mortir?.primary ?? 'jump';
+  const mortirSecondary = mortir?.secondary ?? 'dash';
+  const mortirInDanger = Boolean(mortir?.inDanger);
+  const mortirLaserNear = Boolean(mortir?.laserNear);
+  const mortirCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const ubinPrimary = ubin?.primary ?? 'jump';
+  const ubinSecondary = ubin?.secondary ?? 'dash';
+  const ubinMode = ubin?.mode ?? 'runtuh';
+  const ubinInDanger = Boolean(ubin?.inDanger);
+  const ubinCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const tarkamPrimary = tarkam?.primary ?? 'sprint';
+  const tarkamSecondary = tarkam?.secondary ?? 'jump';
+  const tarkamTeam = tarkam?.team ?? 'red';
+  const tarkamSuperPct = tarkam?.superPct ?? 0;
+  const tarkamScoreText = tarkam?.scoreText ?? '0-0';
+  const tarkamCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
   const malingCanCdSec = Math.ceil((hud.pushCooldownMs ?? 0) / 1000);
   const taliSlingshotReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('KETEPEL SIAP'));
   const taliVaultReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('LOMPAT GENDONG'));
@@ -542,7 +818,25 @@ export function DualButtonController({
                     ? bomIsGhost
                       ? 'bg-[#E3F2FD]'
                       : 'bg-[#FFF1E6]'
-                    : 'bg-[#FFF8EB]'
+                    : isLomba17
+                      ? 'bg-[#FFF1F3]'
+                      : isOperMercon
+                        ? operHasBomb
+                          ? 'bg-[#FFE0E0]'
+                          : 'bg-[#FFF3E6]'
+                        : isHujanMortir
+                          ? mortirInDanger
+                            ? 'bg-[#FFE0E0]'
+                            : 'bg-[#FFF4E4]'
+                          : isUbinLava
+                            ? ubinInDanger
+                              ? 'bg-[#FFE0E0]'
+                              : 'bg-[#FFF1E6]'
+                            : isTarkamBola
+                              ? tarkamTeam === 'red'
+                                ? 'bg-[#FFEBEB]'
+                                : 'bg-[#E8F3FF]'
+                              : 'bg-[#FFF8EB]'
       }`}
     >
       {/* Compact Top Bar: Player Color/Avatar, Held Item, Team Score + Connection Dot */}
@@ -568,8 +862,19 @@ export function DualButtonController({
         {/* Center Held-Item Pill on wider phones */}
         <div className="hidden sm:flex items-center gap-1.5 bg-yellow border-[2.5px] border-ink rounded-full px-3 py-1 shadow-brutal-xs">
           <span className="text-sm" aria-hidden="true">
-            {isMalingKosan || isDorong || isReceh || isBom || (isArungJeram && arungSide === 'solo')
-              ? `#${hud.rank ?? 1}`
+            {isMalingKosan ||
+            isDorong ||
+            isReceh ||
+            isBom ||
+            isLomba17 ||
+            isOperMercon ||
+            isHujanMortir ||
+            isUbinLava ||
+            isTarkamBola ||
+            (isArungJeram && arungSide === 'solo')
+              ? isTarkamBola
+                ? `⚽ ${tarkamScoreText}`
+                : `#${hud.rank ?? 1}`
               : stars > 0
                 ? '★'.repeat(stars) + '☆'.repeat(3 - stars)
                 : '☆☆☆'}
@@ -631,7 +936,21 @@ export function DualButtonController({
                             ? bomIsGhost
                               ? '👻'
                               : '⚠️'
-                            : '🔥'}
+                            : isLomba17
+                              ? '🏁'
+                              : isOperMercon
+                                ? '🧨'
+                                : isHujanMortir
+                                  ? mortirInDanger
+                                    ? '☄️'
+                                    : '🔴'
+                                  : isUbinLava
+                                    ? '🌋'
+                                    : isTarkamBola
+                                      ? tarkamSuperPct >= 100
+                                        ? '🔥'
+                                        : '⚽'
+                                      : '🔥'}
               </span>
               <div className="min-w-0">
                 <div className="font-display text-lg leading-none">
@@ -657,7 +976,25 @@ export function DualButtonController({
                               ? bomIsGhost
                                 ? '👻 MODE HANTU BALAS DENDAM!'
                                 : '⚠️ SUDDEN DEATH! TEMBOK BESI JATUH!'
-                              : 'AWAS GOSONG!'}
+                              : isLomba17
+                                ? lombaFinished
+                                  ? '🏁 KAMU SUDAH FINIS!'
+                                  : '🔥 GAS POL! DETIK TERAKHIR!'
+                                : isOperMercon
+                                  ? `🧨 MERCON DI KAMU! (${operFuseStr}d)`
+                                  : isHujanMortir
+                                    ? mortirInDanger
+                                      ? '⚠️ KELUAR ZONA MERAH!'
+                                      : '🔴 AWAS LASER SAPU!'
+                                    : isUbinLava
+                                      ? ubinMode === 'warna'
+                                        ? `${held.icon} LARI KE WARNA AMAN!`
+                                        : '🌋 LANTAI TERAKHIR! AWAS JATUH!'
+                                      : isTarkamBola
+                                        ? tarkamSuperPct >= 100
+                                          ? '🔥 TENDANGAN API SIAP!'
+                                          : `⚡ SKOR ${tarkamScoreText} · GAS POL!`
+                                        : 'AWAS GOSONG!'}
                 </div>
                 <div className="text-[11px] font-extrabold opacity-95 truncate">
                   {isTaliJodoh
@@ -682,7 +1019,25 @@ export function DualButtonController({
                               ? bomIsGhost
                                 ? 'Geser di pinggir arena & tap A untuk lempar BOM HANTU 3D!'
                                 : 'Lari ke tengah! Hindari bayangan merah tembok besi!'
-                              : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
+                              : isLomba17
+                                ? lombaFinished
+                                  ? 'Tunggu teman lain masuk finis atau babak berikutnya!'
+                                  : 'Pakai 🦅 DIVE (A di udara) & 💨 SPRINT (B) ke garis finis!'
+                                : isOperMercon
+                                  ? 'Cepat senggol teman atau tap A untuk 🧨 LEMPAR MERCON!'
+                                  : isHujanMortir
+                                    ? mortirInDanger
+                                      ? 'Lari atau tap B buat 💨 DASH keluar dari lingkaran merah!'
+                                      : 'Tap A buat ⬆️ LOMPAT lewati sinar laser merah!'
+                                    : isUbinLava
+                                      ? ubinMode === 'warna'
+                                        ? 'Cepat pindah ke warna aman di TV atau tap B buat 💨 DASH!'
+                                        : 'Tap A buat ⬆️ LOMPAT + 🦅 DIVE ke ubin yang masih utuh!'
+                                      : isTarkamBola
+                                        ? tarkamSuperPct >= 100
+                                          ? 'Dekati bola & tap A untuk lepaskan 🔥 TENDANGAN API 3D!'
+                                          : 'A = Tendang/Tekel · B = Lompat/Sundul Salto!'
+                                        : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
                 </div>
               </div>
             </div>
@@ -724,7 +1079,21 @@ export function DualButtonController({
                               ? bomIsGhost
                                 ? '👻 Hantu Pinggir Arena'
                                 : `Bom Kampung · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
-                              : 'Sedang Pegang'}
+                              : isLomba17
+                                ? lombaFinished
+                                  ? '🇮🇩 Sudah Masuk Finis!'
+                                  : `Lomba 17-an 3D · Peringkat #${hud.rank ?? 1}`
+                                : isOperMercon
+                                  ? operHasBomb
+                                    ? `🧨 PEGANG MERCON! (${operFuseStr}d)`
+                                    : `Oper Mercon 3D · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
+                                  : isHujanMortir
+                                    ? `Hujan Mortir 3D · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
+                                    : isUbinLava
+                                      ? `Ubin Lava 3D · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
+                                      : isTarkamBola
+                                        ? `${tarkamTeam === 'red' ? '🔴 TIM MERAH' : '🔵 TIM BIRU'} · Skor ${tarkamScoreText}`
+                                        : 'Sedang Pegang'}
                 </div>
                 <div className="font-display text-lg text-ink leading-tight truncate">
                   {held.label}
@@ -737,6 +1106,26 @@ export function DualButtonController({
                   ) : isDorong || isBom ? (
                     <>
                       Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 💥 {hud.knockouts} KO
+                    </>
+                  ) : isLomba17 ? (
+                    <>
+                      Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 💥 {hud.knockouts} sikut
+                    </>
+                  ) : isOperMercon ? (
+                    <>
+                      Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 🔥 {hud.knockouts} oper nekat
+                    </>
+                  ) : isHujanMortir ? (
+                    <>
+                      Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 😈 {hud.knockouts} sabotase
+                    </>
+                  ) : isUbinLava ? (
+                    <>
+                      Skor {teamScore} · Peringkat #{hud.rank ?? 1} · 😈 {hud.knockouts} sikut lava
+                    </>
+                  ) : isTarkamBola ? (
+                    <>
+                      MVP {teamScore} · ⚽ {hud.knockouts} gol · 🔥 Super {tarkamSuperPct}%
                     </>
                   ) : isReceh ? (
                     <>
@@ -807,7 +1196,21 @@ export function DualButtonController({
                         ? bomIsGhost
                           ? '👻 Geser Pinggir'
                           : '💣 Lari Lorong 3D'
-                        : '🕹️ Gerak Koki'}
+                        : isLomba17
+                          ? '🇮🇩 Lari 17-an 3D'
+                          : isOperMercon
+                            ? operHasBomb
+                              ? '🧨 Kejar & Bidik!'
+                              : '🏃 Kabur 3D'
+                            : isHujanMortir
+                              ? '☄️ Hindari Mortir 3D'
+                              : isUbinLava
+                                ? '🌋 Lari Ubin 3D'
+                                : isTarkamBola
+                                  ? tarkamTeam === 'red'
+                                    ? '🔴 Dribble Tim Merah'
+                                    : '🔵 Dribble Tim Biru'
+                                  : '🕹️ Gerak Koki'}
           </span>
           <div className="relative rounded-full border-[3.5px] border-ink shadow-brutal-lg bg-white flex items-center justify-center control-surface w-[158px] h-[158px] sm:w-[178px] sm:h-[178px] land:w-[154px] land:h-[154px] land-xs:w-[136px] land-xs:h-[136px]">
             <span
@@ -911,7 +1314,35 @@ export function DualButtonController({
                                 : bomSecondary === 'dash'
                                   ? 'TAP · DASH KABUR'
                                   : `ISI ${bomCdSec}D`
-                          : dapurBMode === 'throw'
+                          : isLomba17
+                            ? lombaSecondary === 'shove'
+                              ? 'TAP · SIKUT LAWAN!'
+                              : lombaSecondary === 'sprint'
+                                ? 'TAP · SPRINT DOBRAK'
+                                : `ISI ${lombaCdSec}D`
+                            : isOperMercon
+                              ? operSecondary === 'air'
+                                ? 'DI UDARA'
+                                : 'TAP · LOMPAT 3D'
+                              : isHujanMortir
+                                ? mortirSecondary === 'shove'
+                                  ? 'TAP · SIKUT KE BOM!'
+                                  : mortirSecondary === 'dash'
+                                    ? 'TAP · DASH KABUR'
+                                    : `ISI ${mortirCdSec}D`
+                                : isUbinLava
+                                  ? ubinSecondary === 'shove'
+                                    ? 'TAP · SIKUT KE LAVA!'
+                                    : ubinSecondary === 'dash'
+                                      ? 'TAP · DASH CEPAT'
+                                      : `ISI ${ubinCdSec}D`
+                                  : isTarkamBola
+                                    ? tarkamSecondary === 'header'
+                                      ? 'TAP · SUNDUL SALTO!'
+                                      : tarkamSecondary === 'air'
+                                        ? 'DI UDARA'
+                                        : 'TAP · LOMPAT 3D'
+                                    : dapurBMode === 'throw'
                           ? 'TAP · LEMPAR 3D'
                           : dapurBMode === 'dash'
                             ? 'TAP · DASH'
@@ -984,7 +1415,31 @@ export function DualButtonController({
                                   : bomSecondary === 'cooldown'
                                     ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
                                     : 'bg-sky text-ink shadow-brutal-lg'
-                              : dapurBMode === 'throw'
+                              : isLomba17
+                                ? lombaSecondary === 'shove'
+                                  ? 'bg-coral text-white shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                  : lombaSecondary === 'cooldown'
+                                    ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                    : 'bg-[#FF6B4A] text-white shadow-brutal-lg'
+                                : isOperMercon
+                                  ? 'bg-sky text-ink shadow-brutal-lg'
+                                  : isHujanMortir
+                                    ? mortirSecondary === 'shove'
+                                      ? 'bg-coral text-white shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                      : mortirSecondary === 'cooldown'
+                                        ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                        : 'bg-[#FF6B4A] text-white shadow-brutal-lg'
+                                    : isUbinLava
+                                      ? ubinSecondary === 'shove'
+                                        ? 'bg-coral text-white shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                        : ubinSecondary === 'cooldown'
+                                          ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                          : 'bg-[#FF6B4A] text-white shadow-brutal-lg'
+                                      : isTarkamBola
+                                        ? tarkamSecondary === 'header'
+                                          ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                          : 'bg-sky text-ink shadow-brutal-lg'
+                                        : dapurBMode === 'throw'
                           ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow'
                           : dapurBMode === 'wash'
                             ? 'bg-[#4CC9F0] text-ink shadow-brutal-lg'
@@ -1030,7 +1485,31 @@ export function DualButtonController({
                                   : bomSecondary === 'cooldown'
                                     ? '⏳'
                                     : '💨'
-                            : dapurBMode === 'throw'
+                            : isLomba17
+                              ? lombaSecondary === 'shove'
+                                ? '💥'
+                                : lombaSecondary === 'cooldown'
+                                  ? '⏳'
+                                  : '💨'
+                              : isOperMercon
+                                ? '⬆️'
+                                : isHujanMortir
+                                  ? mortirSecondary === 'shove'
+                                    ? '💥'
+                                    : mortirSecondary === 'cooldown'
+                                      ? '⏳'
+                                      : '💨'
+                                  : isUbinLava
+                                    ? ubinSecondary === 'shove'
+                                      ? '💥'
+                                      : ubinSecondary === 'cooldown'
+                                        ? '⏳'
+                                        : '💨'
+                                    : isTarkamBola
+                                      ? tarkamSecondary === 'header'
+                                        ? '🗣️'
+                                        : '⬆️'
+                                      : dapurBMode === 'throw'
                         ? '🎯'
                         : dapurBMode === 'wash'
                           ? '🫧'
@@ -1087,7 +1566,31 @@ export function DualButtonController({
                                   : bomSecondary === 'cooldown'
                                     ? `${bomCdSec}D`
                                     : 'DASH!'
-                            : dapurBMode === 'throw'
+                            : isLomba17
+                              ? lombaSecondary === 'shove'
+                                ? 'DORONG!'
+                                : lombaSecondary === 'cooldown'
+                                  ? `${lombaCdSec}D`
+                                  : 'SPRINT!'
+                              : isOperMercon
+                                ? 'LOMPAT!'
+                                : isHujanMortir
+                                  ? mortirSecondary === 'shove'
+                                    ? 'SIKUT!'
+                                    : mortirSecondary === 'cooldown'
+                                      ? `${mortirCdSec}D`
+                                      : 'DASH!'
+                                  : isUbinLava
+                                    ? ubinSecondary === 'shove'
+                                      ? 'SIKUT!'
+                                      : ubinSecondary === 'cooldown'
+                                        ? `${ubinCdSec}D`
+                                        : 'DASH!'
+                                    : isTarkamBola
+                                      ? tarkamSecondary === 'header'
+                                        ? 'SUNDUL!'
+                                        : 'LOMPAT!'
+                                      : dapurBMode === 'throw'
                         ? 'LEMPAR!'
                         : dapurBMode === 'wash'
                           ? 'CUCI!'
@@ -1144,7 +1647,33 @@ export function DualButtonController({
                                   : bomSecondary === 'cooldown'
                                     ? 'Isi Dash'
                                     : 'Kabur Cepat'
-                            : actionHeld
+                            : isLomba17
+                              ? lombaSecondary === 'shove'
+                                ? 'Sikut Lawan!'
+                                : lombaSecondary === 'cooldown'
+                                  ? 'Isi Tenaga'
+                                  : 'Dobrak Pintu'
+                              : isOperMercon
+                                ? operSecondary === 'air'
+                                  ? 'Di Udara!'
+                                  : 'Lompat / Hindari'
+                                : isHujanMortir
+                                  ? mortirSecondary === 'shove'
+                                    ? 'Dorong ke Bom!'
+                                    : mortirSecondary === 'cooldown'
+                                      ? 'Isi Tenaga'
+                                      : 'Kabur Zona Merah'
+                                  : isUbinLava
+                                    ? ubinSecondary === 'shove'
+                                      ? 'Dorong ke Lahar!'
+                                      : ubinSecondary === 'cooldown'
+                                        ? 'Isi Tenaga'
+                                        : 'Kejar Warna Aman'
+                                    : isTarkamBola
+                                      ? tarkamSecondary === 'header'
+                                        ? 'Sundul Bola 3D!'
+                                        : 'Lompat / Hindari Tekel'
+                                      : actionHeld
                         ? 'Kerja...'
                         : dapurBMode === 'throw'
                           ? 'Oper / Dunk 3D'
@@ -1214,11 +1743,17 @@ export function DualButtonController({
                 taliVaultReady ||
                 (isMalingKosan && (malingPrimary === 'pickup' || malingPrimary === 'switch')) ||
                 (isArungJeram && arungPrimary === 'pull') ||
-                (isReceh && (recehPrimary === 'steal' || recehPrimary === 'smash'))
+                (isReceh && (recehPrimary === 'steal' || recehPrimary === 'smash')) ||
+                (isLomba17 && lombaPrimary === 'dive') ||
+                (isHujanMortir && mortirLaserNear) ||
+                (isUbinLava && ubinPrimary === 'dive') ||
+                (isTarkamBola && tarkamPrimary === 'kick')
                   ? 'bg-mint ring-4 ring-yellow animate-pulse'
                   : taliRescueReady ||
                       (isArungJeram && arungPrimary === 'swim') ||
-                      (isDorong && (aHeld || dorongAMode === 'super_ready'))
+                      (isDorong && (aHeld || dorongAMode === 'super_ready')) ||
+                      (isOperMercon && operHasBomb) ||
+                      (isTarkamBola && (tarkamPrimary === 'super' || tarkamPrimary === 'tackle'))
                     ? 'bg-coral text-white ring-4 ring-yellow animate-pulse'
                     : (isMalingKosan && (malingPrimary === 'hide' || malingPrimary === 'unhide')) ||
                         (isArungJeram && arungPrimary === 'brake')
@@ -1271,7 +1806,33 @@ export function DualButtonController({
                             ? bomIsGhost
                               ? '👻'
                               : '💣'
-                            : '🖐️'}
+                            : isLomba17
+                              ? lombaPrimary === 'dive'
+                                ? '🦅'
+                                : '⬆️'
+                              : isOperMercon
+                                ? operHasBomb
+                                  ? '🧨'
+                                  : operPrimary === 'cooldown'
+                                    ? '⏳'
+                                    : '💨'
+                                : isHujanMortir
+                                  ? '⬆️'
+                                  : isUbinLava
+                                    ? ubinPrimary === 'dive'
+                                      ? '🦅'
+                                      : '⬆️'
+                                    : isTarkamBola
+                                      ? tarkamPrimary === 'super'
+                                        ? '🔥'
+                                        : tarkamPrimary === 'kick'
+                                          ? '⚽'
+                                          : tarkamPrimary === 'tackle'
+                                            ? '💥'
+                                            : tarkamPrimary === 'cooldown'
+                                              ? '⏳'
+                                              : '💨'
+                                      : '🖐️'}
               </span>
               <span className="font-display text-2xl land:text-xl tracking-wide leading-tight mt-0.5">
                 {isTaliJodoh
@@ -1314,7 +1875,33 @@ export function DualButtonController({
                             ? bomIsGhost
                               ? 'LEMPAR!'
                               : 'BOM!'
-                            : 'AMBIL'}
+                            : isLomba17
+                              ? lombaPrimary === 'dive'
+                                ? 'DIVE!'
+                                : 'LOMPAT!'
+                              : isOperMercon
+                                ? operHasBomb
+                                  ? 'LEMPAR!'
+                                  : operPrimary === 'cooldown'
+                                    ? `${operCdSec}D`
+                                    : 'DASH!'
+                                : isHujanMortir
+                                  ? 'LOMPAT!'
+                                  : isUbinLava
+                                    ? ubinPrimary === 'dive'
+                                      ? 'DIVE!'
+                                      : 'LOMPAT!'
+                                    : isTarkamBola
+                                      ? tarkamPrimary === 'super'
+                                        ? 'API!'
+                                        : tarkamPrimary === 'kick'
+                                          ? 'TENDANG!'
+                                          : tarkamPrimary === 'tackle'
+                                            ? 'TEKEL!'
+                                            : tarkamPrimary === 'cooldown'
+                                              ? `${tarkamCdSec}D`
+                                              : 'SPRINT!'
+                                      : 'AMBIL'}
               </span>
               <span className="text-[10px] land:text-[9px] font-black uppercase tracking-wider opacity-90 px-1 text-center leading-tight">
                 {isTaliJodoh
@@ -1363,7 +1950,35 @@ export function DualButtonController({
                             ? bomIsGhost
                               ? 'Lempar ke Arena!'
                               : 'Taruh Bom 3D'
-                            : 'Ambil · Taruh'}
+                            : isLomba17
+                              ? lombaPrimary === 'dive'
+                                ? 'Terjang Udara!'
+                                : 'Lompat 3D'
+                              : isOperMercon
+                                ? operHasBomb
+                                  ? 'Oper Lewat Udara!'
+                                  : operPrimary === 'cooldown'
+                                    ? 'Isi Dash'
+                                    : 'Dash & Tangkis!'
+                                : isHujanMortir
+                                  ? mortirPrimary === 'air'
+                                    ? 'Di Udara!'
+                                    : 'Lompati Laser!'
+                                  : isUbinLava
+                                    ? ubinPrimary === 'dive'
+                                      ? 'Terjang Udara!'
+                                      : 'Lompat Antar Ubin'
+                                    : isTarkamBola
+                                      ? tarkamPrimary === 'super'
+                                        ? 'Tendangan Api 3D!'
+                                        : tarkamPrimary === 'kick'
+                                          ? 'Tembak ke Gawang!'
+                                          : tarkamPrimary === 'tackle'
+                                            ? 'Rebut Bola!'
+                                            : tarkamPrimary === 'cooldown'
+                                              ? 'Isi Tenaga'
+                                              : 'Kejar Bola!'
+                                      : 'Ambil · Taruh'}
               </span>
             </button>
           </div>
@@ -1426,6 +2041,36 @@ export function DualButtonController({
               💣 Tap <strong>BOM (A)</strong> ledakkan peti &amp; lawan · <strong>B</strong> buat{' '}
               <strong>🥾 Tendang Bom</strong>, <strong>🧤 Lempar 3D</strong> lewati tembok, &amp;{' '}
               <strong>💨 Dash Kabur</strong>!
+            </>
+          ) : isLomba17 ? (
+            <>
+              🇮🇩 Tap <strong>LOMPAT (A)</strong> lalu tap lagi di udara buat{' '}
+              <strong>🦅 DIVE TERJANG</strong> · Tap <strong>B</strong> buat{' '}
+              <strong>💥 Dorong Lawan</strong> atau <strong>💨 Sprint Dobrak Pintu</strong>!
+            </>
+          ) : isOperMercon ? (
+            <>
+              💣 Pegang mercon? Senggol teman atau tap <strong>A (🧨 LEMPAR)</strong> · Saat aman,
+              tap <strong>A (💨 DASH)</strong> buat kabur &amp; <strong>🛡️ Tangkis</strong> lemparan,{' '}
+              <strong>B</strong> buat <strong>⬆️ Lompat 3D</strong>!
+            </>
+          ) : isHujanMortir ? (
+            <>
+              ☄️ Jauhi lingkaran merah mortir! Tap <strong>A (⬆️ LOMPAT)</strong> buat lewati{' '}
+              <strong>Laser Sapu &amp; Bola Besi</strong> · Tap <strong>B</strong> buat{' '}
+              <strong>💥 Sikut Teman ke Bom</strong> atau <strong>💨 Dash</strong>!
+            </>
+          ) : isUbinLava ? (
+            <>
+              🌋 Tap <strong>A (⬆️ LOMPAT)</strong> lalu tap lagi di udara buat{' '}
+              <strong>🦅 DIVE TERJANG</strong> melewati celah · Tap <strong>B</strong> buat{' '}
+              <strong>💥 Sikut Lawan ke Lahar</strong> atau <strong>💨 Dash</strong>!
+            </>
+          ) : isTarkamBola ? (
+            <>
+              ⚽ Giring bola dengan joystick · Tap <strong>A</strong> buat{' '}
+              <strong>⚽ Tendang / 🔥 Tendangan Api / 💥 Tekel</strong> · Tap <strong>B</strong> buat{' '}
+              <strong>⬆️ Lompat &amp; 🗣️ Sundul Salto</strong>!
             </>
           ) : (
             <>

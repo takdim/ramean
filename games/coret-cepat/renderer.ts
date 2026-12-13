@@ -32,16 +32,24 @@ function renderStrokePaths(
     targetCtx.fillStyle = useDestinationOut && isEraser ? 'rgba(0,0,0,1)' : stroke.color;
     targetCtx.lineWidth = lw;
 
-    if (stroke.points.length === 1) {
-      const [nx, ny] = stroke.points[0]!;
+    const [x0, y0] = stroke.points[0]!;
+    let hasMovement = false;
+    for (let i = 1; i < stroke.points.length; i += 1) {
+      const [px, py] = stroke.points[i]!;
+      if (Math.hypot((px - x0) * width, (py - y0) * height) >= 0.5) {
+        hasMovement = true;
+        break;
+      }
+    }
+
+    if (!hasMovement) {
       targetCtx.beginPath();
-      targetCtx.arc(nx * width, ny * height, lw * 0.5, 0, Math.PI * 2);
+      targetCtx.arc(x0 * width, y0 * height, lw * 0.5, 0, Math.PI * 2);
       targetCtx.fill();
       continue;
     }
 
     targetCtx.beginPath();
-    const [x0, y0] = stroke.points[0]!;
     targetCtx.moveTo(x0 * width, y0 * height);
 
     for (let i = 1; i < stroke.points.length - 1; i += 1) {
@@ -182,9 +190,9 @@ export class CoretCepatRenderer {
   }
 
   render(sim: CoretCepatSimulation): void {
-    this.syncCanvasSize();
+    const resized = this.syncCanvasSize();
 
-    if (sim.canvasDirty && this.canvasEl && this.ctx) {
+    if ((sim.canvasDirty || resized) && this.canvasEl && this.ctx) {
       drawStrokesOnCanvas(this.ctx, this.canvasEl.width, this.canvasEl.height, sim.strokes);
       sim.canvasDirty = false;
     }
@@ -203,8 +211,8 @@ export class CoretCepatRenderer {
     }
   }
 
-  private syncCanvasSize(): void {
-    if (!this.canvasEl) return;
+  private syncCanvasSize(): boolean {
+    if (!this.canvasEl) return false;
     const rect = this.canvasEl.getBoundingClientRect();
     const cssW = Math.max(320, Math.round(rect.width || 800));
     const cssH = Math.max(240, Math.round((cssW * 3) / 4));
@@ -217,10 +225,9 @@ export class CoretCepatRenderer {
       this.canvasEl.height = targetH;
       this.lastCanvasWidth = targetW;
       this.lastCanvasHeight = targetH;
-      if (this.ctx) {
-        drawStrokesOnCanvas(this.ctx, targetW, targetH, []);
-      }
+      return true;
     }
+    return false;
   }
 
   private renderTopBar(sim: CoretCepatSimulation): void {

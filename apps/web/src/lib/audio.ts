@@ -23,7 +23,12 @@ export type MusicTrackId =
   | 'maling-kosan'
   | 'arung-jeram'
   | 'tetris-battle'
-  | 'bom-kampung';
+  | 'bom-kampung'
+  | 'lomba-17an'
+  | 'oper-mercon'
+  | 'hujan-mortir'
+  | 'ubin-lava'
+  | 'tarkam-bola';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -135,6 +140,51 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.035,
     melody: [523.25, 659.25, 783.99, null, 880, 783.99, 659.25, 523.25, 587.33, 698.46, 880, null, 783.99, 659.25, 587.33, null],
     bass: [130.81, null, 196, null, 174.61, null, 196, null, 146.83, null, 196, null, 130.81, 146.83, 164.81, 196],
+  },
+  // Upbeat festive 17 Agustus carnival obstacle march (F major)
+  'lomba-17an': {
+    bpm: 146,
+    wave: 'triangle',
+    bassWave: 'triangle',
+    gain: 0.04,
+    melody: [698.46, 880, 1046.5, null, 1174.66, 1046.5, 880, 698.46, 783.99, 987.77, 1174.66, null, 1046.5, 880, 783.99, null],
+    bass: [174.61, null, 261.63, null, 233.08, null, 261.63, null, 196, null, 261.63, null, 174.61, 196, 220, 261.63],
+  },
+  // Frantic Pasar Malam hot-potato chase theme (D minor / A)
+  'oper-mercon': {
+    bpm: 152,
+    wave: 'square',
+    bassWave: 'triangle',
+    gain: 0.032,
+    melody: [587.33, 698.46, 880, 783.99, 698.46, null, 659.25, 587.33, 523.25, 659.25, 783.99, null, 880, 783.99, 659.25, null],
+    bass: [146.83, null, 220, null, 174.61, null, 220, null, 130.81, null, 196, null, 164.81, 174.61, 196, 220],
+  },
+  // High-stakes artillery survival drum-march groove (C minor / G)
+  'hujan-mortir': {
+    bpm: 148,
+    wave: 'sawtooth',
+    bassWave: 'square',
+    gain: 0.028,
+    melody: [523.25, null, 622.25, 783.99, null, 698.46, 622.25, 587.33, 523.25, null, 783.99, 932.33, 783.99, null, 622.25, null],
+    bass: [130.81, 130.81, null, 155.56, 196, null, 174.61, null, 130.81, 130.81, null, 196, 174.61, null, 155.56, 146.83],
+  },
+  // Volcanic lava bounce-arcade pulse (E minor / B)
+  'ubin-lava': {
+    bpm: 144,
+    wave: 'triangle',
+    bassWave: 'square',
+    gain: 0.034,
+    melody: [659.25, 783.99, 987.77, null, 880, 783.99, 659.25, 587.33, 659.25, null, 987.77, 1174.66, 987.77, null, 783.99, null],
+    bass: [164.81, null, 164.81, 196, 246.94, null, 196, null, 146.83, null, 164.81, 196, 246.94, null, 220, 196],
+  },
+  // Energetic Indonesian tarkam stadium brass-chant groove (G major)
+  'tarkam-bola': {
+    bpm: 150,
+    wave: 'square',
+    bassWave: 'triangle',
+    gain: 0.031,
+    melody: [783.99, null, 987.77, 1174.66, null, 987.77, 880, 987.77, 783.99, 880, 987.77, null, 1174.66, 1318.51, 1174.66, null],
+    bass: [196, null, 246.94, null, 293.66, null, 246.94, null, 220, null, 293.66, null, 196, 220, 246.94, 293.66],
   },
 };
 
