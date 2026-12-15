@@ -19,6 +19,8 @@ import { getLastOperMerconSummary } from '@games/oper-mercon/index';
 import { getLastHujanMortirSummary } from '@games/hujan-mortir/index';
 import { getLastUbinLavaSummary } from '@games/ubin-lava/index';
 import { getLastTarkamBolaSummary } from '@games/tarkam-bola/index';
+import { getLastKejarKalengSummary } from '@games/kejar-kaleng/index';
+import { getLastBentengRusuhSummary } from '@games/benteng-rusuh/index';
 import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
 import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
@@ -119,6 +121,8 @@ export function ResultsPodium({
   const mortirSummary = gameName === 'Hujan Mortir 3D' ? getLastHujanMortirSummary() : null;
   const ubinSummary = gameName === 'Ubin Lava 3D' ? getLastUbinLavaSummary() : null;
   const tarkamSummary = gameName === 'Tarkam Bola 3D' ? getLastTarkamBolaSummary() : null;
+  const kejarSummary = gameName === 'Kejar Kaleng 3D' ? getLastKejarKalengSummary() : null;
+  const bentengSummary = gameName === 'Benteng Rusuh 3D' ? getLastBentengRusuhSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -1320,6 +1324,75 @@ export function ResultsPodium({
             </span>
             <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
               💥 Tekel Sukses: {tarkamSummary.totalTackles}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Kejar Kaleng 3D Downhill Chase Report */}
+      {kejarSummary && (
+        <div
+          className="brutal-card bg-[#DBEAFE] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🥤 LAPORAN KEJAR KALENG · {kejarSummary.stageEmoji}{' '}
+            {kejarSummary.stageName.toUpperCase()} ({kejarSummary.modeLabel})
+          </span>
+          {kejarSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {kejarSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🏁 Finis: {kejarSummary.finishersCount}/{kejarSummary.totalPlayers} Pemain
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Benteng Rusuh 3D Obstacle Course Report */}
+      {bentengSummary && (
+        <div
+          className="brutal-card bg-[#FEF3C7] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🏯 LAPORAN BENTENG RUSUH · {bentengSummary.stageEmoji}{' '}
+            {bentengSummary.stageName.toUpperCase()} ({bentengSummary.modeLabel})
+          </span>
+          {bentengSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {bentengSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              👑 Tembus Gerbang Raja: {bentengSummary.finishersCount}/{bentengSummary.totalPlayers}{' '}
+              Pemain
             </span>
           </div>
         </div>

@@ -469,6 +469,123 @@ function parseTarkamEvent(raw: string | null): {
   return { icon: '⚽', label: head, primary, secondary, team, superPct, scoreText };
 }
 
+function parseKejarEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'jump' | 'dive' | 'air';
+  secondary: 'fizz' | 'slide' | 'tackle' | 'cooldown';
+  fizzPct: number;
+  progressPct: number;
+  inDanger: boolean;
+  finished: boolean;
+} {
+  let head = '🥤 Siap Lari Turun Bukit!';
+  let primary: 'jump' | 'dive' | 'air' = 'jump';
+  let secondary: 'fizz' | 'slide' | 'tackle' | 'cooldown' = 'slide';
+  let fizzPct = 0;
+  let progressPct = 0;
+  let inDanger = false;
+  let finished = false;
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (parts[1] === 'jump' || parts[1] === 'dive' || parts[1] === 'air') {
+      primary = parts[1];
+    }
+    if (
+      parts[2] === 'fizz' ||
+      parts[2] === 'slide' ||
+      parts[2] === 'tackle' ||
+      parts[2] === 'cooldown'
+    ) {
+      secondary = parts[2];
+    }
+    fizzPct = Math.max(0, Math.min(100, Number(parts[3] ?? 0) || 0));
+    progressPct = Math.max(0, Math.min(100, Number(parts[4] ?? 0) || 0));
+    inDanger = parts[5] === '1';
+    finished = parts[6] === '1';
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Kejar Kaleng 3D!',
+      primary,
+      secondary,
+      fizzPct,
+      progressPct,
+      inDanger,
+      finished,
+    };
+  }
+  return {
+    icon: '🥤',
+    label: head,
+    primary,
+    secondary,
+    fizzPct,
+    progressPct,
+    inDanger,
+    finished,
+  };
+}
+
+function parseBentengEvent(raw: string | null): {
+  icon: string;
+  label: string;
+  primary: 'jump' | 'dive' | 'air';
+  secondary: 'shove' | 'smash' | 'cooldown';
+  progressPct: number;
+  livesLabel: string;
+  turboActive: boolean;
+  finished: boolean;
+} {
+  let head = '🏯 Siap Tembus Benteng!';
+  let primary: 'jump' | 'dive' | 'air' = 'jump';
+  let secondary: 'shove' | 'smash' | 'cooldown' = 'shove';
+  let progressPct = 0;
+  let livesLabel = 'inf';
+  let turboActive = false;
+  let finished = false;
+  if (raw && raw.trim()) {
+    const parts = raw.split('|');
+    head = (parts[0] ?? head).trim();
+    if (parts[1] === 'jump' || parts[1] === 'dive' || parts[1] === 'air') {
+      primary = parts[1];
+    }
+    if (parts[2] === 'shove' || parts[2] === 'smash' || parts[2] === 'cooldown') {
+      secondary = parts[2];
+    }
+    progressPct = Math.max(0, Math.min(100, Number(parts[3] ?? 0) || 0));
+    livesLabel = (parts[4] ?? 'inf').trim();
+    turboActive = parts[5] === '1';
+    finished = parts[6] === '1';
+  }
+  const sp = head.indexOf(' ');
+  if (sp > 0 && sp <= 6) {
+    return {
+      icon: head.slice(0, sp),
+      label: head.slice(sp + 1).trim() || 'Benteng Rusuh 3D!',
+      primary,
+      secondary,
+      progressPct,
+      livesLabel,
+      turboActive,
+      finished,
+    };
+  }
+  return {
+    icon: '🏯',
+    label: head,
+    primary,
+    secondary,
+    progressPct,
+    livesLabel,
+    turboActive,
+    finished,
+  };
+}
+
 export function DualButtonController({
   roomCode,
   gameId = null,
@@ -488,6 +605,8 @@ export function DualButtonController({
   const isHujanMortir = gameId === 'hujan-mortir';
   const isUbinLava = gameId === 'ubin-lava';
   const isTarkamBola = gameId === 'tarkam-bola';
+  const isKejarKaleng = gameId === 'kejar-kaleng';
+  const isBentengRusuh = gameId === 'benteng-rusuh';
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const { isLandscape, isCompactLandscape } = useControllerLandscape();
   const onInputRef = useRef(onInput);
@@ -516,6 +635,8 @@ export function DualButtonController({
   const mortir = isHujanMortir ? parseMortirEvent(hud.lastEvent) : null;
   const ubin = isUbinLava ? parseUbinEvent(hud.lastEvent) : null;
   const tarkam = isTarkamBola ? parseTarkamEvent(hud.lastEvent) : null;
+  const kejar = isKejarKaleng ? parseKejarEvent(hud.lastEvent) : null;
+  const benteng = isBentengRusuh ? parseBentengEvent(hud.lastEvent) : null;
   const held = isMalingKosan
     ? { icon: maling!.icon, label: maling!.label, mode: null }
     : isArungJeram
@@ -536,7 +657,11 @@ export function DualButtonController({
                     ? { icon: ubin!.icon, label: ubin!.label, mode: null }
                     : isTarkamBola
                       ? { icon: tarkam!.icon, label: tarkam!.label, mode: null }
-                      : parseHeldEvent(hud.lastEvent);
+                      : isKejarKaleng
+                        ? { icon: kejar!.icon, label: kejar!.label, mode: null }
+                        : isBentengRusuh
+                          ? { icon: benteng!.icon, label: benteng!.label, mode: null }
+                          : parseHeldEvent(hud.lastEvent);
   const dapurBMode =
     !isTaliJodoh &&
     !isMalingKosan &&
@@ -548,7 +673,9 @@ export function DualButtonController({
     !isOperMercon &&
     !isHujanMortir &&
     !isUbinLava &&
-    !isTarkamBola
+    !isTarkamBola &&
+    !isKejarKaleng &&
+    !isBentengRusuh
       ? held.mode
       : null;
   const malingPrimary = maling?.primary ?? 'roll';
@@ -590,6 +717,20 @@ export function DualButtonController({
   const tarkamSuperPct = tarkam?.superPct ?? 0;
   const tarkamScoreText = tarkam?.scoreText ?? '0-0';
   const tarkamCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const kejarPrimary = kejar?.primary ?? 'jump';
+  const kejarSecondary = kejar?.secondary ?? 'slide';
+  const kejarFizzPct = kejar?.fizzPct ?? 0;
+  const kejarProgressPct = kejar?.progressPct ?? 0;
+  const kejarInDanger = Boolean(kejar?.inDanger);
+  const kejarFinished = Boolean(kejar?.finished);
+  const kejarCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
+  const bentengPrimary = benteng?.primary ?? 'jump';
+  const bentengSecondary = benteng?.secondary ?? 'shove';
+  const bentengProgressPct = benteng?.progressPct ?? 0;
+  const bentengLivesLabel = benteng?.livesLabel ?? 'inf';
+  const bentengTurbo = Boolean(benteng?.turboActive);
+  const bentengFinished = Boolean(benteng?.finished);
+  const bentengCdSec = Math.max(1, Math.ceil((hud.pushCooldownMs ?? 0) / 1000));
   const malingCanCdSec = Math.ceil((hud.pushCooldownMs ?? 0) / 1000);
   const taliSlingshotReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('KETEPEL SIAP'));
   const taliVaultReady = isTaliJodoh && Boolean(hud.lastEvent?.includes('LOMPAT GENDONG'));
@@ -871,6 +1012,8 @@ export function DualButtonController({
             isHujanMortir ||
             isUbinLava ||
             isTarkamBola ||
+            isKejarKaleng ||
+            isBentengRusuh ||
             (isArungJeram && arungSide === 'solo')
               ? isTarkamBola
                 ? `⚽ ${tarkamScoreText}`
@@ -946,11 +1089,19 @@ export function DualButtonController({
                                     : '🔴'
                                   : isUbinLava
                                     ? '🌋'
-                                    : isTarkamBola
-                                      ? tarkamSuperPct >= 100
-                                        ? '🔥'
-                                        : '⚽'
-                                      : '🔥'}
+                                      : isTarkamBola
+                                        ? tarkamSuperPct >= 100
+                                          ? '🔥'
+                                          : '⚽'
+                                        : isKejarKaleng
+                                          ? kejarInDanger
+                                            ? '🥤'
+                                            : '⚡'
+                                          : isBentengRusuh
+                                            ? bentengTurbo
+                                              ? '⚡'
+                                              : '🏯'
+                                            : '🔥'}
               </span>
               <div className="min-w-0">
                 <div className="font-display text-lg leading-none">
@@ -990,11 +1141,19 @@ export function DualButtonController({
                                       ? ubinMode === 'warna'
                                         ? `${held.icon} LARI KE WARNA AMAN!`
                                         : '🌋 LANTAI TERAKHIR! AWAS JATUH!'
-                                      : isTarkamBola
-                                        ? tarkamSuperPct >= 100
-                                          ? '🔥 TENDANGAN API SIAP!'
-                                          : `⚡ SKOR ${tarkamScoreText} · GAS POL!`
-                                        : 'AWAS GOSONG!'}
+                                        : isTarkamBola
+                                          ? tarkamSuperPct >= 100
+                                            ? '🔥 TENDANGAN API SIAP!'
+                                            : `⚡ SKOR ${tarkamScoreText} · GAS POL!`
+                                          : isKejarKaleng
+                                            ? kejarInDanger
+                                              ? '⚠️ KALENG RAKSASA DI BELAKANGMU!'
+                                              : '⚡ FIZZ TURBO AKTIF!!'
+                                            : isBentengRusuh
+                                              ? bentengTurbo
+                                                ? '⚡ TURBO LAMPION AKTIF!!'
+                                                : '🔥 GERBANG RAJA MAU TUTUP!'
+                                              : 'AWAS GOSONG!'}
                 </div>
                 <div className="text-[11px] font-extrabold opacity-95 truncate">
                   {isTaliJodoh
@@ -1033,11 +1192,19 @@ export function DualButtonController({
                                       ? ubinMode === 'warna'
                                         ? 'Cepat pindah ke warna aman di TV atau tap B buat 💨 DASH!'
                                         : 'Tap A buat ⬆️ LOMPAT + 🦅 DIVE ke ubin yang masih utuh!'
-                                      : isTarkamBola
-                                        ? tarkamSuperPct >= 100
-                                          ? 'Dekati bola & tap A untuk lepaskan 🔥 TENDANGAN API 3D!'
-                                          : 'A = Tendang/Tekel · B = Lompat/Sundul Salto!'
-                                        : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
+                                        : isTarkamBola
+                                          ? tarkamSuperPct >= 100
+                                            ? 'Dekati bola & tap A untuk lepaskan 🔥 TENDANGAN API 3D!'
+                                            : 'A = Tendang/Tekel · B = Lompat/Sundul Salto!'
+                                          : isKejarKaleng
+                                            ? kejarInDanger
+                                              ? 'Jangan sampai nabrak! Lompat (A) & Slide (B) secepat mungkin!'
+                                              : 'Tabrak tumpukan kardus buat bonus +45 & sikut lawan!'
+                                            : isBentengRusuh
+                                              ? bentengTurbo
+                                                ? 'Kebut lewat palang putar & dobrak Pintu Misteri (B)!'
+                                                : 'Cepat kejar Gerbang Raja! Lompat+Terjang (A) & Dorong (B)!'
+                                              : `Cepat angkat panci/wajan di kompor! · Pegang: ${held.icon} ${held.label}`}
                 </div>
               </div>
             </div>
@@ -1091,9 +1258,17 @@ export function DualButtonController({
                                     ? `Hujan Mortir 3D · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
                                     : isUbinLava
                                       ? `Ubin Lava 3D · ${hud.aliveCount}/${hud.totalPlayers} Hidup`
-                                      : isTarkamBola
-                                        ? `${tarkamTeam === 'red' ? '🔴 TIM MERAH' : '🔵 TIM BIRU'} · Skor ${tarkamScoreText}`
-                                        : 'Sedang Pegang'}
+                                        : isTarkamBola
+                                          ? `${tarkamTeam === 'red' ? '🔴 TIM MERAH' : '🔵 TIM BIRU'} · Skor ${tarkamScoreText}`
+                                          : isKejarKaleng
+                                            ? kejarFinished
+                                              ? '🏁 Sudah Masuk Garis Finis!'
+                                              : `Kejar Kaleng 3D · Peringkat #${hud.rank ?? 1} (${kejarProgressPct}%)`
+                                            : isBentengRusuh
+                                              ? bentengFinished
+                                                ? '👑 Sudah Tembus Gerbang Raja!'
+                                                : `Benteng Rusuh 3D · Peringkat #${hud.rank ?? 1} (${bentengProgressPct}%)`
+                                              : 'Sedang Pegang'}
                 </div>
                 <div className="font-display text-lg text-ink leading-tight truncate">
                   {held.label}
@@ -1126,6 +1301,15 @@ export function DualButtonController({
                   ) : isTarkamBola ? (
                     <>
                       MVP {teamScore} · ⚽ {hud.knockouts} gol · 🔥 Super {tarkamSuperPct}%
+                    </>
+                  ) : isKejarKaleng ? (
+                    <>
+                      Skor {teamScore} · 🥤 {hud.knockouts} kaleng · ⚡ Fizz {kejarFizzPct}%
+                    </>
+                  ) : isBentengRusuh ? (
+                    <>
+                      Skor {teamScore} · 💥 {hud.knockouts} nyebur
+                      {bentengLivesLabel !== 'inf' ? ` · ❤️ ${bentengLivesLabel}` : ''}
                     </>
                   ) : isReceh ? (
                     <>
@@ -1210,7 +1394,11 @@ export function DualButtonController({
                                   ? tarkamTeam === 'red'
                                     ? '🔴 Dribble Tim Merah'
                                     : '🔵 Dribble Tim Biru'
-                                  : '🕹️ Gerak Koki'}
+                                  : isKejarKaleng
+                                    ? '◀️ Belok Turun Bukit ▶️'
+                                    : isBentengRusuh
+                                      ? '🏯 Lari Benteng 3D'
+                                      : '🕹️ Gerak Koki'}
           </span>
           <div className="relative rounded-full border-[3.5px] border-ink shadow-brutal-lg bg-white flex items-center justify-center control-surface w-[158px] h-[158px] sm:w-[178px] sm:h-[178px] land:w-[154px] land:h-[154px] land-xs:w-[136px] land-xs:h-[136px]">
             <span
@@ -1342,7 +1530,21 @@ export function DualButtonController({
                                       : tarkamSecondary === 'air'
                                         ? 'DI UDARA'
                                         : 'TAP · LOMPAT 3D'
-                                    : dapurBMode === 'throw'
+                                    : isKejarKaleng
+                                      ? kejarSecondary === 'fizz'
+                                        ? 'TAP · ⚡ FIZZ TURBO!'
+                                        : kejarSecondary === 'tackle'
+                                          ? 'TAP · TEKEL SLIDE!'
+                                          : kejarSecondary === 'cooldown'
+                                            ? `ISI ${kejarCdSec}D`
+                                            : 'TAP · SLIDE BAWAH'
+                                      : isBentengRusuh
+                                        ? bentengSecondary === 'smash'
+                                          ? 'TAP · 🚪 DOBRAK PINTU!'
+                                          : bentengSecondary === 'cooldown'
+                                            ? `ISI ${bentengCdSec}D`
+                                            : 'TAP · DORONG LAWAN'
+                                        : dapurBMode === 'throw'
                           ? 'TAP · LEMPAR 3D'
                           : dapurBMode === 'dash'
                             ? 'TAP · DASH'
@@ -1439,7 +1641,21 @@ export function DualButtonController({
                                         ? tarkamSecondary === 'header'
                                           ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow animate-pulse'
                                           : 'bg-sky text-ink shadow-brutal-lg'
-                                        : dapurBMode === 'throw'
+                                        : isKejarKaleng
+                                          ? kejarSecondary === 'fizz'
+                                            ? 'bg-sky text-ink shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                            : kejarSecondary === 'tackle'
+                                              ? 'bg-coral text-white shadow-brutal-lg ring-4 ring-yellow'
+                                              : kejarSecondary === 'cooldown'
+                                                ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                                : 'bg-[#FF6B4A] text-white shadow-brutal-lg'
+                                          : isBentengRusuh
+                                            ? bentengSecondary === 'smash'
+                                              ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow animate-pulse'
+                                              : bentengSecondary === 'cooldown'
+                                                ? 'bg-[#D8D3E6] text-ink/70 shadow-brutal-sm'
+                                                : 'bg-coral text-white shadow-brutal-lg'
+                                            : dapurBMode === 'throw'
                           ? 'bg-mint text-ink shadow-brutal-lg ring-4 ring-yellow'
                           : dapurBMode === 'wash'
                             ? 'bg-[#4CC9F0] text-ink shadow-brutal-lg'
@@ -1509,7 +1725,21 @@ export function DualButtonController({
                                       ? tarkamSecondary === 'header'
                                         ? '🗣️'
                                         : '⬆️'
-                                      : dapurBMode === 'throw'
+                                      : isKejarKaleng
+                                        ? kejarSecondary === 'fizz'
+                                          ? '⚡'
+                                          : kejarSecondary === 'tackle'
+                                            ? '💥'
+                                            : kejarSecondary === 'cooldown'
+                                              ? '⏳'
+                                              : '🛝'
+                                        : isBentengRusuh
+                                          ? bentengSecondary === 'smash'
+                                            ? '🚪'
+                                            : bentengSecondary === 'cooldown'
+                                              ? '⏳'
+                                              : '💥'
+                                          : dapurBMode === 'throw'
                         ? '🎯'
                         : dapurBMode === 'wash'
                           ? '🫧'
@@ -1590,7 +1820,21 @@ export function DualButtonController({
                                       ? tarkamSecondary === 'header'
                                         ? 'SUNDUL!'
                                         : 'LOMPAT!'
-                                      : dapurBMode === 'throw'
+                                      : isKejarKaleng
+                                        ? kejarSecondary === 'fizz'
+                                          ? 'FIZZ!'
+                                          : kejarSecondary === 'tackle'
+                                            ? 'TEKEL!'
+                                            : kejarSecondary === 'cooldown'
+                                              ? `${kejarCdSec}D`
+                                              : 'SLIDE!'
+                                        : isBentengRusuh
+                                          ? bentengSecondary === 'smash'
+                                            ? 'DOBRAK!'
+                                            : bentengSecondary === 'cooldown'
+                                              ? `${bentengCdSec}D`
+                                              : 'DORONG!'
+                                          : dapurBMode === 'throw'
                         ? 'LEMPAR!'
                         : dapurBMode === 'wash'
                           ? 'CUCI!'
@@ -1673,7 +1917,21 @@ export function DualButtonController({
                                       ? tarkamSecondary === 'header'
                                         ? 'Sundul Bola 3D!'
                                         : 'Lompat / Hindari Tekel'
-                                      : actionHeld
+                                      : isKejarKaleng
+                                        ? kejarSecondary === 'fizz'
+                                          ? 'Turbo Dobrak Kardus!'
+                                          : kejarSecondary === 'tackle'
+                                            ? 'Slide Sikut Lawan!'
+                                            : kejarSecondary === 'cooldown'
+                                              ? 'Isi Slide'
+                                              : 'Kolong Palang Truk'
+                                        : isBentengRusuh
+                                          ? bentengSecondary === 'smash'
+                                            ? 'Hantam Pintu Misteri!'
+                                            : bentengSecondary === 'cooldown'
+                                              ? 'Isi Tenaga'
+                                              : 'Senggol ke Kolam!'
+                                          : actionHeld
                         ? 'Kerja...'
                         : dapurBMode === 'throw'
                           ? 'Oper / Dunk 3D'
@@ -1747,7 +2005,9 @@ export function DualButtonController({
                 (isLomba17 && lombaPrimary === 'dive') ||
                 (isHujanMortir && mortirLaserNear) ||
                 (isUbinLava && ubinPrimary === 'dive') ||
-                (isTarkamBola && tarkamPrimary === 'kick')
+                (isTarkamBola && tarkamPrimary === 'kick') ||
+                (isKejarKaleng && kejarPrimary === 'dive') ||
+                (isBentengRusuh && bentengPrimary === 'dive')
                   ? 'bg-mint ring-4 ring-yellow animate-pulse'
                   : taliRescueReady ||
                       (isArungJeram && arungPrimary === 'swim') ||
@@ -1832,7 +2092,15 @@ export function DualButtonController({
                                             : tarkamPrimary === 'cooldown'
                                               ? '⏳'
                                               : '💨'
-                                      : '🖐️'}
+                                      : isKejarKaleng
+                                        ? kejarPrimary === 'dive'
+                                          ? '🦅'
+                                          : '⬆️'
+                                        : isBentengRusuh
+                                          ? bentengPrimary === 'dive'
+                                            ? '🦅'
+                                            : '⬆️'
+                                          : '🖐️'}
               </span>
               <span className="font-display text-2xl land:text-xl tracking-wide leading-tight mt-0.5">
                 {isTaliJodoh
@@ -1901,7 +2169,15 @@ export function DualButtonController({
                                             : tarkamPrimary === 'cooldown'
                                               ? `${tarkamCdSec}D`
                                               : 'SPRINT!'
-                                      : 'AMBIL'}
+                                      : isKejarKaleng
+                                        ? kejarPrimary === 'dive'
+                                          ? 'TERJANG!'
+                                          : 'LOMPAT!'
+                                        : isBentengRusuh
+                                          ? bentengPrimary === 'dive'
+                                            ? 'TERJANG!'
+                                            : 'LOMPAT!'
+                                          : 'AMBIL'}
               </span>
               <span className="text-[10px] land:text-[9px] font-black uppercase tracking-wider opacity-90 px-1 text-center leading-tight">
                 {isTaliJodoh
@@ -1978,7 +2254,15 @@ export function DualButtonController({
                                             : tarkamPrimary === 'cooldown'
                                               ? 'Isi Tenaga'
                                               : 'Kejar Bola!'
-                                      : 'Ambil · Taruh'}
+                                      : isKejarKaleng
+                                        ? kejarPrimary === 'dive'
+                                          ? 'Terjang Udara!'
+                                          : 'Lompati Barikade'
+                                        : isBentengRusuh
+                                          ? bentengPrimary === 'dive'
+                                            ? 'Terjang Celah!'
+                                            : 'Lompat Rintangan'
+                                          : 'Ambil · Taruh'}
               </span>
             </button>
           </div>
@@ -2071,6 +2355,18 @@ export function DualButtonController({
               ⚽ Giring bola dengan joystick · Tap <strong>A</strong> buat{' '}
               <strong>⚽ Tendang / 🔥 Tendangan Api / 💥 Tekel</strong> · Tap <strong>B</strong> buat{' '}
               <strong>⬆️ Lompat &amp; 🗣️ Sundul Salto</strong>!
+            </>
+          ) : isKejarKaleng ? (
+            <>
+              🥤 Lari otomatis turun bukit! Geser joystick <strong>◀️ Kiri/Kanan ▶️</strong> · Tap{' '}
+              <strong>A (⬆️ LOMPAT / 🦅 TERJANG)</strong> · Tap <strong>B (🛝 SLIDE)</strong> lewat
+              bawah palang atau <strong>⚡ FIZZ TURBO</strong> dobrak kardus!
+            </>
+          ) : isBentengRusuh ? (
+            <>
+              🏯 Tembus 3 zona ke <strong>Gerbang Raja</strong>! Tap{' '}
+              <strong>A (⬆️ LOMPAT / 🦅 TERJANG)</strong> lewati batu &amp; palang putar · Tap{' '}
+              <strong>B (💥 DORONG / 🚪 DOBRAK)</strong> senggol lawan ke lumpur &amp; dobrak pintu!
             </>
           ) : (
             <>

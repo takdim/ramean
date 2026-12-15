@@ -179,6 +179,26 @@ import {
   type TarkamModeId,
 } from '@games/tarkam-bola/config';
 import { TARKAM_ARENAS } from '@games/tarkam-bola/levels';
+import {
+  KEJAR_MODES,
+  getSelectedKejarMode,
+  getSelectedKejarStageId,
+  setSelectedKejarMode,
+  setSelectedKejarStageId,
+  type KejarModeId,
+  type KejarStageId,
+} from '@games/kejar-kaleng/config';
+import { KEJAR_STAGES } from '@games/kejar-kaleng/levels';
+import {
+  BENTENG_MODES,
+  getSelectedBentengMode,
+  getSelectedBentengStageId,
+  setSelectedBentengMode,
+  setSelectedBentengStageId,
+  type BentengModeId,
+  type BentengStageId,
+} from '@games/benteng-rusuh/config';
+import { BENTENG_STAGES } from '@games/benteng-rusuh/levels';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -323,6 +343,12 @@ export function HostPage() {
     getSelectedTarkamArenaId(),
   );
   const [tarkamMode, setTarkamMode] = useState<TarkamModeId>(() => getSelectedTarkamMode());
+  const [kejarStageId, setKejarStageId] = useState<KejarStageId>(() => getSelectedKejarStageId());
+  const [kejarMode, setKejarMode] = useState<KejarModeId>(() => getSelectedKejarMode());
+  const [bentengStageId, setBentengStageId] = useState<BentengStageId>(() =>
+    getSelectedBentengStageId(),
+  );
+  const [bentengMode, setBentengMode] = useState<BentengModeId>(() => getSelectedBentengMode());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -394,7 +420,9 @@ export function HostPage() {
         id === 'oper-mercon' ||
         id === 'hujan-mortir' ||
         id === 'ubin-lava' ||
-        id === 'tarkam-bola'
+        id === 'tarkam-bola' ||
+        id === 'kejar-kaleng' ||
+        id === 'benteng-rusuh'
       ) {
         setMusicTrack(id as MusicTrackId);
       } else {
@@ -2343,6 +2371,89 @@ export function HostPage() {
                             </div>
                           )}
 
+                          {isSelected && game.meta.id === 'benteng-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Benteng Rusuh 3D"
+                              className="bg-[#FEF3C7] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🏯 Mode Benteng Rusuh 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {BENTENG_MODES.map((m) => {
+                                    const active = bentengMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBentengMode(m.id);
+                                          setBentengMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#DC2626] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Arena Benteng (4 Lokasi 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {BENTENG_STAGES.map((st) => {
+                                    const active = bentengStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBentengStageId(st.id);
+                                          setBentengStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
                           {isSelected && game.meta.id === 'oper-mercon' && (
                             <div
                               role="group"
@@ -2662,6 +2773,172 @@ export function HostPage() {
                                         </div>
                                         <div className="text-[11px] font-bold text-muted leading-tight">
                                           {ar.subtitle}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'kejar-kaleng' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih lintasan dan mode Kejar Kaleng 3D"
+                              className="bg-[#DBEAFE] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🥤 Mode Kejar Kaleng 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {KEJAR_MODES.map((m) => {
+                                    const active = kejarMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedKejarMode(m.id);
+                                          setKejarMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#2563EB] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🏔️ Pilih Lintasan Turun Bukit (4 Lokasi)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {KEJAR_STAGES.map((st) => {
+                                    const active = kejarStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedKejarStageId(st.id);
+                                          setKejarStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'benteng-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Benteng Rusuh 3D"
+                              className="bg-[#FEF3C7] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🏯 Mode Benteng Rusuh 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {BENTENG_MODES.map((m) => {
+                                    const active = bentengMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBentengMode(m.id);
+                                          setBentengMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#DC2626] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Arena Benteng (4 Lokasi 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {BENTENG_STAGES.map((st) => {
+                                    const active = bentengStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedBentengStageId(st.id);
+                                          setBentengStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.tagline}
                                         </div>
                                       </button>
                                     );

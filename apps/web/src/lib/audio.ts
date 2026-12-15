@@ -28,7 +28,9 @@ export type MusicTrackId =
   | 'oper-mercon'
   | 'hujan-mortir'
   | 'ubin-lava'
-  | 'tarkam-bola';
+  | 'tarkam-bola'
+  | 'kejar-kaleng'
+  | 'benteng-rusuh';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -185,6 +187,24 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.031,
     melody: [783.99, null, 987.77, 1174.66, null, 987.77, 880, 987.77, 783.99, 880, 987.77, null, 1174.66, 1318.51, 1174.66, null],
     bass: [196, null, 246.94, null, 293.66, null, 246.94, null, 220, null, 293.66, null, 196, 220, 246.94, 293.66],
+  },
+  // Pepsiman-inspired high-octane funky brass downhill sprint groove (Bb major / F)
+  'kejar-kaleng': {
+    bpm: 158,
+    wave: 'sawtooth',
+    bassWave: 'square',
+    gain: 0.03,
+    melody: [466.16, null, 587.33, 698.46, 932.33, null, 880, 698.46, 587.33, 698.46, 932.33, null, 1046.5, 932.33, 783.99, null],
+    bass: [116.54, 116.54, null, 146.83, 174.61, null, 155.56, 146.83, 116.54, 116.54, null, 174.61, 196, 174.61, 155.56, 146.83],
+  },
+  // Takeshi's Castle / Wipeout bouncy festive game-show pentatonic march (D major)
+  'benteng-rusuh': {
+    bpm: 152,
+    wave: 'square',
+    bassWave: 'triangle',
+    gain: 0.031,
+    melody: [587.33, 659.25, 739.99, null, 880, 739.99, 659.25, 587.33, 880, null, 987.77, 1174.66, 987.77, 880, 739.99, null],
+    bass: [146.83, null, 220, null, 146.83, 185, 220, null, 196, null, 220, null, 146.83, 164.81, 185, 220],
   },
 };
 
