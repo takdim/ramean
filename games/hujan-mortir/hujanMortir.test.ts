@@ -195,4 +195,39 @@ describe('Hujan Mortir 3D', () => {
     expect(buildMortirSummary(st).arenaName).toBe('Benteng Meriam');
     game.end();
   });
+
+  it('maps joystick directions cleanly to screen-space X/Z without axis inversion', () => {
+    const state = createHujanMortirState(MOCK_PLAYERS, { arenaId: 'benteng', seed: 505 });
+    const p = state.players[0]!;
+    // Keep other players away so shove doesn't trigger instead of dash
+    for (let i = 1; i < state.players.length; i += 1) {
+      state.players[i]!.x = 8;
+      state.players[i]!.z = 6;
+    }
+    p.x = 0;
+    p.z = 0;
+
+    // Push UP (y = -1) -> moves toward -Z (screen top, away from +Z camera)
+    setMortirPlayerStick(state, p.id, 0, -1);
+    const events: MortirSimEvent[] = [];
+    for (let i = 0; i < 6; i += 1) stepHujanMortir(state, FIXED_DT, events);
+    expect(p.z).toBeLessThan(0);
+    expect(p.facingZ).toBeLessThan(0);
+
+    // Push RIGHT (x = +1) -> moves toward +X (screen right)
+    p.x = 0;
+    p.z = 0;
+    p.vx = 0;
+    p.vz = 0;
+    setMortirPlayerStick(state, p.id, 1, 0);
+    for (let i = 0; i < 6; i += 1) stepHujanMortir(state, FIXED_DT, events);
+    expect(p.x).toBeGreaterThan(0);
+    expect(p.facingX).toBeGreaterThan(0);
+
+    // Dash UP (y = -1) -> dashes toward -Z (screen top)
+    p.actionCooldown = 0;
+    setMortirPlayerStick(state, p.id, 0, -1);
+    triggerMortirShoveOrDash(state, p.id, events);
+    expect(p.vz).toBeLessThan(0);
+  });
 });

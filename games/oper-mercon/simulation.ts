@@ -466,7 +466,7 @@ export function triggerOperPrimaryAction(
   // Not holding bomb -> Evasive Dash + brief Deflect window against incoming thrown bombs!
   if (player.dashCooldown > 0) return;
   let dirX = player.stickX;
-  let dirZ = -player.stickY;
+  let dirZ = player.stickY;
   const mag = Math.hypot(dirX, dirZ);
   if (mag > 0.12) {
     dirX /= mag;
@@ -717,13 +717,13 @@ export function stepOperMercon(
     } else if (p.stunTimer <= 0) {
       const speedCap = config.moveSpeed * (holding ? config.holderSpeedMultiplier : 1);
       const targetVx = p.stickX * speedCap;
-      const targetVz = -p.stickY * speedCap;
+      const targetVz = p.stickY * speedCap;
       const accel = (p.grounded ? config.groundAccel : config.groundAccel * config.airControlFactor) * dt;
 
       if (Math.hypot(p.stickX, p.stickY) > 0.08) {
-        const mag = Math.hypot(p.stickX, -p.stickY);
+        const mag = Math.hypot(p.stickX, p.stickY);
         p.facingX = p.stickX / mag;
-        p.facingZ = -p.stickY / mag;
+        p.facingZ = p.stickY / mag;
         p.vx += (targetVx - p.vx) * Math.min(1, accel / Math.max(1, speedCap) * 1.4);
         p.vz += (targetVz - p.vz) * Math.min(1, accel / Math.max(1, speedCap) * 1.4);
       } else {

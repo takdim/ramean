@@ -188,4 +188,37 @@ describe('Oper Mercon 3D', () => {
     expect(buildOperSummary(elimState).totalExplosions).toBe(1);
     game.end();
   });
+
+  it('maps joystick directions cleanly to screen-space X/Z without axis inversion', () => {
+    const state = createOperMerconState(MOCK_PLAYERS, { arenaId: 'alun', seed: 606 });
+    const bomb = state.bombs[0]!;
+    const runner = state.players.find((p) => p.id !== bomb.holderId)!;
+    runner.x = 0;
+    runner.z = 0;
+    runner.vx = 0;
+    runner.vz = 0;
+
+    // Push UP (y = -1) -> moves toward -Z (screen top, away from +Z camera)
+    setOperPlayerStick(state, runner.id, 0, -1);
+    const events: OperSimEvent[] = [];
+    for (let i = 0; i < 6; i += 1) stepOperMercon(state, FIXED_DT, events);
+    expect(runner.z).toBeLessThan(0);
+    expect(runner.facingZ).toBeLessThan(0);
+
+    // Dash UP (y = -1) -> dashes toward -Z
+    runner.dashCooldown = 0;
+    triggerOperPrimaryAction(state, runner.id, events);
+    expect(runner.vz).toBeLessThan(0);
+
+    // Push RIGHT (x = +1) -> moves toward +X (screen right)
+    runner.dashTimer = 0;
+    runner.x = 0;
+    runner.z = 0;
+    runner.vx = 0;
+    runner.vz = 0;
+    setOperPlayerStick(state, runner.id, 1, 0);
+    for (let i = 0; i < 6; i += 1) stepOperMercon(state, FIXED_DT, events);
+    expect(runner.x).toBeGreaterThan(0);
+    expect(runner.facingX).toBeGreaterThan(0);
+  });
 });
