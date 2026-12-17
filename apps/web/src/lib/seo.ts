@@ -28,7 +28,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
     path: '/',
     title: 'Ramean | Main Bareng, HP Jadi Controller!',
     description:
-      'Platform party game browser gratis dengan 25 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main 4 game Mabar HP. Tanpa install, tanpa akun!',
+      'Platform party game browser gratis dengan 27 game lokal. Buka 1 layar di laptop atau TV lalu scan QR pakai HP jadi controller, atau main 4 game Mabar HP. Tanpa install, tanpa akun!',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',
@@ -36,9 +36,9 @@ export const ROUTE_SEO: Record<string, RouteSeoMeta> = {
   },
   '/games': {
     path: '/games',
-    title: 'Katalog 25 Party Game Browser Gratis | Ramean',
+    title: 'Katalog 27 Party Game Browser Gratis | Ramean',
     description:
-      'Jelajahi 25 game lokal Ramean: 21 game Layar Bersama termasuk Benteng Rusuh 3D, Kejar Kaleng 3D, Ubin Lava 3D, Tarkam Bola 3D, Oper Mercon 3D, Hujan Mortir 3D, Lomba 17-an 3D, dan 4 game Mabar HP. Gratis tanpa install!',
+      'Jelajahi 27 game lokal Ramean: 23 game Layar Bersama termasuk Pindahan Rusuh 3D, Lampu Merah 3D, Benteng Rusuh 3D, Kejar Kaleng 3D, Ubin Lava 3D, Tarkam Bola 3D, Oper Mercon 3D, Hujan Mortir 3D, dan 4 game Mabar HP. Gratis tanpa install!',
     robots: 'index, follow',
     ogType: 'website',
     changefreq: 'weekly',

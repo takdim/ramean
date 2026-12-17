@@ -30,7 +30,9 @@ export type MusicTrackId =
   | 'ubin-lava'
   | 'tarkam-bola'
   | 'kejar-kaleng'
-  | 'benteng-rusuh';
+  | 'benteng-rusuh'
+  | 'pindahan-rusuh'
+  | 'lampu-merah';
 
 export type AudioRole = 'host' | 'phone';
 
@@ -205,6 +207,24 @@ const TRACKS: Record<Exclude<MusicTrackId, 'none'>, TrackPattern> = {
     gain: 0.031,
     melody: [587.33, 659.25, 739.99, null, 880, 739.99, 659.25, 587.33, 880, null, 987.77, 1174.66, 987.77, 880, 739.99, null],
     bass: [146.83, null, 220, null, 146.83, 185, 220, null, 196, null, 220, null, 146.83, 164.81, 185, 220],
+  },
+  // Funky Moving-Out slapstick furniture groove (G major / E minor)
+  'pindahan-rusuh': {
+    bpm: 138,
+    wave: 'triangle',
+    bassWave: 'triangle',
+    gain: 0.038,
+    melody: [392, 493.88, 587.33, null, 659.25, 587.33, 493.88, null, 440, 523.25, 659.25, null, 783.99, 659.25, 587.33, null],
+    bass: [196, null, 246.94, null, 164.81, null, 196, null, 220, null, 261.63, null, 146.83, 174.61, 196, null],
+  },
+  // Suspenseful playful Red-Light playground tick-tock groove (A minor / C)
+  'lampu-merah': {
+    bpm: 132,
+    wave: 'square',
+    bassWave: 'triangle',
+    gain: 0.029,
+    melody: [440, null, 523.25, null, 659.25, 587.33, 523.25, null, 440, null, 493.88, 523.25, 659.25, null, 440, null],
+    bass: [110, null, 110, null, 130.81, null, 146.83, null, 164.81, null, 130.81, null, 110, null, 164.81, null],
   },
 };
 

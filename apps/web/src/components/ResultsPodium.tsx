@@ -21,6 +21,8 @@ import { getLastUbinLavaSummary } from '@games/ubin-lava/index';
 import { getLastTarkamBolaSummary } from '@games/tarkam-bola/index';
 import { getLastKejarKalengSummary } from '@games/kejar-kaleng/index';
 import { getLastBentengRusuhSummary } from '@games/benteng-rusuh/index';
+import { getLastPindahanRusuhSummary } from '@games/pindahan-rusuh/index';
+import { getLastLampuMerahSummary } from '@games/lampu-merah/index';
 import { drawStrokesOnCanvas } from '@games/coret-cepat/renderer';
 import type { GalleryPiece } from '@games/coret-cepat/simulation';
 import { useSettings } from '../lib/settings';
@@ -123,6 +125,8 @@ export function ResultsPodium({
   const tarkamSummary = gameName === 'Tarkam Bola 3D' ? getLastTarkamBolaSummary() : null;
   const kejarSummary = gameName === 'Kejar Kaleng 3D' ? getLastKejarKalengSummary() : null;
   const bentengSummary = gameName === 'Benteng Rusuh 3D' ? getLastBentengRusuhSummary() : null;
+  const pindahanSummary = gameName === 'Pindahan Rusuh 3D' ? getLastPindahanRusuhSummary() : null;
+  const lampuSummary = gameName === 'Lampu Merah 3D' ? getLastLampuMerahSummary() : null;
 
   const targetStars = dapurSummary?.stars ?? 0;
   const [revealedStars, setRevealedStars] = useState<number>(() =>
@@ -1393,6 +1397,95 @@ export function ResultsPodium({
             <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
               👑 Tembus Gerbang Raja: {bentengSummary.finishersCount}/{bentengSummary.totalPlayers}{' '}
               Pemain
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Pindahan Rusuh 3D Moving Report */}
+      {pindahanSummary && (
+        <div
+          className="brutal-card bg-[#FFEDD5] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            📦 LAPORAN PINDAHAN RUSUH · {pindahanSummary.stageEmoji}{' '}
+            {pindahanSummary.stageName.toUpperCase()} ({pindahanSummary.modeLabel})
+          </span>
+          {pindahanSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {pindahanSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {pindahanSummary.mode === 'rival' ? (
+              <>
+                <span className="brutal-pill bg-[#FED7AA] text-ink px-3 py-1 text-xs">
+                  🚛 Truk Oranye: {pindahanSummary.teamDelivered[0]} barang ({pindahanSummary.teamScores[0]})
+                </span>
+                <span className="brutal-pill bg-[#BAE6FD] text-ink px-3 py-1 text-xs">
+                  🚛 Truk Biru: {pindahanSummary.teamDelivered[1]} barang ({pindahanSummary.teamScores[1]})
+                </span>
+              </>
+            ) : (
+              <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+                🚛 Terangkut: {pindahanSummary.totalDelivered}/{pindahanSummary.targetDelivered} Perabot ·{' '}
+                {'⭐'.repeat(pindahanSummary.coopStars)}
+              </span>
+            )}
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🪟 Kaca Diterobos: {pindahanSummary.windowsSmashed}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Lampu Merah 3D Freeze-Tag Report */}
+      {lampuSummary && (
+        <div
+          className="brutal-card bg-[#FFE4E6] p-6 space-y-4 text-center animate-brutal-pop"
+          style={{ animationDelay: '180ms' }}
+        >
+          <span className="brutal-pill bg-white text-ink px-4 py-1 text-xs">
+            🚦 LAPORAN LAMPU MERAH · {lampuSummary.stageEmoji}{' '}
+            {lampuSummary.stageName.toUpperCase()} ({lampuSummary.modeLabel})
+          </span>
+          {lampuSummary.awards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
+              {lampuSummary.awards.map((aw) => (
+                <div
+                  key={`${aw.title}-${aw.playerName}`}
+                  className="bg-white border-[2.5px] border-ink rounded-2xl p-3 shadow-brutal-xs"
+                >
+                  <div className="text-xs font-extrabold text-muted">
+                    {aw.emoji} {aw.title}
+                  </div>
+                  <div className="font-display text-xl text-ink truncate">{aw.playerName}</div>
+                  <div className="text-[11px] font-bold text-muted">{aw.detail}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              🏁 Finis: {lampuSummary.finishersCount}/{lampuSummary.totalPlayers} Pemain
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              ⚡ Kena Laser: {lampuSummary.totalZaps}×
+            </span>
+            <span className="brutal-pill bg-white text-ink px-3 py-1 text-xs">
+              😈 Tipuan Penjaga: {lampuSummary.fakeoutsTriggered}×
             </span>
           </div>
         </div>

@@ -199,6 +199,26 @@ import {
   type BentengStageId,
 } from '@games/benteng-rusuh/config';
 import { BENTENG_STAGES } from '@games/benteng-rusuh/levels';
+import {
+  PINDAHAN_MODES,
+  getSelectedPindahanMode,
+  getSelectedPindahanStageId,
+  setSelectedPindahanMode,
+  setSelectedPindahanStageId,
+  type PindahanModeId,
+  type PindahanStageId,
+} from '@games/pindahan-rusuh/config';
+import { PINDAHAN_STAGES } from '@games/pindahan-rusuh/levels';
+import {
+  LAMPU_MODES,
+  getSelectedLampuMode,
+  getSelectedLampuStageId,
+  setSelectedLampuMode,
+  setSelectedLampuStageId,
+  type LampuModeId,
+  type LampuStageId,
+} from '@games/lampu-merah/config';
+import { LAMPU_STAGES } from '@games/lampu-merah/levels';
 import { getSocket } from '../lib/socket';
 import {
   configureAudioRole,
@@ -349,6 +369,12 @@ export function HostPage() {
     getSelectedBentengStageId(),
   );
   const [bentengMode, setBentengMode] = useState<BentengModeId>(() => getSelectedBentengMode());
+  const [pindahanStageId, setPindahanStageId] = useState<PindahanStageId>(() =>
+    getSelectedPindahanStageId(),
+  );
+  const [pindahanMode, setPindahanMode] = useState<PindahanModeId>(() => getSelectedPindahanMode());
+  const [lampuStageId, setLampuStageId] = useState<LampuStageId>(() => getSelectedLampuStageId());
+  const [lampuMode, setLampuMode] = useState<LampuModeId>(() => getSelectedLampuMode());
 
   // Refresh host-only campaign progress whenever returning to lobby
   useEffect(() => {
@@ -422,7 +448,9 @@ export function HostPage() {
         id === 'ubin-lava' ||
         id === 'tarkam-bola' ||
         id === 'kejar-kaleng' ||
-        id === 'benteng-rusuh'
+        id === 'benteng-rusuh' ||
+        id === 'pindahan-rusuh' ||
+        id === 'lampu-merah'
       ) {
         setMusicTrack(id as MusicTrackId);
       } else {
@@ -2454,6 +2482,172 @@ export function HostPage() {
                             </div>
                           )}
 
+                          {isSelected && game.meta.id === 'pindahan-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Pindahan Rusuh 3D"
+                              className="bg-[#FFEDD5] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  📦 Mode Pindahan Rusuh 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {PINDAHAN_MODES.map((m) => {
+                                    const active = pindahanMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPindahanMode(m.id);
+                                          setPindahanMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#EA580C] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Lokasi Pindahan (4 Arena 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {PINDAHAN_STAGES.map((st) => {
+                                    const active = pindahanStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPindahanStageId(st.id);
+                                          setPindahanStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name} · {st.badge}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.mechanicSummary}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'lampu-merah' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Lampu Merah 3D"
+                              className="bg-[#FFE4E6] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🚦 Mode Lampu Merah 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {LAMPU_MODES.map((m) => {
+                                    const active = lampuMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLampuMode(m.id);
+                                          setLampuMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#E11D48] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Arena Lampu Merah (4 Lokasi 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {LAMPU_STAGES.map((st) => {
+                                    const active = lampuStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLampuStageId(st.id);
+                                          setLampuStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name} · {st.badge}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.mechanicSummary}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
                           {isSelected && game.meta.id === 'oper-mercon' && (
                             <div
                               role="group"
@@ -2939,6 +3133,172 @@ export function HostPage() {
                                         </div>
                                         <div className="text-[11px] font-bold text-muted leading-tight">
                                           {st.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'pindahan-rusuh' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Pindahan Rusuh 3D"
+                              className="bg-[#FFEDD5] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  📦 Mode Pindahan Rusuh 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {PINDAHAN_MODES.map((m) => {
+                                    const active = pindahanMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPindahanMode(m.id);
+                                          setPindahanMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#EA580C] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Lokasi Pindahan (4 Arena 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {PINDAHAN_STAGES.map((st) => {
+                                    const active = pindahanStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedPindahanStageId(st.id);
+                                          setPindahanStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name} · {st.badge}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.mechanicSummary}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isSelected && game.meta.id === 'lampu-merah' && (
+                            <div
+                              role="group"
+                              aria-label="Pilih arena dan mode Lampu Merah 3D"
+                              className="bg-[#FFE4E6] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
+                            >
+                              <div>
+                                <span className="font-display text-sm text-ink block mb-1.5">
+                                  🚦 Mode Lampu Merah 3D
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {LAMPU_MODES.map((m) => {
+                                    const active = lampuMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLampuMode(m.id);
+                                          setLampuMode(m.id);
+                                        }}
+                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#E11D48] text-white shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {m.emoji} {m.label}
+                                        </div>
+                                        <div
+                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
+                                            active ? 'text-white/90' : 'text-muted'
+                                          }`}
+                                        >
+                                          {m.tagline}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
+                                  🗺️ Pilih Arena Lampu Merah (4 Lokasi 3D)
+                                </span>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {LAMPU_STAGES.map((st) => {
+                                    const active = lampuStageId === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          unlockAudio();
+                                          playCue('ui_click');
+                                          setSelectedLampuStageId(st.id);
+                                          setLampuStageId(st.id);
+                                        }}
+                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-yellow text-ink shadow-brutal-xs'
+                                            : 'bg-white text-ink hover:bg-cream'
+                                        }`}
+                                      >
+                                        <div className="font-display text-sm leading-tight">
+                                          {st.emoji} {st.name} · {st.badge}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-muted leading-tight">
+                                          {st.mechanicSummary}
                                         </div>
                                       </button>
                                     );

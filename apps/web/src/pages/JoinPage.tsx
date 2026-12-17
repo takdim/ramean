@@ -819,6 +819,8 @@ export function JoinPage() {
     const isTarkamBola = room.currentGameId === 'tarkam-bola';
     const isKejarKaleng = room.currentGameId === 'kejar-kaleng';
     const isBentengRusuh = room.currentGameId === 'benteng-rusuh';
+    const isPindahanRusuh = room.currentGameId === 'pindahan-rusuh';
+    const isLampuMerah = room.currentGameId === 'lampu-merah';
 
     return (
       <div className="min-h-[100dvh] bg-cream flex flex-col pt-safe pb-safe px-4 py-6 animate-stage-enter">
@@ -851,7 +853,11 @@ export function JoinPage() {
                                       ? '🥤 KEJAR KALENG SELESAI!'
                                       : isBentengRusuh
                                         ? '🏯 BENTENG RUSUH SELESAI!'
-                                        : '🏆 PERMAINAN SELESAI'}
+                                        : isPindahanRusuh
+                                          ? '📦 PINDAHAN RUSUH SELESAI!'
+                                          : isLampuMerah
+                                            ? '🚦 LAMPU MERAH SELESAI!'
+                                            : '🏆 PERMAINAN SELESAI'}
             </span>
 
             <div

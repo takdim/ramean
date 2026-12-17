@@ -170,7 +170,7 @@ export function LandingPage() {
               )}
 
               <p className="text-sm font-extrabold text-muted pt-1 border-t-[2px] border-ink/15 w-full max-w-lg">
-                2-8 pemain · 25 game browser · Gratis tanpa akun
+                2-8 pemain · 27 game browser · Gratis tanpa akun
               </p>
             </div>
 

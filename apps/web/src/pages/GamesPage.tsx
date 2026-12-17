@@ -44,7 +44,7 @@ function controllerLabel(type: ControllerType): string {
 }
 
 export function GamesPage() {
-  useDocumentTitle('Katalog 25 Party Game Browser Gratis | Ramean');
+  useDocumentTitle('Katalog 27 Party Game Browser Gratis | Ramean');
   const games = useMemo(() => getRegisteredGames(), []);
   const mabarGames = useMemo(() => getRegisteredMabarMetas(), []);
   const { createRoom, creating, error } = useCreateRoom();
