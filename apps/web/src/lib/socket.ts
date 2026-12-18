@@ -48,6 +48,7 @@ export function createInputSender(
   let pendingJoystick: PlayerInputData | null = null;
 
   let lastDiscreteAt = 0;
+  const lastButtonPressAt = new Map<string, number>();
 
   let lastDrawAt = 0;
   let drawTimer: ReturnType<typeof setTimeout> | null = null;
@@ -134,6 +135,21 @@ export function createInputSender(
       if (!paused && socket.connected) {
         socket.emit('player:input', { code, data });
       }
+      return;
+    }
+
+    // Button inputs are stateful (press/release pairs): NEVER drop a release (`pressed: false`)
+    // and never throttle across different buttonIds (e.g. left thumb moving while right thumb rotates).
+    if (data.type === 'button') {
+      if (!data.pressed) {
+        lastButtonPressAt.delete(data.buttonId);
+        socket.emit('player:input', { code, data });
+        return;
+      }
+      const prevPress = lastButtonPressAt.get(data.buttonId) ?? 0;
+      if (now - prevPress < 12) return;
+      lastButtonPressAt.set(data.buttonId, now);
+      socket.emit('player:input', { code, data });
       return;
     }
 

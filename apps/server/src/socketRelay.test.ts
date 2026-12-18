@@ -191,4 +191,65 @@ describe('Socket.IO room & relay integration', () => {
     expect(received[14]!.data).toMatchObject({ type: 'draw', action: 'stroke', strokeId: '0-15' });
     expect(received[15]!.data).toEqual({ type: 'draw', action: 'undo' });
   });
+
+  it('never drops rapid button press/release bursts (prevents stuck Tetris directional DAS)', async () => {
+    const server = createRameanServer();
+    await new Promise<void>((resolve) => {
+      server.httpServer.listen(0, '127.0.0.1', resolve);
+    });
+    cleanups.push(() => server.close());
+
+    const address = server.httpServer.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('Unexpected server address');
+    }
+    const url = `http://127.0.0.1:${address.port}`;
+
+    const host = await connectClient(url);
+    const phone = await connectClient(url);
+    cleanups.push(() => host.disconnect(), () => phone.disconnect());
+
+    const created = await new Promise<
+      Parameters<ClientToServerEvents['host:create']>[0] extends (r: infer R) => void ? R : never
+    >((resolve) => host.emit('host:create', resolve));
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { code } = created;
+
+    const joined = await new Promise<
+      Parameters<ClientToServerEvents['player:join']>[1] extends (r: infer R) => void ? R : never
+    >((resolve) => phone.emit('player:join', { code, name: 'Bimo', avatar: 'hype' }, resolve));
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+
+    const received: Array<{ playerId: string; data: unknown }> = [];
+    const sequence = [
+      { type: 'button', buttonId: 'right', pressed: true },
+      { type: 'button', buttonId: 'rotate_cw', pressed: true },
+      { type: 'button', buttonId: 'right', pressed: false },
+      { type: 'button', buttonId: 'left', pressed: true },
+      { type: 'button', buttonId: 'left', pressed: false },
+    ] as const;
+
+    const allReceived = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`Only received ${received.length}/${sequence.length} button events`)),
+        2000,
+      );
+      host.on('player:input', (evt) => {
+        received.push(evt);
+        if (received.length === sequence.length) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+
+    for (const data of sequence) {
+      phone.emit('player:input', { code, data });
+    }
+
+    await allReceived;
+    expect(received.map((r) => r.data)).toEqual(sequence);
+  });
 });

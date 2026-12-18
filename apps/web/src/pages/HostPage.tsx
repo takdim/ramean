@@ -239,6 +239,40 @@ import { GamePreviewThumb } from '../components/GamePreviewThumb';
 const HOST_TOKEN_PREFIX = 'ramean:hostToken:';
 const HOST_STATE_PREFIX = 'ramean:hostState:';
 
+type LobbyCategoryId = 'all' | 'arena' | 'race' | 'coop' | 'arcade';
+
+const LOBBY_CATEGORIES: ReadonlyArray<{ id: LobbyCategoryId; label: string; emoji: string }> = [
+  { id: 'all', label: 'Semua', emoji: '🎮' },
+  { id: 'arena', label: 'Arena & Sabotase', emoji: '💥' },
+  { id: 'race', label: 'Balap & Rintangan', emoji: '🏃' },
+  { id: 'coop', label: 'Co-op Tim', emoji: '🤝' },
+  { id: 'arcade', label: 'Arcade & Otak', emoji: '🕹️' },
+];
+
+const COOP_GAME_IDS = new Set(['dapur-rusuh', 'arung-jeram', 'pindahan-rusuh', 'tali-jodoh']);
+const RACE_GAME_IDS = new Set([
+  'balap-liar',
+  'benteng-rusuh',
+  'kejar-kaleng',
+  'lampu-merah',
+  'lomba-17an',
+]);
+const ARCADE_GAME_IDS = new Set([
+  'tetris-battle',
+  'tarkam-bola',
+  'giring-bebek',
+  'pancing-rusuh',
+  'kuis-cepat',
+  'coret-cepat',
+]);
+
+function getLobbyCategory(gameId: string): Exclude<LobbyCategoryId, 'all'> {
+  if (COOP_GAME_IDS.has(gameId)) return 'coop';
+  if (RACE_GAME_IDS.has(gameId)) return 'race';
+  if (ARCADE_GAME_IDS.has(gameId)) return 'arcade';
+  return 'arena';
+}
+
 interface HostLocationState {
   initialRoom?: RoomSnapshot;
   hostToken?: string;
@@ -315,6 +349,8 @@ export function HostPage() {
   const [suggestLowQuality, setSuggestLowQuality] = useState(false);
   const lowQualityDismissedRef = useRef(false);
   const [buzzToast, setBuzzToast] = useState<string | null>(null);
+  const [gameSearch, setGameSearch] = useState('');
+  const [lobbyCategory, setLobbyCategory] = useState<LobbyCategoryId>('all');
   const [results, setResults] = useState<GameResult[]>(persisted?.results ?? []);
   const [balapTrack, setBalapTrack] = useState<BalapTrackSelection>(() => getBalapTrackId());
   const [dapurLevelId, setDapurLevelId] = useState<string>(() => getSelectedDapurLevelId());
@@ -731,6 +767,37 @@ export function HostPage() {
   const connectedPlayers = room ? room.players.filter((p) => p.connected) : [];
   const totalPlayers = room?.players.length ?? 0;
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<LobbyCategoryId, number> = {
+      all: games.length,
+      arena: 0,
+      race: 0,
+      coop: 0,
+      arcade: 0,
+    };
+    for (const g of games) {
+      counts[getLobbyCategory(g.meta.id)] += 1;
+    }
+    return counts;
+  }, [games]);
+
+  const filteredGames = useMemo(() => {
+    const q = gameSearch.trim().toLowerCase();
+    return games.filter((g) => {
+      if (lobbyCategory !== 'all' && getLobbyCategory(g.meta.id) !== lobbyCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        g.meta.name.toLowerCase().includes(q) ||
+        g.meta.badge.toLowerCase().includes(q) ||
+        g.meta.tagline.toLowerCase().includes(q) ||
+        g.meta.description.toLowerCase().includes(q) ||
+        g.meta.id.toLowerCase().includes(q)
+      );
+    });
+  }, [games, gameSearch, lobbyCategory]);
+
   const canStart = Boolean(
     room &&
       selectedGame &&
@@ -748,6 +815,16 @@ export function HostPage() {
       gameId: game.meta.id,
       controllerType: game.meta.controllerType,
     });
+  };
+
+  const handlePickRandomGame = () => {
+    const pool = filteredGames.length > 0 ? filteredGames : games;
+    if (pool.length === 0) return;
+    const candidates =
+      pool.length > 1 ? pool.filter((g) => g.meta.id !== selectedGame?.meta.id) : pool;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)] ?? pool[0]!;
+    handleSelectGame(picked);
+    showHostToast(`🎲 Game acak terpilih: ${picked.meta.name}!`, 2200);
   };
 
   const handleStartGame = () => {
@@ -973,83 +1050,80 @@ export function HostPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* TOP ROW: Compact QR + 8-Slot Live Player Roster */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* LEFT: QR & Code */}
-            <section className="lg:col-span-4 xl:col-span-3 space-y-4">
-              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-5 relative overflow-hidden">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky text-ink border-[2px] border-ink shadow-brutal-xs text-xs font-extrabold uppercase mb-3">
-                  📱 Cara Gabung Cepat
-                </div>
-
-                <QrCodeBox url={joinUrl} />
-
-                <div className="mt-4 pt-3 border-t-[3px] border-ink space-y-2">
-                  <div className="flex items-center justify-between text-xs font-extrabold uppercase text-muted">
-                    <span>Kode Room</span>
-                    <span className="bg-cream-high px-2 py-0.5 rounded border border-ink text-ink">
-                      4 Karakter
-                    </span>
+            <section className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
+              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-4 flex-1 flex flex-col justify-between">
+                <div className="flex flex-col sm:flex-row lg:flex-row items-center gap-4">
+                  <div className="w-[156px] sm:w-[164px] shrink-0">
+                    <QrCodeBox url={joinUrl} />
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-yellow border-[3px] border-ink shadow-brutal-sm rounded-xl py-2.5 px-3 text-center">
-                      <span className="font-display text-4xl sm:text-5xl tracking-[0.22em] text-ink select-all">
+                  <div className="flex-1 w-full min-w-0 space-y-2.5">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky text-ink border-[2px] border-ink shadow-brutal-xs text-[11px] font-extrabold uppercase">
+                      📱 Scan QR / Ketik Kode
+                    </div>
+
+                    <div className="bg-yellow border-[3px] border-ink shadow-brutal-sm rounded-xl py-2 px-3 text-center">
+                      <span className="font-display text-4xl tracking-[0.2em] text-ink select-all">
                         {room.code}
                       </span>
                     </div>
+
                     <button
                       type="button"
                       onClick={handleCopyCode}
-                      className={`border-[3px] border-ink shadow-brutal-sm rounded-xl px-3.5 py-3 font-extrabold text-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer ${
+                      className={`w-full border-[2.5px] border-ink shadow-brutal-xs rounded-xl px-3 py-2 font-extrabold text-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer ${
                         copied ? 'bg-mint text-ink' : 'bg-white hover:bg-cream-dim text-ink'
                       }`}
                     >
-                      {copied ? '✓ Disalin' : '📋 Salin'}
+                      {copied ? '✓ Kode Disalin' : '📋 Salin Kode Room'}
                     </button>
-                  </div>
-                </div>
-              </div>
 
-              <div className="bg-sky border-[3px] border-ink shadow-brutal rounded-2xl p-3.5 text-ink flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white border-[2px] border-ink flex items-center justify-center text-xl shrink-0">
-                  📶
-                </div>
-                <div className="text-xs sm:text-sm font-extrabold leading-snug">
-                  Pastikan HP di Wi-Fi yang sama dengan laptop/TV ini ya!
+                    <div className="text-[11px] font-extrabold text-muted leading-snug">
+                      📶 Pastikan HP di Wi-Fi yang sama dengan laptop/TV ini ya!
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
 
-            {/* CENTER: 8-Slot Live Player Roster */}
-            <section className="lg:col-span-8 xl:col-span-5">
-              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-5">
-                <div className="flex items-center justify-between pb-3.5 border-b-[3px] border-ink">
-                  <h2 className="font-display text-2xl sm:text-3xl text-ink">
+            {/* RIGHT: 8-Slot Compact 4-Column Live Player Roster */}
+            <section className="lg:col-span-7 xl:col-span-8 flex">
+              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-4 flex-1 flex flex-col justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-[3px] border-ink">
+                  <h2 className="font-display text-xl sm:text-2xl text-ink">
                     Pemain Masuk ({room.players.length}/{MAX_PLAYERS})
                   </h2>
-                  <span className="brutal-pill bg-cream-dim text-ink px-3 py-1 text-xs">
-                    Min. {selectedGame?.meta.minPlayers ?? 2} Orang
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="brutal-pill bg-cream-dim text-ink px-2.5 py-0.5 text-xs">
+                      Min. {selectedGame?.meta.minPlayers ?? 2} Orang
+                    </span>
+                    <span className="hidden sm:inline text-xs font-extrabold text-muted">
+                      💡 Scan QR lalu klik <strong>Mulai Main</strong>!
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 flex-1">
                   {Array.from({ length: MAX_PLAYERS }, (_, idx) => {
                     const player = room.players[idx];
                     if (!player) {
                       return (
                         <div
                           key={`empty-${idx}`}
-                          className="border-[3px] border-dashed border-ink/35 rounded-2xl p-3 bg-cream/60 flex items-center gap-3"
+                          className="border-[2.5px] border-dashed border-ink/30 rounded-2xl p-2.5 bg-cream/60 flex items-center gap-2.5 min-h-[68px]"
                         >
-                          <div className="w-14 h-14 rounded-2xl border-[2px] border-dashed border-ink/35 flex items-center justify-center text-xl text-muted/60 shrink-0">
+                          <div className="w-10 h-10 rounded-xl border-[2px] border-dashed border-ink/30 flex items-center justify-center text-base text-muted/60 shrink-0">
                             +
                           </div>
-                          <div>
-                            <div className="font-display text-lg text-muted/70">
-                              Slot #{idx + 1} Kosong
+                          <div className="min-w-0">
+                            <div className="font-display text-sm text-muted/70 truncate">
+                              Slot #{idx + 1}
                             </div>
-                            <div className="text-xs font-bold text-muted/60">
-                              Nunggu temen gabung...
+                            <div className="text-[11px] font-bold text-muted/60 truncate">
+                              Kosong
                             </div>
                           </div>
                         </div>
@@ -1059,29 +1133,29 @@ export function HostPage() {
                     return (
                       <div
                         key={player.id}
-                        className={`relative border-[3px] border-ink rounded-2xl p-3 shadow-brutal flex items-center gap-3 transition-opacity ${
+                        className={`relative border-[3px] border-ink rounded-2xl p-2.5 shadow-brutal-xs flex items-center gap-2.5 min-h-[68px] transition-opacity ${
                           player.connected ? 'bg-cream' : 'bg-cream-high opacity-75'
                         }`}
                       >
                         <div
-                          className="w-14 h-14 rounded-2xl border-[3px] border-ink shadow-brutal-xs flex items-center justify-center shrink-0"
+                          className="w-11 h-11 rounded-xl border-[2.5px] border-ink shadow-brutal-xs flex items-center justify-center shrink-0"
                           style={{ backgroundColor: player.color }}
                         >
-                          <BlobAvatar avatar={player.avatar} size={44} />
+                          <BlobAvatar avatar={player.avatar} size={34} />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="font-display text-xl sm:text-2xl text-ink truncate">
+                          <div className="font-display text-base sm:text-lg text-ink leading-tight truncate">
                             {player.name}
                           </div>
-                          <div className="mt-1">
+                          <div className="mt-0.5">
                             {player.connected ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mint text-ink border-[1.5px] border-ink text-xs font-extrabold">
-                                <span className="w-2 h-2 rounded-full bg-ink" />
-                                SIAP GAS!
+                              <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full bg-mint text-ink border-[1.5px] border-ink text-[10px] font-extrabold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-ink" />
+                                SIAP
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow text-ink border-[1.5px] border-ink text-xs font-extrabold">
-                                ⏳ Putus (60d cadangan)
+                              <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full bg-yellow text-ink border-[1.5px] border-ink text-[10px] font-extrabold">
+                                ⏳ Putus
                               </span>
                             )}
                           </div>
@@ -1090,53 +1164,143 @@ export function HostPage() {
                     );
                   })}
                 </div>
-
-                <div className="mt-4 p-3 bg-[#FFE089] border-[2.5px] border-ink rounded-xl flex items-center gap-2.5 text-sm font-extrabold text-ink">
-                  <span className="text-lg">💡</span>
-                  <span>
-                    Ajak minimal {selectedGame?.meta.minPlayers ?? 2} temen scan QR di kiri,
-                    lalu klik <strong>Mulai Main</strong>!
-                  </span>
-                </div>
               </div>
             </section>
+          </div>
 
-            {/* RIGHT: Auto-discovered Game Picker */}
-            <section className="lg:col-span-12 xl:col-span-4">
-              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-5">
-                <div className="flex items-center justify-between pb-3.5 border-b-[3px] border-ink">
-                  <h2 className="font-display text-2xl sm:text-3xl text-ink">
-                    Pilih Game
-                  </h2>
-                  <span className="text-xs font-extrabold bg-cream-dim px-2.5 py-1 rounded-lg border-[2px] border-ink">
-                    {games.length} Tersedia
-                  </span>
+          {/* MAIN ROW: Searchable Multi-Column Game Grid + Sticky Selected Game Inspector */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* LEFT: Compact Searchable & Filterable Game Grid */}
+            <section className="lg:col-span-8">
+              <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-4 sm:p-5 space-y-4">
+                {/* Header + Search + Random Picker */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b-[3px] border-ink">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-display text-2xl sm:text-3xl text-ink">
+                      Pilih Game
+                    </h2>
+                    <span className="text-xs font-extrabold bg-cream-dim px-2.5 py-1 rounded-lg border-[2px] border-ink">
+                      {filteredGames.length === games.length
+                        ? `${games.length} Tersedia`
+                        : `${filteredGames.length}/${games.length} Cocok`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
+                    <div className="relative flex-1">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm"
+                      >
+                        🔍
+                      </span>
+                      <input
+                        type="search"
+                        value={gameSearch}
+                        onChange={(e) => setGameSearch(e.target.value)}
+                        placeholder="Cari game... (misal: lava, tetris, bola)"
+                        aria-label="Cari game di lobby"
+                        className="w-full pl-9 pr-8 py-2 min-h-[44px] rounded-xl border-[2.5px] border-ink bg-cream/60 focus:bg-white text-sm font-extrabold text-ink placeholder:text-muted/70 shadow-brutal-xs focus:outline-none"
+                      />
+                      {gameSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setGameSearch('')}
+                          aria-label="Hapus pencarian"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-cream-dim border border-ink text-xs font-black flex items-center justify-center hover:bg-yellow cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handlePickRandomGame}
+                      title="Pilih 1 game secara acak"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border-[2.5px] border-ink bg-yellow hover:bg-yellow-dim text-ink font-extrabold text-xs sm:text-sm shadow-brutal-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none shrink-0 cursor-pointer"
+                    >
+                      🎲 Acak
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-3 pt-4">
-                  {games.length === 0 ? (
-                    <div className="border-[3px] border-dashed border-ink/40 rounded-2xl p-6 text-center text-muted font-bold">
-                      Belum ada game terdaftar di folder <code>games/</code>.
-                    </div>
-                  ) : (
-                    games.map((game) => {
+                {/* Category Filter Chips */}
+                <div
+                  role="group"
+                  aria-label="Filter kategori game lobby"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {LOBBY_CATEGORIES.map((cat) => {
+                    const active = lobbyCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          unlockAudio();
+                          playCue('ui_click');
+                          setLobbyCategory(cat.id);
+                        }}
+                        className={`min-h-[38px] px-3 py-1 rounded-full border-[2.5px] border-ink font-extrabold text-xs shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-ink text-white'
+                            : 'bg-cream/70 text-ink hover:bg-cream-dim'
+                        }`}
+                      >
+                        {cat.emoji} {cat.label}{' '}
+                        <span className={active ? 'text-yellow' : 'text-muted'}>
+                          ({categoryCounts[cat.id]})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Compact Multi-Column Grid */}
+                {games.length === 0 ? (
+                  <div className="border-[3px] border-dashed border-ink/40 rounded-2xl p-6 text-center text-muted font-bold">
+                    Belum ada game terdaftar di folder <code>games/</code>.
+                  </div>
+                ) : filteredGames.length === 0 ? (
+                  <div className="border-[3px] border-dashed border-ink/40 rounded-2xl p-8 text-center space-y-3 bg-cream/40">
+                    <div className="text-3xl">🔎</div>
+                    <p className="font-extrabold text-ink">
+                      Game &ldquo;{gameSearch}&rdquo; tidak ditemukan di kategori ini.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGameSearch('');
+                        setLobbyCategory('all');
+                      }}
+                      className="brutal-pill bg-yellow text-ink px-4 py-1.5 text-xs cursor-pointer"
+                    >
+                      ↺ Tampilkan Semua {games.length} Game
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-4 gap-3 lg:max-h-[620px] lg:overflow-y-auto lg:pr-1.5 pt-0.5 pb-1">
+                    {filteredGames.map((game) => {
                       const isSelected = selectedGame?.meta.id === game.meta.id;
                       const countValid =
                         connectedPlayers.length >= game.meta.minPlayers &&
                         totalPlayers <= game.meta.maxPlayers;
 
                       return (
-                        <div key={game.meta.id} className="space-y-2.5">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectGame(game)}
-                            className={`group w-full text-left rounded-2xl p-3.5 border-[3px] transition-all cursor-pointer relative ${
-                              isSelected
-                                ? 'border-ink bg-cream shadow-brutal-lg ring-4 ring-coral'
-                                : 'border-ink bg-white hover:bg-cream shadow-brutal-sm'
-                            }`}
-                          >
-                            <div className="mb-3">
+                        <button
+                          key={game.meta.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectGame(game)}
+                          className={`group text-left rounded-2xl p-2.5 border-[3px] transition-all cursor-pointer relative flex flex-col justify-between gap-2 ${
+                            isSelected
+                              ? 'border-ink bg-yellow/35 shadow-brutal ring-[3px] ring-coral'
+                              : 'border-ink bg-white hover:bg-cream shadow-brutal-xs'
+                          }`}
+                        >
+                          <div className="space-y-2">
+                            <div className="relative">
                               <GamePreviewThumb
                                 gameId={game.meta.id}
                                 title={game.meta.name}
@@ -1144,52 +1308,115 @@ export function HostPage() {
                                 accentColor={game.meta.accentColor}
                                 compact
                               />
-                            </div>
-                            <div className="flex items-start justify-between gap-2">
-                              <span
-                                className="brutal-pill px-2.5 py-0.5 text-xs text-ink"
-                                style={{ backgroundColor: game.meta.accentColor }}
-                              >
-                                {game.meta.badge}
-                              </span>
                               {isSelected && (
-                                <span className="brutal-pill bg-yellow text-ink px-2.5 py-0.5 text-xs">
+                                <span className="absolute top-1.5 right-1.5 brutal-pill bg-yellow text-ink px-2 py-0.5 text-[10px] shadow-brutal-xs">
                                   ✓ DIPILIH
                                 </span>
                               )}
                             </div>
 
-                            <h3 className="font-display text-2xl text-ink mt-2">
-                              {game.meta.name}
-                            </h3>
-                            <p className="text-sm font-bold text-muted mt-1 leading-snug">
-                              {game.meta.description}
-                            </p>
-                            {isSelected && game.meta.howToPlay && (
-                              <div className="mt-2.5 bg-white border-[2px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold text-ink whitespace-pre-line leading-relaxed">
-                                <span className="uppercase text-[10px] text-coral-dark block mb-0.5">
-                                  📖 Cara Main
-                                </span>
-                                {game.meta.howToPlay}
-                              </div>
-                            )}
-
-                            <div className="flex flex-wrap items-center gap-2 mt-3">
-                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
-                                👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
-                              </span>
-                              <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border-[2px] border-ink">
-                                ⏱ ~{Math.round(game.meta.estimatedSeconds / 60)} Menit
-                              </span>
-                              {!countValid && (
-                                <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FFDAD6] text-[#93000A] border-[2px] border-ink">
-                                  {connectedPlayers.length < game.meta.minPlayers
-                                    ? `Butuh ${game.meta.minPlayers - connectedPlayers.length} lagi`
-                                    : `Maks. ${game.meta.maxPlayers} pemain`}
-                                </span>
-                              )}
+                            <div className="space-y-1">
+                              <h3 className="font-display text-base sm:text-lg text-ink leading-tight line-clamp-1">
+                                {game.meta.name}
+                              </h3>
+                              <p className="text-[11px] font-bold text-muted leading-snug line-clamp-2">
+                                {game.meta.tagline}
+                              </p>
                             </div>
-                          </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-ink/15">
+                            <span className="text-[10px] font-extrabold text-ink">
+                              👥 {game.meta.minPlayers}–{game.meta.maxPlayers}P
+                            </span>
+                            <span className="text-[10px] font-extrabold text-muted">
+                              ⏱ ~{Math.max(1, Math.round(game.meta.estimatedSeconds / 60))}m
+                            </span>
+                            {!countValid && (
+                              <span className="w-full text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFDAD6] text-[#93000A] border border-ink/40 text-center">
+                                {connectedPlayers.length < game.meta.minPlayers
+                                  ? `Butuh ${game.meta.minPlayers - connectedPlayers.length} lagi`
+                                  : `Maks. ${game.meta.maxPlayers}P`}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* RIGHT: Sticky Selected Game Inspector & Mode/Arena Configuration */}
+            <section className="lg:col-span-4 lg:sticky lg:top-4">
+              {selectedGame ? (
+                (() => {
+                  const game = selectedGame;
+                  const isSelected = true;
+                  const countValid =
+                    connectedPlayers.length >= game.meta.minPlayers &&
+                    totalPlayers <= game.meta.maxPlayers;
+
+                  return (
+                    <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-4 sm:p-5 space-y-3.5">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b-[3px] border-ink">
+                        <span className="text-xs font-black uppercase tracking-wider text-coral-dark">
+                          ⭐ Game Dipilih
+                        </span>
+                        <span
+                          className="brutal-pill px-2.5 py-0.5 text-xs text-ink"
+                          style={{ backgroundColor: game.meta.accentColor }}
+                        >
+                          {game.meta.badge}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <GamePreviewThumb
+                          gameId={game.meta.id}
+                          title={game.meta.name}
+                          badge={game.meta.badge}
+                          accentColor={game.meta.accentColor}
+                          compact
+                        />
+
+                        <div>
+                          <h3 className="font-display text-2xl sm:text-3xl text-ink leading-tight">
+                            {game.meta.name}
+                          </h3>
+                          <p className="text-xs sm:text-sm font-bold text-muted mt-1 leading-snug">
+                            {game.meta.description}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-cream border-[2px] border-ink">
+                            👥 {game.meta.minPlayers}–{game.meta.maxPlayers} Pemain
+                          </span>
+                          <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-cream border-[2px] border-ink">
+                            ⏱ ~{Math.max(1, Math.round(game.meta.estimatedSeconds / 60))} Menit
+                          </span>
+                          {!countValid && (
+                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FFDAD6] text-[#93000A] border-[2px] border-ink">
+                              {connectedPlayers.length < game.meta.minPlayers
+                                ? `Butuh ${game.meta.minPlayers - connectedPlayers.length} lagi`
+                                : `Maks. ${game.meta.maxPlayers} pemain`}
+                            </span>
+                          )}
+                        </div>
+
+                        {game.meta.howToPlay && (
+                          <div className="bg-cream/80 border-[2px] border-ink rounded-xl px-3 py-2 text-xs font-extrabold text-ink whitespace-pre-line leading-relaxed">
+                            <span className="uppercase text-[10px] text-coral-dark block mb-0.5">
+                              📖 Cara Main
+                            </span>
+                            {game.meta.howToPlay}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5">
 
                           {isSelected && game.meta.id === 'balap-liar' && (
                             <div
@@ -2399,255 +2626,6 @@ export function HostPage() {
                             </div>
                           )}
 
-                          {isSelected && game.meta.id === 'benteng-rusuh' && (
-                            <div
-                              role="group"
-                              aria-label="Pilih arena dan mode Benteng Rusuh 3D"
-                              className="bg-[#FEF3C7] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
-                            >
-                              <div>
-                                <span className="font-display text-sm text-ink block mb-1.5">
-                                  🏯 Mode Benteng Rusuh 3D
-                                </span>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  {BENTENG_MODES.map((m) => {
-                                    const active = bentengMode === m.id;
-                                    return (
-                                      <button
-                                        key={m.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedBentengMode(m.id);
-                                          setBentengMode(m.id);
-                                        }}
-                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-[#DC2626] text-white shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {m.emoji} {m.label}
-                                        </div>
-                                        <div
-                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
-                                            active ? 'text-white/90' : 'text-muted'
-                                          }`}
-                                        >
-                                          {m.tagline}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                              <div>
-                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
-                                  🗺️ Pilih Arena Benteng (4 Lokasi 3D)
-                                </span>
-                                <div className="grid grid-cols-1 gap-1.5">
-                                  {BENTENG_STAGES.map((st) => {
-                                    const active = bentengStageId === st.id;
-                                    return (
-                                      <button
-                                        key={st.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedBentengStageId(st.id);
-                                          setBentengStageId(st.id);
-                                        }}
-                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-yellow text-ink shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {st.emoji} {st.name}
-                                        </div>
-                                        <div className="text-[11px] font-bold text-muted leading-tight">
-                                          {st.tagline}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {isSelected && game.meta.id === 'pindahan-rusuh' && (
-                            <div
-                              role="group"
-                              aria-label="Pilih arena dan mode Pindahan Rusuh 3D"
-                              className="bg-[#FFEDD5] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
-                            >
-                              <div>
-                                <span className="font-display text-sm text-ink block mb-1.5">
-                                  📦 Mode Pindahan Rusuh 3D
-                                </span>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  {PINDAHAN_MODES.map((m) => {
-                                    const active = pindahanMode === m.id;
-                                    return (
-                                      <button
-                                        key={m.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedPindahanMode(m.id);
-                                          setPindahanMode(m.id);
-                                        }}
-                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-[#EA580C] text-white shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {m.emoji} {m.label}
-                                        </div>
-                                        <div
-                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
-                                            active ? 'text-white/90' : 'text-muted'
-                                          }`}
-                                        >
-                                          {m.tagline}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                              <div>
-                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
-                                  🗺️ Pilih Lokasi Pindahan (4 Arena 3D)
-                                </span>
-                                <div className="grid grid-cols-1 gap-1.5">
-                                  {PINDAHAN_STAGES.map((st) => {
-                                    const active = pindahanStageId === st.id;
-                                    return (
-                                      <button
-                                        key={st.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedPindahanStageId(st.id);
-                                          setPindahanStageId(st.id);
-                                        }}
-                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-yellow text-ink shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {st.emoji} {st.name} · {st.badge}
-                                        </div>
-                                        <div className="text-[11px] font-bold text-muted leading-tight">
-                                          {st.mechanicSummary}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {isSelected && game.meta.id === 'lampu-merah' && (
-                            <div
-                              role="group"
-                              aria-label="Pilih arena dan mode Lampu Merah 3D"
-                              className="bg-[#FFE4E6] border-[3px] border-ink rounded-2xl p-3 shadow-brutal-sm space-y-2.5"
-                            >
-                              <div>
-                                <span className="font-display text-sm text-ink block mb-1.5">
-                                  🚦 Mode Lampu Merah 3D
-                                </span>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  {LAMPU_MODES.map((m) => {
-                                    const active = lampuMode === m.id;
-                                    return (
-                                      <button
-                                        key={m.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedLampuMode(m.id);
-                                          setLampuMode(m.id);
-                                        }}
-                                        className={`px-2.5 py-2 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-[#E11D48] text-white shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {m.emoji} {m.label}
-                                        </div>
-                                        <div
-                                          className={`text-[10px] font-bold leading-tight mt-0.5 ${
-                                            active ? 'text-white/90' : 'text-muted'
-                                          }`}
-                                        >
-                                          {m.tagline}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                              <div>
-                                <span className="font-display text-base text-ink block leading-tight mb-1.5">
-                                  🗺️ Pilih Arena Lampu Merah (4 Lokasi 3D)
-                                </span>
-                                <div className="grid grid-cols-1 gap-1.5">
-                                  {LAMPU_STAGES.map((st) => {
-                                    const active = lampuStageId === st.id;
-                                    return (
-                                      <button
-                                        key={st.id}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => {
-                                          unlockAudio();
-                                          playCue('ui_click');
-                                          setSelectedLampuStageId(st.id);
-                                          setLampuStageId(st.id);
-                                        }}
-                                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border-[2.5px] border-ink text-left cursor-pointer transition-colors ${
-                                          active
-                                            ? 'bg-yellow text-ink shadow-brutal-xs'
-                                            : 'bg-white text-ink hover:bg-cream'
-                                        }`}
-                                      >
-                                        <div className="font-display text-sm leading-tight">
-                                          {st.emoji} {st.name} · {st.badge}
-                                        </div>
-                                        <div className="text-[11px] font-bold text-muted leading-tight">
-                                          {st.mechanicSummary}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
                           {isSelected && game.meta.id === 'oper-mercon' && (
                             <div
                               role="group"
@@ -3307,12 +3285,15 @@ export function HostPage() {
                               </div>
                             </div>
                           )}
-                        </div>
-                      );
-                    })
-                  )}
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="bg-white border-[4px] border-ink shadow-brutal-xl rounded-[24px] p-6 text-center text-muted font-bold">
+                  Pilih salah satu game di sebelah kiri untuk melihat detail &amp; pengaturan.
                 </div>
-              </div>
+              )}
             </section>
           </div>
 

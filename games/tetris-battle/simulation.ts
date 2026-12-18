@@ -1196,6 +1196,12 @@ function handlePlayerTopOut(
   const modeMeta = TETRIS_MODES[state.mode];
   victim.deaths += 1;
   victim.active = null;
+  victim.leftHeld = false;
+  victim.rightHeld = false;
+  victim.softDropHeld = false;
+  victim.dasDir = 0;
+  victim.dasTimer = 0;
+  victim.arrTimer = 0;
   victim.combo = 0;
   victim.b2bActive = false;
   victim.hitFlashTimer = 0.7;
@@ -1316,48 +1322,58 @@ export function setTetrisButton(
   pressed: boolean,
 ): TetrisSimEvent[] {
   const events: TetrisSimEvent[] = [];
-  if (state.phase !== 'playing') return events;
   const player = state.players.find((p) => p.id === playerId);
-  if (!player || !player.alive || player.respawnTimer > 0) return events;
+  if (!player) return events;
 
-  switch (buttonId) {
-    case 'left': {
-      player.leftHeld = pressed;
-      if (pressed) {
-        player.dasDir = -1;
-        player.dasTimer = 0;
-        player.arrTimer = 0;
-        tryMovePiece(state, player, -1, events);
-      } else if (player.rightHeld) {
+  // Always honor directional releases even during countdown/respawn so holds can never get stuck
+  if (!pressed) {
+    if (buttonId === 'left') {
+      player.leftHeld = false;
+      if (player.rightHeld) {
         player.dasDir = 1;
         player.dasTimer = 0;
         player.arrTimer = 0;
       } else if (player.dasDir === -1) {
         player.dasDir = 0;
       }
-      break;
-    }
-    case 'right': {
-      player.rightHeld = pressed;
-      if (pressed) {
-        player.dasDir = 1;
-        player.dasTimer = 0;
-        player.arrTimer = 0;
-        tryMovePiece(state, player, 1, events);
-      } else if (player.leftHeld) {
+    } else if (buttonId === 'right') {
+      player.rightHeld = false;
+      if (player.leftHeld) {
         player.dasDir = -1;
         player.dasTimer = 0;
         player.arrTimer = 0;
       } else if (player.dasDir === 1) {
         player.dasDir = 0;
       }
+    } else if (buttonId === 'down') {
+      player.softDropHeld = false;
+    }
+    return events;
+  }
+
+  if (state.phase !== 'playing') return events;
+  if (!player.alive || player.respawnTimer > 0) return events;
+
+  switch (buttonId) {
+    case 'left': {
+      player.leftHeld = true;
+      player.dasDir = -1;
+      player.dasTimer = 0;
+      player.arrTimer = 0;
+      tryMovePiece(state, player, -1, events);
+      break;
+    }
+    case 'right': {
+      player.rightHeld = true;
+      player.dasDir = 1;
+      player.dasTimer = 0;
+      player.arrTimer = 0;
+      tryMovePiece(state, player, 1, events);
       break;
     }
     case 'down': {
-      player.softDropHeld = pressed;
-      if (pressed) {
-        player.softDropTimer = state.config.softDropIntervalSec; // immediate step on next tick
-      }
+      player.softDropHeld = true;
+      player.softDropTimer = state.config.softDropIntervalSec; // immediate step on next tick
       break;
     }
     case 'rotate_cw':
@@ -1484,6 +1500,12 @@ export function stepTetrisSimulation(state: TetrisState, dt: number): TetrisSimE
         player.pendingGarbage = [];
         player.holdUsedThisLock = false;
         player.lastAttackerId = null;
+        player.leftHeld = false;
+        player.rightHeld = false;
+        player.softDropHeld = false;
+        player.dasDir = 0;
+        player.dasTimer = 0;
+        player.arrTimer = 0;
         spawnPieceForPlayer(state, player);
         pushPopup(state, player, '⚡ RESPAWN!', '#22C55E', undefined, 1.2);
         events.push({ type: 'respawn', playerId: player.id });

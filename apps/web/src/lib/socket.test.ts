@@ -158,4 +158,40 @@ describe('createInputSender lossless drawing queue', () => {
 
     sender.dispose();
   });
+
+  it('never drops button release events on fast taps or simultaneous two-thumb presses (Tetris DAS regression)', () => {
+    let now = 5000;
+    const emitted: PlayerInputData[] = [];
+    const fakeSocket = {
+      connected: true,
+      emit: (_event: string, payload: { code: string; data: PlayerInputData }) => {
+        emitted.push(payload.data);
+      },
+    };
+
+    const sender = createInputSender(fakeSocket as never, 'TETR', () => now);
+
+    // Quick tap on right (< 33ms)
+    sender.send({ type: 'button', buttonId: 'right', pressed: true });
+    now += 8;
+    sender.send({ type: 'button', buttonId: 'right', pressed: false });
+
+    // Two-thumb overlap: press right, tap rotate_cw 5ms later, release right 5ms later
+    now += 10;
+    sender.send({ type: 'button', buttonId: 'right', pressed: true });
+    now += 5;
+    sender.send({ type: 'button', buttonId: 'rotate_cw', pressed: true });
+    now += 5;
+    sender.send({ type: 'button', buttonId: 'right', pressed: false });
+
+    expect(emitted).toEqual([
+      { type: 'button', buttonId: 'right', pressed: true },
+      { type: 'button', buttonId: 'right', pressed: false },
+      { type: 'button', buttonId: 'right', pressed: true },
+      { type: 'button', buttonId: 'rotate_cw', pressed: true },
+      { type: 'button', buttonId: 'right', pressed: false },
+    ]);
+
+    sender.dispose();
+  });
 });

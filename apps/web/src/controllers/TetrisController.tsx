@@ -209,6 +209,7 @@ export function TetrisController({
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
   const heldButtonsRef = useRef(new Set<string>());
+  const activePointerIdsRef = useRef(new Map<string, number>());
 
   const controlsEnabled = hud.phase === 'playing' && hud.alive;
   const controlsEnabledRef = useRef(controlsEnabled);
@@ -216,13 +217,25 @@ export function TetrisController({
 
   const sendButton = useCallback((buttonId: string, pressed: boolean, hapticMs = 14) => {
     if (pressed) {
+      if (heldButtonsRef.current.has(buttonId)) return;
       unlockAudio();
       if (hapticMs > 0) triggerHaptic(hapticMs);
       heldButtonsRef.current.add(buttonId);
     } else {
+      activePointerIdsRef.current.delete(buttonId);
+      if (!heldButtonsRef.current.has(buttonId)) return;
       heldButtonsRef.current.delete(buttonId);
     }
     onInputRef.current({ type: 'button', buttonId, pressed });
+  }, []);
+
+  const releaseAllHeld = useCallback(() => {
+    activePointerIdsRef.current.clear();
+    if (heldButtonsRef.current.size === 0) return;
+    for (const btn of Array.from(heldButtonsRef.current)) {
+      onInputRef.current({ type: 'button', buttonId: btn, pressed: false });
+    }
+    heldButtonsRef.current.clear();
   }, []);
 
   const tapButton = useCallback(
@@ -239,32 +252,33 @@ export function TetrisController({
     [],
   );
 
-  // Release any held directional buttons if disabled or unmounted
+  // Release any held directional buttons if disabled, unfocused, or unmounted
   useEffect(() => {
-    if (!controlsEnabled && heldButtonsRef.current.size > 0) {
-      for (const btn of Array.from(heldButtonsRef.current)) {
-        onInputRef.current({ type: 'button', buttonId: btn, pressed: false });
-      }
-      heldButtonsRef.current.clear();
+    if (!controlsEnabled) {
+      releaseAllHeld();
     }
-  }, [controlsEnabled]);
+  }, [controlsEnabled, releaseAllHeld]);
 
   useEffect(() => {
-    return () => {
-      for (const btn of Array.from(heldButtonsRef.current)) {
-        onInputRef.current({ type: 'button', buttonId: btn, pressed: false });
-      }
-      heldButtonsRef.current.clear();
+    const onBlurOrHide = () => {
+      releaseAllHeld();
     };
-  }, []);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') releaseAllHeld();
+    };
+    window.addEventListener('blur', onBlurOrHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', onBlurOrHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseAllHeld();
+    };
+  }, [releaseAllHeld]);
 
   // Desktop keyboard support for testing & laptop players
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!controlsEnabledRef.current) return;
-      if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX' || e.code === 'KeyZ' || e.code === 'KeyC' || e.code === 'KeyT')) {
-        return;
-      }
+      if (!controlsEnabledRef.current || e.repeat) return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
         sendButton('left', true, 0);
@@ -309,9 +323,11 @@ export function TetrisController({
   }, [sendButton, tapButton]);
 
   const holdProps = (buttonId: string, hapticMs = 12) => ({
+    onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       if (!controlsEnabled) return;
       e.preventDefault();
+      activePointerIdsRef.current.set(buttonId, e.pointerId);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -321,10 +337,20 @@ export function TetrisController({
     },
     onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
+      const tracked = activePointerIdsRef.current.get(buttonId);
+      if (tracked !== undefined && tracked !== e.pointerId) return;
       sendButton(buttonId, false, 0);
     },
-    onPointerCancel: () => sendButton(buttonId, false, 0),
-    onLostPointerCapture: () => sendButton(buttonId, false, 0),
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const tracked = activePointerIdsRef.current.get(buttonId);
+      if (tracked !== undefined && tracked !== e.pointerId) return;
+      sendButton(buttonId, false, 0);
+    },
+    onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const tracked = activePointerIdsRef.current.get(buttonId);
+      if (tracked !== undefined && tracked !== e.pointerId) return;
+      sendButton(buttonId, false, 0);
+    },
   });
 
   const isDanger = hud.danger || hud.pendingGarbage >= 3;

@@ -55,8 +55,10 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
   const createLimiter = new SlidingWindowRateLimiter(12, 60_000);
   const joinLimiter = new SlidingWindowRateLimiter(30, 60_000);
   const mabarActionLimiter = new SlidingWindowRateLimiter(12, 3_000);
-  // Burst-tolerant limiter for stateful drawing events so Wi-Fi jitter or fast taps never drop strokes
+  // Burst-tolerant limiters for stateful streams (drawing strokes & press/release buttons)
+  // so Wi-Fi jitter, fast taps, or two-thumb inputs never drop ink or button releases
   const drawRateLimiter = new SlidingWindowRateLimiter(120, 1_000);
+  const buttonRateLimiter = new SlidingWindowRateLimiter(120, 1_000);
   const continuousThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
   const discreteThrottle = new InputThrottleGuard(INPUT_THROTTLE_MS);
 
@@ -273,6 +275,9 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
       // discrete button/choice/text streams on separate guards.
       if (data.type === 'draw') {
         if (!drawRateLimiter.allow(socket.id)) return;
+      } else if (data.type === 'button') {
+        // Always relay button releases so held directional buttons (e.g. Tetris DAS) never get stuck
+        if (data.pressed && !buttonRateLimiter.allow(socket.id)) return;
       } else {
         const isContinuous = data.type === 'joystick';
         const guard = isContinuous ? continuousThrottle : discreteThrottle;
@@ -410,6 +415,7 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
 
     socket.on('disconnect', () => {
       drawRateLimiter.clear(socket.id);
+      buttonRateLimiter.clear(socket.id);
       continuousThrottle.clear(socket.id);
       discreteThrottle.clear(socket.id);
       roomManager.handleDisconnect(socket.id);
@@ -422,6 +428,7 @@ export function createRameanServer(mabarOptions?: MabarRunnerOptions) {
     joinLimiter.cleanup();
     mabarActionLimiter.cleanup();
     drawRateLimiter.cleanup();
+    buttonRateLimiter.cleanup();
   }, 5_000);
   sweepInterval.unref();
 

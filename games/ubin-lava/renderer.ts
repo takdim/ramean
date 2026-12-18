@@ -32,18 +32,34 @@ interface TileVisual {
   topMat: THREE.MeshStandardMaterial;
   sideMat: THREE.MeshStandardMaterial;
   lastColorId: UbinTileColorId;
+  layer: number;
+  baseVisible: boolean;
 }
 
 interface GemVisual {
   group: THREE.Group;
   gemMesh: THREE.Mesh;
   ringMesh: THREE.Mesh;
+  layer: number;
 }
 
 interface MeteorVisual {
   group: THREE.Group;
   rockMesh: THREE.Mesh;
   targetRing: THREE.Mesh;
+  layer: number;
+}
+
+interface LayerCamState {
+  camY: number;
+  camZ: number;
+  lookY: number;
+}
+
+interface ProjectedLabelPos {
+  visible: boolean;
+  sx: number;
+  sy: number;
 }
 
 interface SplashVisual {
@@ -462,6 +478,7 @@ export class UbinLavaRenderer {
   private container: HTMLElement | null = null;
   private rootEl: HTMLDivElement | null = null;
   private canvasWrap: HTMLDivElement | null = null;
+  private layerChromeEl: HTMLDivElement | null = null;
   private hudTopEl: HTMLDivElement | null = null;
   private hudOverlayEl: HTMLDivElement | null = null;
   private labelLayerEl: HTMLDivElement | null = null;
@@ -486,17 +503,20 @@ export class UbinLavaRenderer {
   private gemVisuals = new Map<number, GemVisual>();
   private meteorVisuals = new Map<number, MeteorVisual>();
   private splashVisuals = new Map<number, SplashVisual>();
-  private sweeperMeshes: THREE.Group[] = [];
+  private sweeperMeshes: Array<{ group: THREE.Group; layer: number }> = [];
   private windStreaks: THREE.Mesh[] = [];
   private embers: Array<{ mesh: THREE.Mesh; speed: number; baseX: number; baseZ: number; phase: number }> = [];
-  private bouncePadMeshes: THREE.Mesh[] = [];
+  private bouncePadMeshes: Array<{ mesh: THREE.Mesh; layer: number }> = [];
 
   private labelNodes = new Map<string, HTMLDivElement>();
   private lastHudKey = '';
   private lastOverlayKey = '';
+  private lastLayerChromeKey = '';
   private resizeObserver: ResizeObserver | null = null;
-  private smoothCamY = 14.5;
-  private smoothLookY = 3.2;
+  private layerGraceTimers = new Map<number, number>();
+  private lastActiveLayers: number[] = [2];
+  private layerCamStates = new Map<number, LayerCamState>();
+  private playerShadowInfo = new Map<string, { hasShadow: boolean; groundY: number }>();
 
   mount(container: HTMLElement): void {
     if (!container) return;
@@ -508,7 +528,8 @@ export class UbinLavaRenderer {
     root.className = 'relative w-full h-full min-h-0 overflow-hidden select-none bg-[#1B0A10]';
     root.innerHTML = `
       <div data-role="canvas-wrap" class="absolute inset-0"></div>
-      <div data-role="labels" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+      <div data-role="layer-chrome" class="pointer-events-none absolute inset-0 overflow-hidden z-[5]"></div>
+      <div data-role="labels" class="pointer-events-none absolute inset-0 overflow-hidden z-[8]"></div>
       <div data-role="hud-top" class="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-10"></div>
       <div data-role="hud-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-20"></div>
     `;
@@ -516,6 +537,7 @@ export class UbinLavaRenderer {
 
     this.rootEl = root;
     this.canvasWrap = root.querySelector('[data-role="canvas-wrap"]');
+    this.layerChromeEl = root.querySelector('[data-role="layer-chrome"]');
     this.labelLayerEl = root.querySelector('[data-role="labels"]');
     this.hudTopEl = root.querySelector('[data-role="hud-top"]');
     this.hudOverlayEl = root.querySelector('[data-role="hud-overlay"]');
@@ -591,7 +613,7 @@ export class UbinLavaRenderer {
     this.lavaLight = null;
 
     const arena = state.arena;
-    const fogDensity = 0.0155;
+    const fogDensity = 0.0115;
     this.scene.background = new THREE.Color(arena.skyColor);
     this.scene.fog = new THREE.FogExp2(arena.fogColor, fogDensity);
 
@@ -810,7 +832,7 @@ export class UbinLavaRenderer {
       ring.position.y = 0.14;
       padMesh.add(ring);
       group.add(padMesh);
-      this.bouncePadMeshes.push(padMesh);
+      this.bouncePadMeshes.push({ mesh: padMesh, layer: padLayer });
     }
 
     // Candi Sweeper Beam Visuals
@@ -835,7 +857,7 @@ export class UbinLavaRenderer {
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 0.9, 8), hubMat);
         beamGroup.add(hub);
         group.add(beamGroup);
-        this.sweeperMeshes.push(beamGroup);
+        this.sweeperMeshes.push({ group: beamGroup, layer: bLayer });
       }
     }
 
@@ -911,7 +933,7 @@ export class UbinLavaRenderer {
         mesh.receiveShadow = !isLowQualityMode();
         mesh.rotation.y = Math.PI / 6; // Pointy-top hex alignment with hexToWorld!
         this.tileGroup.add(mesh);
-        vis = { mesh, topMat, sideMat, lastColorId: tile.colorId };
+        vis = { mesh, topMat, sideMat, lastColorId: tile.colorId, layer: tile.layer, baseVisible: true };
         this.tileVisuals.set(tile.id, vis);
       }
 
@@ -926,10 +948,12 @@ export class UbinLavaRenderer {
       }
 
       if (tile.state === 'gone') {
+        vis.baseVisible = false;
         vis.mesh.visible = false;
         continue;
       }
 
+      vis.baseVisible = true;
       vis.mesh.visible = true;
       let shakeX = 0;
       let shakeZ = 0;
@@ -1117,9 +1141,10 @@ export class UbinLavaRenderer {
         ringMesh.position.y = -0.62;
         group.add(gemMesh, ringMesh);
         this.scene.add(group);
-        vis = { group, gemMesh, ringMesh };
+        vis = { group, gemMesh, ringMesh, layer: g.layer };
         this.gemVisuals.set(g.id, vis);
       }
+      vis.layer = g.layer;
       vis.group.position.set(g.x, g.y + Math.sin(g.bobPhase) * 0.18, g.z);
       vis.gemMesh.rotation.y = g.bobPhase * 0.9;
     }
@@ -1152,9 +1177,10 @@ export class UbinLavaRenderer {
         targetRing.rotation.x = -Math.PI / 2;
         group.add(rockMesh, targetRing);
         this.scene.add(group);
-        vis = { group, rockMesh, targetRing };
+        vis = { group, rockMesh, targetRing, layer: m.layer };
         this.meteorVisuals.set(m.id, vis);
       }
+      vis.layer = m.layer;
       vis.rockMesh.position.set(m.x, m.y, m.z);
       vis.rockMesh.rotation.x += 0.12;
       vis.rockMesh.rotation.z += 0.09;
@@ -1219,11 +1245,145 @@ export class UbinLavaRenderer {
     }
   }
 
-  private updateLabels(state: UbinLavaState): void {
-    if (!this.labelLayerEl || !this.camera || !this.canvasWrap) return;
-    const w = this.canvasWrap.clientWidth || 960;
-    const h = this.canvasWrap.clientHeight || 540;
-    const vec = new THREE.Vector3();
+  private computeActiveLayers(state: UbinLavaState, dt: number): number[] {
+    if (state.mode !== 'runtuh') {
+      this.layerGraceTimers.clear();
+      this.lastActiveLayers = [0];
+      return this.lastActiveLayers;
+    }
+
+    if (state.roundElapsed < 0.12) {
+      this.layerGraceTimers.clear();
+      this.layerGraceTimers.set(2, 0.45);
+      this.lastActiveLayers = [2];
+      return this.lastActiveLayers;
+    }
+
+    const occupied = new Set<number>();
+    for (const p of state.players) {
+      if (p.alive) {
+        occupied.add(p.currentLayer);
+        this.layerGraceTimers.set(p.currentLayer, 0.42);
+      }
+    }
+
+    if (occupied.size > 0) {
+      for (const [layer, timer] of Array.from(this.layerGraceTimers.entries())) {
+        if (!occupied.has(layer)) {
+          const next = timer - dt;
+          if (next <= 0) {
+            this.layerGraceTimers.delete(layer);
+          } else {
+            this.layerGraceTimers.set(layer, next);
+          }
+        }
+      }
+      const active = Array.from(this.layerGraceTimers.keys()).sort((a, b) => b - a);
+      if (active.length > 0) {
+        this.lastActiveLayers = active;
+      }
+    }
+
+    return this.lastActiveLayers.length > 0 ? this.lastActiveLayers : [2];
+  }
+
+  private applyLayerMask(state: UbinLavaState, panelLayer: number): void {
+    const maxVisiblePlayerY = (panelLayer + 0.92) * state.config.layerHeight;
+    const maxShadowY = panelLayer * state.config.layerHeight + 0.35;
+
+    for (const vis of this.tileVisuals.values()) {
+      vis.mesh.visible = vis.baseVisible && vis.layer <= panelLayer;
+    }
+    for (const pad of this.bouncePadMeshes) {
+      pad.mesh.visible = pad.layer <= panelLayer;
+    }
+    for (const sw of this.sweeperMeshes) {
+      sw.group.visible = sw.layer <= panelLayer;
+    }
+    for (const gem of this.gemVisuals.values()) {
+      gem.group.visible = gem.layer <= panelLayer;
+    }
+    for (const met of this.meteorVisuals.values()) {
+      met.group.visible = met.layer <= panelLayer;
+    }
+    for (const p of state.players) {
+      const rig = this.playerRigs.get(p.id);
+      if (!rig) continue;
+      const showPlayer = p.alive && (state.mode !== 'runtuh' || p.y <= maxVisiblePlayerY);
+      rig.group.visible = showPlayer;
+      const shadowInfo = this.playerShadowInfo.get(p.id);
+      rig.shadowDisc.visible = Boolean(
+        showPlayer &&
+          shadowInfo?.hasShadow &&
+          (state.mode !== 'runtuh' || shadowInfo.groundY <= maxShadowY),
+      );
+    }
+  }
+
+  private updateLayerChrome(state: UbinLavaState, activeLayers: number[], w: number): void {
+    if (!this.layerChromeEl) return;
+    if (state.mode !== 'runtuh') {
+      if (this.lastLayerChromeKey !== 'none') {
+        this.lastLayerChromeKey = 'none';
+        this.layerChromeEl.innerHTML = '';
+      }
+      return;
+    }
+
+    const counts = new Map<number, number>();
+    for (const p of state.players) {
+      if (p.alive) {
+        counts.set(p.currentLayer, (counts.get(p.currentLayer) ?? 0) + 1);
+      }
+    }
+
+    const sig = `${activeLayers.map((l) => `${l}:${counts.get(l) ?? 0}`).join('|')}|${Math.round(w)}`;
+    if (sig === this.lastLayerChromeKey) return;
+    this.lastLayerChromeKey = sig;
+
+    const LAYER_META: Record<number, { label: string; bg: string; emoji: string }> = {
+      2: { label: 'LANTAI 3 · ATAS', bg: '#7C3AED', emoji: '🟣' },
+      1: { label: 'LANTAI 2 · TENGAH', bg: '#16A34A', emoji: '🟢' },
+      0: { label: 'LANTAI 1 · BAWAH', bg: '#DC2626', emoji: '🔴' },
+    };
+
+    const count = activeLayers.length;
+    const parts: string[] = [];
+
+    // Crisp comic divider lines between split layer viewports
+    for (let i = 1; i < count; i += 1) {
+      const leftPx = Math.floor((i * w) / count);
+      parts.push(
+        `<div class="absolute top-0 bottom-0 w-[4px] -translate-x-1/2 bg-[#111] shadow-[0_0_0_1px_rgba(255,255,255,0.45)]" style="left:${leftPx}px"></div>`,
+      );
+    }
+
+    // Bottom floor indicator pill centered inside each layer viewport
+    for (let i = 0; i < count; i += 1) {
+      const layer = activeLayers[i]!;
+      const meta = LAYER_META[layer] ?? LAYER_META[0]!;
+      const panelX = Math.floor((i * w) / count);
+      const panelW = Math.floor(((i + 1) * w) / count) - panelX;
+      const centerX = panelX + panelW * 0.5;
+      const plyCount = counts.get(layer) ?? 0;
+      const playerBadge = plyCount > 0 ? ` · 👥 ${plyCount}` : '';
+      const dangerTag = layer === 0 ? ' · AWAS LAVA!' : '';
+      parts.push(
+        `<div class="absolute bottom-3 -translate-x-1/2 px-3 py-1 rounded-full text-white border-[2.5px] border-[#111] shadow-[3px_3px_0_#111] text-[11px] font-black tracking-wide whitespace-nowrap flex items-center gap-1.5" style="left:${centerX.toFixed(1)}px;background:${meta.bg}">
+          <span>${meta.emoji}</span>
+          <span>${meta.label}${count === 1 ? dangerTag : ''}${playerBadge}</span>
+        </div>`,
+      );
+    }
+
+    this.layerChromeEl.innerHTML = parts.join('');
+  }
+
+  private updateLabels(
+    state: UbinLavaState,
+    projectedLabels: Map<string, ProjectedLabelPos>,
+  ): void {
+    if (!this.labelLayerEl) return;
 
     const activeIds = new Set(state.players.map((p) => p.id));
     for (const [id, node] of this.labelNodes) {
@@ -1241,21 +1401,15 @@ export class UbinLavaRenderer {
         this.labelLayerEl.appendChild(node);
         this.labelNodes.set(p.id, node);
       }
-      if (!p.alive) {
+      const pos = projectedLabels.get(p.id);
+      if (!p.alive || !pos || !pos.visible) {
         node.style.display = 'none';
         continue;
       }
 
-      vec.set(p.x, p.y + 1.55, p.z).project(this.camera);
-      if (vec.z > 1) {
-        node.style.display = 'none';
-        continue;
-      }
-      const sx = (vec.x * 0.5 + 0.5) * w;
-      const sy = (-vec.y * 0.5 + 0.5) * h;
       node.style.display = 'flex';
-      node.style.left = `${sx.toFixed(1)}px`;
-      node.style.top = `${sy.toFixed(1)}px`;
+      node.style.left = `${pos.sx.toFixed(1)}px`;
+      node.style.top = `${pos.sy.toFixed(1)}px`;
 
       const bubbleHtml = p.bubbleText
         ? `<div class="px-2 py-0.5 rounded-full bg-white text-[#111] border-2 border-[#111] text-[11px] font-black shadow whitespace-nowrap">${escapeHtml(p.bubbleText)}</div>`
@@ -1409,12 +1563,12 @@ export class UbinLavaRenderer {
     // Animate bounce pads pulse
     for (const pad of this.bouncePadMeshes) {
       const s = 1 + 0.06 * Math.sin(state.elapsed * 6);
-      pad.scale.set(s, 1, s);
+      pad.mesh.scale.set(s, 1, s);
     }
 
     // Animate Candi sweeper beams
     for (const sw of this.sweeperMeshes) {
-      sw.rotation.y = -state.sweeperAngle;
+      sw.group.rotation.y = -state.sweeperAngle;
     }
 
     // Animate Pabrik wind streaks
@@ -1431,16 +1585,14 @@ export class UbinLavaRenderer {
     this.syncTiles(state);
 
     // Sync Players
-    let sumY = 0;
-    let aliveCount = 0;
     for (const p of state.players) {
       const rig = this.getOrCreatePlayerRig(p.id, p.color);
       rig.group.visible = p.alive;
       rig.shadowDisc.visible = p.alive;
-      if (!p.alive) continue;
-
-      aliveCount += 1;
-      sumY += p.y;
+      if (!p.alive) {
+        this.playerShadowInfo.set(p.id, { hasShadow: false, groundY: -999 });
+        continue;
+      }
 
       rig.group.position.set(p.x, p.y, p.z);
       const yaw = Math.atan2(p.facingX, p.facingZ);
@@ -1470,32 +1622,93 @@ export class UbinLavaRenderer {
         const hDiff = Math.max(0, p.y - groundY);
         const s = Math.max(0.35, 1 - hDiff * 0.14);
         rig.shadowDisc.scale.setScalar(s);
+        this.playerShadowInfo.set(p.id, { hasShadow: true, groundY });
       } else {
         rig.shadowDisc.visible = false;
+        this.playerShadowInfo.set(p.id, { hasShadow: false, groundY: -999 });
       }
     }
 
     // Sync Gems, Meteors, & Splashes
     this.syncGemsAndMeteors(state);
 
-    // Smooth Dynamic 3/4 Camera following players' vertical floor
-    const avgY = aliveCount > 0 ? sumY / aliveCount : state.mode === 'runtuh' ? 3.0 : 0;
-    const targetCamY = avgY + (state.mode === 'warna' ? 14.5 : 13.0);
-    const targetLookY = avgY - 0.5;
-    const lerpAlpha = Math.min(1, dt * 3.8);
-    this.smoothCamY += (targetCamY - this.smoothCamY) * lerpAlpha;
-    this.smoothLookY += (targetLookY - this.smoothLookY) * lerpAlpha;
+    // Per-Layer Camera Rendering (splits automatically when players occupy different floors,
+    // hiding upper-layer tiles in each lower camera so fallen players are ALWAYS crystal clear!)
+    const w = Math.max(320, this.canvasWrap?.clientWidth || 960);
+    const h = Math.max(200, this.canvasWrap?.clientHeight || 540);
+    const activeLayers = this.computeActiveLayers(state, dt);
+    const panelCount = activeLayers.length;
 
     const shakeAmt = state.cameraShake * 0.45;
     const shakeX = shakeAmt > 0.01 ? (Math.random() - 0.5) * shakeAmt : 0;
     const shakeZ = shakeAmt > 0.01 ? (Math.random() - 0.5) * shakeAmt : 0;
-    const zDist = state.mode === 'warna' ? 16.5 : 14.8;
 
-    this.camera.position.set(shakeX, this.smoothCamY, zDist + shakeZ);
-    this.camera.lookAt(0, this.smoothLookY, 0.5);
+    const projectedLabels = new Map<string, ProjectedLabelPos>();
+    const projVec = new THREE.Vector3();
+    const halfFovTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const arenaHalfW = state.mode === 'warna' ? 9.4 : 7.8;
+    const baseDist = state.mode === 'warna' ? 21.8 : 19.2;
+    const lerpAlpha = Math.min(1, dt * 8.5);
 
-    this.renderer.render(this.scene, this.camera);
-    this.updateLabels(state);
+    this.renderer.setScissorTest(true);
+    for (let i = 0; i < panelCount; i += 1) {
+      const panelLayer = activeLayers[i]!;
+      const panelX = Math.floor((i * w) / panelCount);
+      const panelW = Math.floor(((i + 1) * w) / panelCount) - panelX;
+      const aspect = Math.max(0.35, panelW / h);
+
+      this.applyLayerMask(state, panelLayer);
+
+      const layerY = panelLayer * state.config.layerHeight;
+      const minDistForWidth = arenaHalfW / Math.max(0.32, halfFovTan * aspect);
+      const targetDist = Math.max(baseDist, minDistForWidth);
+      const targetCamY = layerY + targetDist * 0.66;
+      const targetCamZ = targetDist * 0.74;
+      const targetLookY = layerY - 0.35;
+
+      let camState = this.layerCamStates.get(panelLayer);
+      if (!camState) {
+        camState = { camY: targetCamY, camZ: targetCamZ, lookY: targetLookY };
+        this.layerCamStates.set(panelLayer, camState);
+      } else {
+        camState.camY += (targetCamY - camState.camY) * lerpAlpha;
+        camState.camZ += (targetCamZ - camState.camZ) * lerpAlpha;
+        camState.lookY += (targetLookY - camState.lookY) * lerpAlpha;
+      }
+
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.set(shakeX, camState.camY, camState.camZ + shakeZ);
+      this.camera.lookAt(0, camState.lookY, 0.35);
+      this.camera.updateMatrixWorld();
+
+      this.renderer.setViewport(panelX, 0, panelW, h);
+      this.renderer.setScissor(panelX, 0, panelW, h);
+      this.renderer.render(this.scene, this.camera);
+
+      // Project name labels for players belonging to this layer panel
+      for (const p of state.players) {
+        if (!p.alive) continue;
+        const belongsHere =
+          state.mode !== 'runtuh' ||
+          p.currentLayer === panelLayer ||
+          (panelCount === 1 && !projectedLabels.has(p.id));
+        if (!belongsHere) continue;
+
+        projVec.set(p.x, p.y + 1.55, p.z).project(this.camera);
+        if (projVec.z <= 1) {
+          const sx = panelX + (projVec.x * 0.5 + 0.5) * panelW;
+          const sy = (-projVec.y * 0.5 + 0.5) * h;
+          const insidePanel = sx >= panelX + 8 && sx <= panelX + panelW - 8;
+          projectedLabels.set(p.id, { visible: insidePanel, sx, sy });
+        }
+      }
+    }
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, w, h);
+
+    this.updateLayerChrome(state, activeLayers, w);
+    this.updateLabels(state, projectedLabels);
     this.updateHud(state, phase, countdownSec);
   }
 
@@ -1533,6 +1746,9 @@ export class UbinLavaRenderer {
     this.meteorVisuals.clear();
     this.splashVisuals.clear();
     this.labelNodes.clear();
+    this.layerGraceTimers.clear();
+    this.layerCamStates.clear();
+    this.playerShadowInfo.clear();
 
     this.renderer?.dispose();
     this.renderer = null;
@@ -1540,9 +1756,11 @@ export class UbinLavaRenderer {
     this.camera = null;
     this.arenaGroup = null;
     this.tileGroup = null;
+    this.layerChromeEl = null;
     this.builtKey = null;
     this.lastHudKey = '';
     this.lastOverlayKey = '';
+    this.lastLayerChromeKey = '';
 
     if (this.rootEl) {
       this.rootEl.remove();

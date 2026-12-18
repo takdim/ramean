@@ -187,6 +187,37 @@ describe('Tetris Battle — Core Mechanics & Simulation', () => {
     expect(p1.dasDir).toBe(0);
   });
 
+  it('always clears directional hold when released during respawn or countdown so pieces never drift right', () => {
+    const state = createTetrisState(makePlayers(2), 'blitz', 'neon_arcade', 202);
+    advancePastCountdown(state);
+    const p1 = state.players[0]!;
+    p1.active = { kind: 'O', col: 4, row: 15, rot: 0 };
+
+    // Hold right, then simulate entering respawn before release arrives
+    setTetrisButton(state, p1.id, 'right', true);
+    expect(p1.rightHeld).toBe(true);
+    expect(p1.dasDir).toBe(1);
+
+    p1.respawnTimer = 1.5;
+    // Release arrives while respawning -> MUST still clear rightHeld & dasDir
+    setTetrisButton(state, p1.id, 'right', false);
+    expect(p1.rightHeld).toBe(false);
+    expect(p1.dasDir).toBe(0);
+
+    // Even if release never arrived and player respawns, respawn resets directional holds
+    p1.rightHeld = true;
+    p1.dasDir = 1;
+    p1.respawnTimer = 0.01;
+    stepTetrisSimulation(state, 0.02);
+    expect(p1.rightHeld).toBe(false);
+    expect(p1.dasDir).toBe(0);
+    const spawnedCol = p1.active!.col;
+    for (let i = 0; i < 25; i += 1) {
+      stepTetrisSimulation(state, state.config.fixedDt);
+    }
+    expect(p1.active!.col).toBe(spawnedCol);
+  });
+
   it('detects Single, Double, Triple, TETRIS, Back-to-Back (B2B), Combo, & All-Clear', () => {
     const state = createTetrisState(makePlayers(2), 'royale', 'neon_arcade', 555);
     advancePastCountdown(state);
